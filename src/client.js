@@ -345,12 +345,12 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-status { color: var(--dsw-alias-label-secondary); font-size: 11.5px; white-space: nowrap; }
 .dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
 .dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.dsh-files-chat { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
+.dsh-files-chat { flex: none; display: flex; flex-direction: column; gap: 6px; width: 340px; max-width: 42%; height: 100%; min-height: 0; box-sizing: border-box; padding: 12px; border-left: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
 .dsh-files-chat-header { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; min-height: 20px; }
 .dsh-files-chat-title { flex: none; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .dsh-files-chat-target { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
 .dsh-files-chat-status { flex: none; font-size: 11.5px; color: var(--dsw-alias-brand-primary); }
-.dsh-files-chat-transcript { flex: 1 1 auto; min-height: 0; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 4px; }
+.dsh-files-chat-transcript { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 4px; }
 .dsh-files-chat-placeholder { padding: 4px 2px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
 .dsh-files-chat-message { display: flex; min-width: 0; }
 .dsh-files-chat-message[data-role="user"] { justify-content: flex-end; }
@@ -498,6 +498,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .dsh-files-cm .cm-foldGutter span { color: var(--dsw-alias-label-tertiary); }
 .dsh-files-editor-stack { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.dsh-files-editor-split { display: flex; flex: 1; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.dsh-files-preview-area { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .dsh-files-tabs { display: flex; align-items: stretch; flex: none; height: 34px; overflow-x: auto; overflow-y: hidden; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); scrollbar-width: thin; }
 .dsh-files-tab-item { display: flex; align-items: center; gap: 6px; flex: none; max-width: 220px; padding: 0 6px 0 10px; border-right: .5px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font-size: 12px; cursor: pointer; user-select: none; }
 .dsh-files-tab-item:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
@@ -4206,13 +4208,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         ])
 
         const rightContent = useMemo(() => {
+        let preview
         if (workspaces.length === 0) {
-          return emptyState(t('panel.noWorkspace'))
-        }
-        if (tabs.length === 0) {
-          return emptyState(t('panel.selectFile'), t('panel.selectFileHint'))
-        }
-        {
+          preview = emptyState(t('panel.noWorkspace'))
+        } else if (tabs.length === 0) {
+          preview = emptyState(t('panel.selectFile'), t('panel.selectFileHint'))
+        } else {
           const tabStrip = h('div', {
             key: 'tabs',
             className: 'dsh-files-tabs',
@@ -4279,11 +4280,27 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 externalToken: tab.externalToken || 0,
               }))
           })
-          return h('div', { className: 'dsh-files-editor-stack' }, [
+          preview = h('div', { className: 'dsh-files-editor-stack' }, [
             tabStrip,
             h('div', { key: 'panes', className: 'dsh-files-panes' }, panes),
           ])
         }
+        if (workspaceId === '' || workspaces.length === 0) return preview
+        return h('div', { className: 'dsh-files-editor-split' }, [
+          h('div', { key: 'preview', className: 'dsh-files-preview-area' }, preview),
+          h(ChatPanel, {
+            key: 'chat',
+            t,
+            workspaceId,
+            workspaceRoot: rootPath,
+            chatDir,
+            chatLabel,
+            sessionId: chatSessionId,
+            sessionsService,
+            uiConversationService,
+            ensureSession: ensureChatSession,
+          }),
+        ])
         }, [
           workspaces.length,
           tabs,
@@ -4296,6 +4313,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           stableOpenProjectSearch,
           setTabDirty,
           closeTab,
+          chatDir,
+          chatLabel,
+          chatSessionId,
+          sessionsService,
+          uiConversationService,
+          ensureChatSession,
         ])
 
         const content = h('div', { key: 'content', className: 'dsh-files-panel-body' }, [
@@ -4696,20 +4719,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           h('style', { key: 'styles' }, STYLES),
           header,
           content,
-          workspace
-            ? h(ChatPanel, {
-              key: 'chat',
-              t,
-              workspaceId,
-              workspaceRoot: rootPath,
-              chatDir,
-              chatLabel,
-              sessionId: chatSessionId,
-              sessionsService,
-              uiConversationService,
-              ensureSession: ensureChatSession,
-            })
-            : null,
           menuLayer,
           dialogLayer,
           quickOpenLayer,

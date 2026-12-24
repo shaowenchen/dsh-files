@@ -1,0 +1,4947 @@
+import * as React from 'react'
+import { basicSetup } from 'codemirror'
+import { Compartment, EditorState } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { tags } from '@lezer/highlight'
+import { javascript } from '@codemirror/lang-javascript'
+import { html } from '@codemirror/lang-html'
+import { css } from '@codemirror/lang-css'
+import { json } from '@codemirror/lang-json'
+import { markdown } from '@codemirror/lang-markdown'
+import { python } from '@codemirror/lang-python'
+import { rust } from '@codemirror/lang-rust'
+import { java } from '@codemirror/lang-java'
+import { cpp } from '@codemirror/lang-cpp'
+import { sql } from '@codemirror/lang-sql'
+import { xml } from '@codemirror/lang-xml'
+import { yaml } from '@codemirror/lang-yaml'
+import { go } from '@codemirror/lang-go'
+    const h = React.createElement
+    const { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } = React
+
+    const PLUGIN_ID = 'dsh-files'
+    const NS = 'dshFiles'
+    const ADDRESS_PREFIX = 'dsh-resource://file/session/'
+    const READ_ENDPOINT = '/api/dsh-files/read'
+    const WRITE_ENDPOINT = '/api/dsh-files/write'
+    const LIST_ENDPOINT = '/api/dsh-files/list'
+    const RENAME_ENDPOINT = '/api/dsh-files/rename'
+    const DELETE_ENDPOINT = '/api/dsh-files/delete'
+    const CREATE_ENDPOINT = '/api/dsh-files/create'
+    const PDF_ENDPOINT = '/api/dsh-files/pdf'
+    const MKDIR_ENDPOINT = '/api/dsh-files/mkdir'
+    const COPY_ENDPOINT = '/api/dsh-files/copy'
+    const FILES_ENDPOINT = '/api/dsh-files/files'
+    const SEARCH_ENDPOINT = '/api/dsh-files/search'
+    const REPLACE_ENDPOINT = '/api/dsh-files/replace'
+    const SESSION_ENDPOINT = '/api/dsh-files/session'
+    const OFFICE_ENDPOINT = '/api/dsh-files/office'
+    const WATCH_ENDPOINT = '/api/dsh-files/watch'
+    const ENCODING_CHOICES = [
+      { value: 'utf8', label: 'UTF-8' },
+      { value: 'utf8bom', label: 'UTF-8 BOM' },
+      { value: 'utf16le', label: 'UTF-16 LE' },
+      { value: 'utf16be', label: 'UTF-16 BE' },
+      { value: 'gb18030', label: 'GB18030' },
+      { value: 'gbk', label: 'GBK' },
+      { value: 'big5', label: 'Big5' },
+      { value: 'shift_jis', label: 'Shift JIS' },
+      { value: 'euc-jp', label: 'EUC-JP' },
+      { value: 'euc-kr', label: 'EUC-KR' },
+      { value: 'windows-1252', label: 'Windows-1252' },
+    ]
+    const WORKSPACE_STORAGE_KEY = 'dsh.files.workspaceId'
+
+    const EDITOR_EXTENSIONS = [
+      'md', 'markdown', 'txt', 'text', 'log',
+      'json', 'jsonc', 'yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'env',
+      'js', 'mjs', 'cjs', 'jsx', 'ts', 'mts', 'cts', 'tsx',
+      'css', 'scss', 'less', 'xml',
+      'py', 'rb', 'go', 'rs', 'java', 'c', 'h', 'cpp', 'hpp', 'cs', 'php', 'lua',
+      'sh', 'bash', 'zsh', 'fish', 'sql',
+      'vue', 'svelte', 'astro', 'gitignore',
+    ]
+
+    const TRANSLATIONS = {
+      zh: {
+        title: '编辑器',
+        preview: '预览',
+        edit: '编辑',
+        save: '保存',
+        saving: '正在保存…',
+        saved: '已保存',
+        unsaved: '有未保存的修改',
+        loading: '正在读取文件…',
+        mode: '视图模式',
+        readonly: '只读：',
+        confirmDiscard: '有未保存的修改，重新载入会丢弃这些修改。继续吗？',
+        reload: '重新载入',
+        reloadFromDisk: '从磁盘重新载入',
+        overwrite: '覆盖保存',
+        staleExternal: '文件已在磁盘上变化。此时保存会发生冲突。',
+        staleConflict: '文件已在磁盘上变化，本次保存未写入。',
+        retry: '重试',
+        'error.notFound': '文件不存在，可能已被移动或删除。',
+        'error.notText': '该文件不是可读取的 UTF-8 文本。',
+        'error.tooLarge': '文件超过编辑器的 4 MiB 上限。',
+        'error.outsideWorkspace': '文件不在当前会话工作区内，不能通过编辑器保存。',
+        'error.readOnly': '当前会话是只读模式，无法保存修改。',
+        'error.sessionNotLive': '当前会话未处于活动状态，请重新打开后再保存。',
+        'error.sessionNotFound': '找不到对应的会话。',
+        'error.notRegularFile': '只能编辑普通文件。',
+        'error.stale': '文件已在磁盘上变化，请先重新载入再保存。',
+        'error.network': '无法连接到 DSH Host。',
+        'error.badAddress': '无法解析这个文件地址。',
+        'error.unknown': '操作失败。',
+        'panel.title': '文件',
+        'panel.workspace': '工作区',
+        'panel.selectFile': '从左侧目录选择文件',
+        'panel.noWorkspace': '还没有工作区，请先在左侧添加工作区。',
+        'panel.noSession': '该工作区没有可用会话，无法浏览文件。',
+        'panel.loadingDir': '正在读取目录…',
+        'panel.emptyDir': '没有可见条目',
+        'panel.dirError': '目录读取失败',
+        'panel.back': '返回会话',
+        'panel.refresh': '刷新',
+        'panel.addWorkspace': '新增工作区',
+        'panel.addingWorkspace': '选择目录…',
+        'panel.addWorkspaceFailed': '新增工作区失败',
+        'panel.noWorkspacePlaceholder': '暂无工作区',
+        'panel.selectFileHint': '选择文件后可在此编辑；Markdown 文件支持预览',
+        'panel.open': '打开',
+        cancel: '取消',
+        confirm: '确定',
+        'panel.rename': '重命名',
+        'panel.delete': '删除',
+        'panel.copyPath': '复制路径',
+        'panel.copyRelativePath': '复制相对路径',
+        'panel.newFile': '新建文件',
+        'panel.newFolder': '新建文件夹',
+        'panel.copy': '复制',
+        'panel.cut': '剪切',
+        'panel.paste': '粘贴',
+        'panel.closeTab': '关闭标签页',
+        'panel.newFolderPrompt': '文件夹名称',
+        'panel.invalidPaste': '不能粘贴到自身或其子目录中',
+        'panel.quickOpen': '快速打开文件',
+        'panel.quickOpenPlaceholder': '输入文件名或路径…',
+        'panel.quickOpenLoading': '正在读取文件列表…',
+        'panel.quickOpenEmpty': '没有匹配的文件',
+        'panel.searchInFiles': '在文件中搜索',
+        'panel.searchPlaceholder': '在文件中搜索…',
+        'panel.searchLoading': '正在搜索…',
+        'panel.searchEmpty': '没有匹配结果',
+        'panel.searchCase': '区分大小写',
+        'panel.searchWholeWord': '全词匹配',
+        'panel.searchWholeWordShort': '全词',
+        'panel.searchRegex': '正则表达式',
+        'panel.searchInclude': '包含文件',
+        'panel.searchIncludePlaceholder': '包含：src, *.rs',
+        'panel.searchExclude': '排除文件',
+        'panel.searchExcludePlaceholder': '排除：dist, *.min.js',
+        'panel.searchIncludeIgnored': '包含被忽略的文件',
+        'panel.searchIgnoredShort': '忽略文件',
+        'panel.searchReplace': '替换为…',
+        'panel.replaceAll': '全部替换',
+        'panel.replacing': '正在替换…',
+        'panel.replaced': '已替换',
+        'panel.replaceSkipped': '跳过',
+        'panel.filterTree': '筛选文件…',
+        'panel.clearFilter': '清除筛选',
+        'panel.noMatches': '没有匹配项',
+        'panel.sortName': '名称',
+        'panel.sortModified': '修改时间',
+        'panel.sortToggle': '切换排序方式',
+        'panel.showDetails': '显示文件大小和修改时间',
+        'panel.detailsShort': '详情',
+        'panel.compactFolders': '折叠连续的单子目录',
+        'panel.compactShort': '折叠目录',
+        'panel.expandRecursive': '展开全部子目录',
+        'panel.collapseRecursive': '折叠全部子目录',
+        'panel.collapseEverything': '折叠全部',
+        'panel.selectAll': '全选可见项',
+        'panel.encoding': '编码',
+        'panel.lineEnding': '换行符',
+        'panel.reopenWithEncoding': '以当前编码重新读取',
+        'panel.chatTitle': '对话',
+        'panel.chatWorkspaceRoot': '工作区根目录',
+        'panel.chatPlaceholder': '在当前目录开始对话…',
+        'panel.chatSend': '发送',
+        'panel.chatSending': '发送中…',
+        'panel.chatRunning': '运行中…',
+        'panel.chatLoading': '正在加载对话…',
+        'panel.chatUnavailable': '会话服务不可用',
+        'panel.chatSendFailed': '发送失败',
+        'panel.chatFileContext': '当前打开的文件',
+        'panel.draftRecovered': '已恢复上次未保存的草稿',
+        'panel.newSessionHere': '在此新建会话',
+        'panel.sessionCreated': '已创建会话',
+        'panel.sessionDirectoryCreated': '新建会话目录',
+        'panel.officeLoading': '正在转换 Office 文档…',
+        'error.officeUnavailable': 'Office 预览服务不可用。',
+        'error.officeTooLarge': 'Office 文件过大，无法预览。',
+        'error.officeInvalid': '无法解析该 Office 文件。',
+        'error.officeTimeout': 'Office 转换超时。',
+        'error.officeBusy': 'Office 转换队列繁忙，请稍后重试。',
+        'error.officeFailed': 'Office 预览失败。',
+        'error.searchInvalid': '搜索表达式无效。',
+        'error.badEncoding': '文件编码不支持或无法保存该文本。',
+        'panel.refreshDir': '刷新目录',
+        'panel.renamePrompt': '新文件名',
+        'panel.newFilePrompt': '文件名',
+        'panel.deleteConfirm': '确定删除',
+        'panel.movedToTrash': '已移到回收站',
+        'panel.deleted': '已删除',
+        'panel.invalidName': '名称不能为空，也不能包含 / 或 \\',
+        'panel.copied': '已复制路径',
+        'panel.copiedAs': '已复制为',
+        'panel.movedAs': '已移动到',
+        'panel.copyFailed': '复制失败',
+        'panel.openInTab': '新标签页打开',
+        'error.alreadyExists': '已存在同名文件或目录。',
+        'error.unsupported': '暂不支持对目录或该类型文件执行此操作。',
+        'error.samePath': '源路径和目标路径相同。',
+        'error.notPdf': '该文件不是有效的 PDF。',
+        'error.moveIncomplete': '文件已复制，但源文件未能删除。',
+      },
+      en: {
+        title: 'Editor',
+        preview: 'Preview',
+        edit: 'Edit',
+        save: 'Save',
+        saving: 'Saving…',
+        saved: 'Saved',
+        unsaved: 'Unsaved changes',
+        loading: 'Loading file…',
+        mode: 'View mode',
+        readonly: 'Read-only: ',
+        confirmDiscard: 'You have unsaved changes. Reloading discards them. Continue?',
+        reload: 'Reload',
+        reloadFromDisk: 'Reload from disk',
+        overwrite: 'Overwrite',
+        staleExternal: 'The file changed on disk. Saving will conflict.',
+        staleConflict: 'The file changed on disk. Your save was not applied.',
+        retry: 'Retry',
+        'error.notFound': 'The file does not exist or was moved.',
+        'error.notText': 'This file is not readable UTF-8 text.',
+        'error.tooLarge': 'The file exceeds the 4 MiB editor limit.',
+        'error.outsideWorkspace': 'The file is outside the Session workspace and cannot be saved from the editor.',
+        'error.readOnly': 'The Session is read-only, so changes cannot be saved.',
+        'error.sessionNotLive': 'The Session is not live. Reopen it before saving.',
+        'error.sessionNotFound': 'The Session is not available.',
+        'error.notRegularFile': 'Only regular files can be edited.',
+        'error.stale': 'The file changed on disk. Reload it before saving.',
+        'error.network': 'Could not reach the DSH Host.',
+        'error.badAddress': 'The editor could not resolve this file address.',
+        'error.unknown': 'The operation failed.',
+        'panel.title': 'Files',
+        'panel.workspace': 'Workspace',
+        'panel.selectFile': 'Select a file from the tree on the left',
+        'panel.noWorkspace': 'No workspaces yet. Add a workspace from the left sidebar first.',
+        'panel.noSession': 'This workspace has no available Session, so its files cannot be browsed.',
+        'panel.loadingDir': 'Reading directory…',
+        'panel.emptyDir': 'No visible entries',
+        'panel.dirError': 'Could not read the directory',
+        'panel.back': 'Back to conversation',
+        'panel.refresh': 'Refresh',
+        'panel.addWorkspace': 'Add workspace',
+        'panel.addingWorkspace': 'Choosing folder…',
+        'panel.addWorkspaceFailed': 'Could not add the workspace',
+        'panel.noWorkspacePlaceholder': 'No workspace',
+        'panel.selectFileHint': 'Choose a file to edit it here; Markdown files also have a preview',
+        'panel.open': 'Open',
+        cancel: 'Cancel',
+        confirm: 'Confirm',
+        'panel.rename': 'Rename',
+        'panel.delete': 'Delete',
+        'panel.copyPath': 'Copy path',
+        'panel.copyRelativePath': 'Copy relative path',
+        'panel.newFile': 'New file',
+        'panel.newFolder': 'New folder',
+        'panel.copy': 'Copy',
+        'panel.cut': 'Cut',
+        'panel.paste': 'Paste',
+        'panel.closeTab': 'Close tab',
+        'panel.newFolderPrompt': 'Folder name',
+        'panel.invalidPaste': 'Cannot paste a folder into itself or a subfolder',
+        'panel.quickOpen': 'Quick open',
+        'panel.quickOpenPlaceholder': 'Type a file name or path…',
+        'panel.quickOpenLoading': 'Loading files…',
+        'panel.quickOpenEmpty': 'No matching files',
+        'panel.searchInFiles': 'Search in files',
+        'panel.searchPlaceholder': 'Search in files…',
+        'panel.searchLoading': 'Searching…',
+        'panel.searchEmpty': 'No matches',
+        'panel.searchCase': 'Match case',
+        'panel.searchWholeWord': 'Whole word',
+        'panel.searchWholeWordShort': 'Word',
+        'panel.searchRegex': 'Regular expression',
+        'panel.searchInclude': 'Include files',
+        'panel.searchIncludePlaceholder': 'Include: src, *.rs',
+        'panel.searchExclude': 'Exclude files',
+        'panel.searchExcludePlaceholder': 'Exclude: dist, *.min.js',
+        'panel.searchIncludeIgnored': 'Include ignored files',
+        'panel.searchIgnoredShort': 'Ignored',
+        'panel.searchReplace': 'Replace with…',
+        'panel.replaceAll': 'Replace all',
+        'panel.replacing': 'Replacing…',
+        'panel.replaced': 'Replaced',
+        'panel.replaceSkipped': 'skipped',
+        'panel.filterTree': 'Filter files…',
+        'panel.clearFilter': 'Clear filter',
+        'panel.noMatches': 'No matching items',
+        'panel.sortName': 'Name',
+        'panel.sortModified': 'Modified',
+        'panel.sortToggle': 'Toggle sort order',
+        'panel.showDetails': 'Show file size and modified time',
+        'panel.detailsShort': 'Details',
+        'panel.compactFolders': 'Compact single-child folders',
+        'panel.compactShort': 'Compact',
+        'panel.expandRecursive': 'Expand all folders',
+        'panel.collapseRecursive': 'Collapse all folders',
+        'panel.collapseEverything': 'Collapse everything',
+        'panel.selectAll': 'Select all visible items',
+        'panel.encoding': 'Encoding',
+        'panel.lineEnding': 'Line ending',
+        'panel.reopenWithEncoding': 'Reload using this encoding',
+        'panel.chatTitle': 'Chat',
+        'panel.chatWorkspaceRoot': 'Workspace root',
+        'panel.chatPlaceholder': 'Start a conversation in this folder…',
+        'panel.chatSend': 'Send',
+        'panel.chatSending': 'Sending…',
+        'panel.chatRunning': 'Running…',
+        'panel.chatLoading': 'Loading conversation…',
+        'panel.chatUnavailable': 'Session service unavailable',
+        'panel.chatSendFailed': 'Failed to send',
+        'panel.chatFileContext': 'Open file',
+        'panel.draftRecovered': 'Recovered the last unsaved draft',
+        'panel.newSessionHere': 'New session here',
+        'panel.sessionCreated': 'Session created',
+        'panel.sessionDirectoryCreated': 'Created session folder',
+        'panel.officeLoading': 'Converting Office document…',
+        'error.officeUnavailable': 'Office preview service is unavailable.',
+        'error.officeTooLarge': 'The Office file is too large to preview.',
+        'error.officeInvalid': 'The Office file could not be parsed.',
+        'error.officeTimeout': 'Office conversion timed out.',
+        'error.officeBusy': 'The Office converter is busy. Try again shortly.',
+        'error.officeFailed': 'Office preview failed.',
+        'error.searchInvalid': 'The search expression is invalid.',
+        'error.badEncoding': 'The file encoding is unsupported or cannot represent this text.',
+        'panel.refreshDir': 'Refresh folder',
+        'panel.renamePrompt': 'New file name',
+        'panel.newFilePrompt': 'File name',
+        'panel.deleteConfirm': 'Delete',
+        'panel.movedToTrash': 'Moved to Trash',
+        'panel.deleted': 'Deleted',
+        'panel.invalidName': 'A name cannot be empty or contain / or \\',
+        'panel.copied': 'Path copied',
+        'panel.copiedAs': 'Copied as',
+        'panel.movedAs': 'Moved to',
+        'panel.copyFailed': 'Copy failed',
+        'panel.openInTab': 'Open in new tab',
+        'error.alreadyExists': 'A file or folder with that name already exists.',
+        'error.unsupported': 'This operation is not supported for that folder or file type yet.',
+        'error.samePath': 'The source and destination are the same file.',
+        'error.notPdf': 'This file is not a valid PDF.',
+        'error.moveIncomplete': 'The file was copied but the source could not be removed.',
+      },
+    }
+
+    const STYLES = `
+.dsh-files-root { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden; outline: none; color: var(--dsw-alias-label-primary); background: transparent; font-family: var(--dsw-font-family, inherit); }
+.dsh-files-toolbar { display: flex; align-items: center; gap: 8px; flex: none; min-height: 38px; padding: 6px 10px; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
+.dsh-files-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); }
+.dsh-files-tab { appearance: none; border: none; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; padding: 4px 10px; border-radius: calc(var(--dsw-radius-sm) - 2px); cursor: pointer; transition: background .12s ease, color .12s ease; }
+.dsh-files-tab:hover { color: var(--dsw-alias-label-primary); }
+.dsh-files-tab[aria-pressed="true"] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); box-shadow: 0 0 0 .5px var(--dsw-alias-border-l1); }
+.dsh-files-spacer { flex: 1; }
+.dsh-files-status { color: var(--dsw-alias-label-secondary); font-size: 11.5px; white-space: nowrap; }
+.dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
+.dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-chat { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
+.dsh-files-chat-header { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; min-height: 20px; }
+.dsh-files-chat-title { flex: none; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dsh-files-chat-target { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+.dsh-files-chat-status { flex: none; font-size: 11.5px; color: var(--dsw-alias-brand-primary); }
+.dsh-files-chat-transcript { flex: 1 1 auto; min-height: 0; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 4px; }
+.dsh-files-chat-placeholder { padding: 4px 2px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.dsh-files-chat-message { display: flex; min-width: 0; }
+.dsh-files-chat-message[data-role="user"] { justify-content: flex-end; }
+.dsh-files-chat-text { max-width: 88%; padding: 6px 9px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.dsh-files-chat-message[data-role="user"] .dsh-files-chat-text { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
+.dsh-files-chat-message[data-role="error"] .dsh-files-chat-text { padding-left: 0; padding-right: 0; background: transparent; color: var(--dsw-alias-state-error-primary); }
+.dsh-files-chat-composer { display: flex; align-items: flex-end; gap: 6px; flex: none; min-width: 0; }
+.dsh-files-chat-input { flex: 1; min-width: 0; min-height: 38px; max-height: 110px; box-sizing: border-box; padding: 8px 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; line-height: 1.5; outline: none; resize: vertical; }
+.dsh-files-chat-input:focus-visible { border-color: var(--dsw-alias-brand-primary); }
+.dsh-files-chat-input::placeholder { color: var(--dsw-alias-label-tertiary); }
+.dsh-files-chat-send { flex: none; height: 32px; padding: 0 12px; border: none; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, #fff); font: inherit; font-size: 12px; cursor: pointer; }
+.dsh-files-chat-send:disabled { opacity: .45; cursor: default; }
+.dsh-files-chat-error { flex: none; font-size: 11.5px; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
+.dsh-files-save { appearance: none; display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 12px; border: none; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, #fff); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: background .12s ease, opacity .12s ease; }
+.dsh-files-save:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); }
+.dsh-files-save:disabled { opacity: .45; cursor: default; }
+.dsh-files-btn-ghost { appearance: none; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer; transition: background .12s ease, color .12s ease; }
+.dsh-files-btn-ghost:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: none; padding: 6px 10px; font-size: 12px; border-bottom: .5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-banner[data-tone="error"] { color: var(--dsw-alias-state-error-primary); }
+.dsh-files-banner[data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
+.dsh-files-banner button { appearance: none; border: .5px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; padding: 2px 9px; border-radius: var(--dsw-radius-sm); cursor: pointer; }
+.dsh-files-banner button:hover { background: var(--dsw-alias-bg-layer-2); }
+.dsh-files-editor { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; border: none; outline: none; background: transparent; color: var(--dsw-alias-label-primary); font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; padding: 16px 20px; tab-size: 2; overflow: auto; }
+.dsh-files-pre { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 16px 20px; white-space: pre; font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-primary); }
+.dsh-files-md { flex: 1; min-height: 0; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; overflow: auto; padding: 20px 28px 40px; white-space: normal; font-size: 14px; line-height: 1.7; color: var(--dsw-alias-label-primary); }
+.dsh-files-md > :first-child { margin-top: 0; }
+.dsh-files-md h1, .dsh-files-md h2, .dsh-files-md h3, .dsh-files-md h4, .dsh-files-md h5, .dsh-files-md h6 { margin: 1.1em 0 .5em; font-weight: 600; line-height: 1.35; }
+.dsh-files-md h1 { font-size: 1.6em; }
+.dsh-files-md h2 { font-size: 1.35em; }
+.dsh-files-md h3 { font-size: 1.18em; }
+.dsh-files-md h4 { font-size: 1.05em; }
+.dsh-files-md p { margin: .6em 0; }
+.dsh-files-md a { color: var(--dsw-alias-brand-primary); text-decoration: underline; }
+.dsh-files-md code { padding: 1px 4px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: .9em; }
+.dsh-files-md pre.dsh-files-codeblock { position: relative; margin: .8em 0; padding: 12px 14px; overflow: auto; white-space: pre; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-md pre.dsh-files-codeblock code { padding: 0; background: transparent; font-size: 12.5px; }
+.dsh-files-md .dsh-files-codelang { position: absolute; top: 6px; right: 10px; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+.dsh-files-md blockquote { margin: .8em 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }
+.dsh-files-md ul, .dsh-files-md ol { margin: .6em 0; padding-left: 1.6em; }
+.dsh-files-md li { margin: .2em 0; }
+.dsh-files-md hr { margin: 1.2em 0; border: none; border-top: .5px solid var(--dsw-alias-border-l2); }
+.dsh-files-md table { margin: .8em 0; border-collapse: collapse; font-size: .95em; }
+.dsh-files-md th, .dsh-files-md td { padding: 5px 9px; border: .5px solid var(--dsw-alias-border-l2); text-align: left; vertical-align: top; }
+.dsh-files-md th { background: var(--dsw-alias-bg-layer-1); font-weight: 600; }
+.dsh-files-md img.dsh-files-img { max-width: 100%; height: auto; border-radius: var(--dsw-radius-sm); }
+.dsh-files-status-panel { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; color: var(--dsw-alias-label-secondary); font-size: 13px; text-align: center; }
+.dsh-files-status-panel button { appearance: none; border: .5px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; padding: 4px 12px; border-radius: var(--dsw-radius-sm); cursor: pointer; }
+.dsh-files-status-panel button:hover { background: var(--dsw-alias-bg-layer-2); }
+.dsh-files-panel { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font-family: var(--dsw-font-family, inherit); font-size: 13px; }
+.dsh-files-panel-header { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; height: 44px; padding: 0 12px; border-bottom: .5px solid var(--dsw-alias-border-l2); }
+.dsh-files-panel-heading { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dsw-alias-label-primary); }
+.dsh-files-panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+.dsh-files-panel-spacer { flex: 1; }
+.dsh-files-panel-select { min-width: 0; max-width: 320px; height: 28px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; }
+.dsh-files-panel-btn { appearance: none; flex: none; height: 28px; padding: 0 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.dsh-files-panel-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
+.dsh-files-panel-btn:disabled { color: var(--dsw-alias-label-secondary); opacity: .6; cursor: default; }
+.dsh-files-panel-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); }
+.dsh-files-icon-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; transition: background .12s ease, color .12s ease; }
+.dsh-files-icon-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-icon-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.dsh-files-icon-btn:disabled { opacity: .45; cursor: default; }
+.dsh-files-panel-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
+.dsh-files-left { display: flex; flex-direction: column; flex: none; width: 272px; max-width: 42%; min-height: 0; border-right: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-sizing: border-box; }
+.dsh-files-left-head { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 12px 10px 8px; border-bottom: .5px solid var(--dsw-alias-border-l1); }
+.dsh-files-tree-filter-wrap { position: relative; display: flex; min-width: 0; }
+.dsh-files-tree-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dsh-files-tree-option { appearance: none; height: 24px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
+.dsh-files-tree-option:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-tree-option[aria-pressed="true"] { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-label-primary); }
+.dsh-files-tree-filter { width: 100%; height: 28px; box-sizing: border-box; padding: 0 26px 0 9px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; }
+.dsh-files-tree-filter:focus-visible { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
+.dsh-files-tree-filter::placeholder { color: var(--dsw-alias-label-tertiary); }
+.dsh-files-filter-clear { position: absolute; top: 50%; right: 5px; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); transform: translateY(-50%); cursor: pointer; }
+.dsh-files-filter-clear:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-field-label { padding: 0 2px; color: var(--dsw-alias-label-tertiary); font-size: 11px; font-weight: 500; line-height: 14px; }
+.dsh-files-workspace-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-files-select-wrap { position: relative; display: flex; flex: 1; min-width: 0; }
+.dsh-files-select-wrap select { appearance: none; width: 100%; height: 30px; padding: 0 26px 0 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; outline: none; cursor: pointer; }
+.dsh-files-select-wrap select:hover { border-color: var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); }
+.dsh-files-select-wrap select:focus-visible { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
+.dsh-files-select-caret { position: absolute; top: 50%; right: 8px; display: flex; color: var(--dsw-alias-label-secondary); transform: translateY(-50%); pointer-events: none; }
+.dsh-files-select-empty { display: flex; align-items: center; flex: 1; min-width: 0; height: 30px; padding: 0 10px; border: .5px dashed var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.dsh-files-left-meta { display: flex; align-items: center; gap: 4px; min-width: 0; height: 26px; }
+.dsh-files-left-path { flex: 1; min-width: 0; padding-left: 2px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-files-tree { flex: 1; min-height: 0; overflow: auto; box-sizing: border-box; padding: 4px; }
+.dsh-files-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; box-sizing: border-box; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; line-height: 18px; text-align: left; cursor: pointer; }
+.dsh-files-tree-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-files-tree-row[aria-current="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.dsh-files-tree-row[data-selected="true"] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
+.dsh-files-tree-row[data-drop-target="true"] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); box-shadow: inset 0 0 0 1px var(--dsw-alias-brand-primary); }
+.dsh-files-tree[data-drop-target="true"] { box-shadow: inset 0 0 0 1px var(--dsw-alias-brand-primary); }
+.dsh-files-tree-row[data-kind="other"] { color: var(--dsw-alias-label-secondary); cursor: default; }
+.dsh-files-tree-action { display: none; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; margin-left: auto; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.dsh-files-tree-row:hover .dsh-files-tree-action, .dsh-files-tree-row:focus-within .dsh-files-tree-action { display: inline-flex; }
+.dsh-files-tree-action:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-files-tree-caret { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 14px; color: var(--dsw-alias-label-tertiary); transition: transform .12s ease; }
+.dsh-files-tree-caret[data-open="true"] { transform: rotate(90deg); }
+.dsh-files-tree-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; color: var(--dsw-alias-label-secondary); }
+.dsh-files-tree-row:hover .dsh-files-tree-icon,
+.dsh-files-tree-row[aria-current="true"] .dsh-files-tree-icon { color: var(--dsw-alias-label-primary); }
+.dsh-files-tree-status { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 26px; color: var(--dsw-alias-label-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.dsh-files-tree-status button { appearance: none; border: .5px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 11px; padding: 1px 7px; border-radius: var(--dsw-radius-sm); cursor: pointer; }
+.dsh-files-panel-editor { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; background: var(--dsw-alias-bg-base); }
+.dsh-files-panel-empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; color: var(--dsw-alias-label-secondary); font-size: 13px; text-align: center; line-height: 1.6; }
+.dsh-files-empty-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: .5px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); }
+.dsh-files-empty-hint { color: var(--dsw-alias-label-tertiary); font-size: 12px; }
+.dsh-files-pdf { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-pdf-frame { flex: 1; width: 100%; min-height: 0; border: none; background: var(--dsw-alias-bg-base); }
+.dsh-files-image-viewer { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-image-frame { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: auto; padding: 16px; box-sizing: border-box; }
+.dsh-files-image { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+a.dsh-files-btn-ghost { text-decoration: none; }
+.dsh-files-menu-layer { position: fixed; inset: 0; z-index: 1000; }
+.dsh-files-menu { position: fixed; display: flex; flex-direction: column; min-width: 184px; padding: 4px; box-sizing: border-box; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-overlay); box-shadow: var(--dsw-elevation-prominent, 0 8px 24px rgba(0, 0, 0, .2)); }
+.dsh-files-menu-item { appearance: none; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; line-height: 18px; padding: 7px 10px; text-align: left; white-space: nowrap; cursor: pointer; }
+.dsh-files-menu-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-files-menu-item[data-danger="true"] { color: var(--dsw-alias-state-error-primary); }
+.dsh-files-menu-sep { height: .5px; margin: 4px 6px; background: var(--dsw-alias-border-l2); }
+.dsh-files-dialog-layer { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, #000 38%, transparent); }
+.dsh-files-dialog { display: flex; flex-direction: column; gap: 12px; width: min(360px, calc(100vw - 32px)); padding: 16px; box-sizing: border-box; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-overlay); box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, .25)); }
+.dsh-files-dialog-title { margin: 0; color: var(--dsw-alias-label-primary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.dsh-files-dialog-input { width: 100%; height: 34px; box-sizing: border-box; padding: 0 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; outline: none; }
+.dsh-files-dialog-input:focus-visible { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
+.dsh-files-dialog-error { color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 18px; }
+.dsh-files-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dsh-files-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
+.dsh-files-pane { display: flex; flex: 1; min-height: 0; min-width: 0; }
+.dsh-files-root { --dsh-files-syntax-keyword: #a626a4; --dsh-files-syntax-string: #50a14f; --dsh-files-syntax-number: #986801; --dsh-files-syntax-comment: #a0a1a7; --dsh-files-syntax-function: #4078f2; --dsh-files-syntax-type: #c18401; --dsh-files-syntax-property: #e45649; --dsh-files-syntax-operator: #0184bc; --dsh-files-syntax-tag: #e45649; }
+body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; --dsh-files-syntax-string: #98c379; --dsh-files-syntax-number: #d19a66; --dsh-files-syntax-comment: #7f848e; --dsh-files-syntax-function: #61afef; --dsh-files-syntax-type: #e5c07b; --dsh-files-syntax-property: #e06c75; --dsh-files-syntax-operator: #56b6c2; --dsh-files-syntax-tag: #e06c75; }
+.dsh-files-cm { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.dsh-files-cm > .cm-editor { flex: 1; width: 100%; height: 100%; background: transparent; color: var(--dsw-alias-label-primary); }
+.dsh-files-cm .cm-scroller { font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; overflow: auto; }
+.dsh-files-cm .cm-content { caret-color: var(--dsw-alias-label-primary); padding: 12px 0; }
+.dsh-files-cm .cm-line { padding: 0 16px 0 8px; }
+.dsh-files-cm .cm-gutters { background: transparent; border: none; color: var(--dsw-alias-label-tertiary); }
+.dsh-files-cm .cm-gutterElement { padding: 0 8px 0 12px; }
+.dsh-files-cm .cm-activeLineGutter { background: transparent; color: var(--dsw-alias-label-secondary); }
+.dsh-files-cm .cm-activeLine { background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent); }
+.dsh-files-cm .cm-cursor, .dsh-files-cm .cm-dropCursor { border-left-color: var(--dsw-alias-label-primary); }
+.dsh-files-cm .cm-panels { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
+.dsh-files-cm .cm-search { font-size: 12px; padding: 5px 8px; }
+.dsh-files-cm .cm-textfield { height: 26px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; }
+.dsh-files-cm .cm-button { height: 26px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.dsh-files-cm .cm-tooltip { background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-label-primary); border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
+.dsh-files-cm .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
+.dsh-files-cm .cm-foldGutter span { color: var(--dsw-alias-label-tertiary); }
+.dsh-files-editor-stack { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.dsh-files-tabs { display: flex; align-items: stretch; flex: none; height: 34px; overflow-x: auto; overflow-y: hidden; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); scrollbar-width: thin; }
+.dsh-files-tab-item { display: flex; align-items: center; gap: 6px; flex: none; max-width: 220px; padding: 0 6px 0 10px; border-right: .5px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font-size: 12px; cursor: pointer; user-select: none; }
+.dsh-files-tab-item:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-tab-item[data-active="true"] { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); }
+.dsh-files-tab-icon { display: inline-flex; flex: none; color: var(--dsw-alias-label-tertiary); }
+.dsh-files-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-files-tab-dirty { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-secondary); }
+.dsh-files-tab-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.dsh-files-tab-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-panes { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.dsh-files-tab-pane { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.dsh-files-quickopen-layer { position: fixed; inset: 0; z-index: 1200; display: flex; justify-content: center; align-items: flex-start; padding: 72px 16px 16px; background: color-mix(in srgb, #000 38%, transparent); }
+.dsh-files-quickopen { display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); max-height: min(480px, calc(100vh - 110px)); overflow: hidden; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-overlay); box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, .25)); }
+.dsh-files-quickopen-input { flex: none; width: 100%; height: 44px; box-sizing: border-box; padding: 0 16px; border: none; border-bottom: .5px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 14px; outline: none; }
+.dsh-files-quickopen-input::placeholder { color: var(--dsw-alias-label-tertiary); }
+.dsh-files-quickopen-list { flex: 1; min-height: 0; overflow: auto; padding: 4px; }
+.dsh-files-quickopen-item { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; box-sizing: border-box; padding: 7px 10px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.dsh-files-quickopen-item[data-selected="true"], .dsh-files-quickopen-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-files-quickopen-name { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-files-quickopen-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
+.dsh-files-quickopen-status { padding: 18px 16px; color: var(--dsw-alias-label-secondary); font-size: 12.5px; text-align: center; }
+.dsh-files-search-dialog { max-height: min(560px, calc(100vh - 110px)); }
+.dsh-files-search-options { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 8px 12px; border-bottom: .5px solid var(--dsw-alias-border-l1); }
+.dsh-files-search-toggle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dsh-files-search-toggle { appearance: none; height: 24px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
+.dsh-files-search-toggle:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-search-toggle[aria-pressed="true"] { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-label-primary); }
+.dsh-files-search-glob-row, .dsh-files-search-replace-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsh-files-search-replace-row { flex: none; padding: 8px 12px; border-bottom: .5px solid var(--dsw-alias-border-l1); }
+.dsh-files-search-field { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; }
+.dsh-files-search-field:focus-visible { border-color: var(--dsw-alias-brand-primary); }
+.dsh-files-search-field::placeholder { color: var(--dsw-alias-label-tertiary); }
+.dsh-files-search-list { flex: 1; min-height: 0; overflow: auto; padding: 4px; }
+.dsh-files-search-item { display: flex; flex-direction: column; gap: 3px; width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
+.dsh-files-search-item[data-selected="true"], .dsh-files-search-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-files-search-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: 12px; line-height: 18px; }
+.dsh-files-search-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
+`
+
+    function parseSessionAddress(address) {
+      if (typeof address !== 'string' || !address.startsWith(ADDRESS_PREFIX)) return null
+      const end = address.search(/[?#]/)
+      const rest = address.slice(ADDRESS_PREFIX.length, end === -1 ? undefined : end)
+      const slash = rest.indexOf('/')
+      if (slash <= 0 || slash === rest.length - 1) return null
+      try {
+        const sessionId = decodeURIComponent(rest.slice(0, slash))
+        const segments = rest.slice(slash + 1).split('/').map(decodeURIComponent)
+        return { sessionId, path: segments.join('/') }
+      } catch {
+        return null
+      }
+    }
+
+    async function postJson(endpoint, payload, signal) {
+      let response
+      try {
+        response = await fetch(endpoint, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal,
+        })
+      } catch (error) {
+        if (error && error.name === 'AbortError') throw error
+        const failure = new Error(error instanceof Error ? error.message : String(error))
+        failure.code = 'network'
+        throw failure
+      }
+      let data = null
+      try {
+        data = await response.json()
+      } catch {
+        data = null
+      }
+      if (!response.ok) {
+        const failure = new Error(
+          (data && typeof data.message === 'string' && data.message) || `Request failed (${response.status})`,
+        )
+        failure.status = response.status
+        failure.code = data && typeof data.error === 'string' ? data.error : 'http'
+        failure.details = data || {}
+        throw failure
+      }
+      if (data === null || typeof data !== 'object') {
+        const failure = new Error('The Host returned an unexpected response.')
+        failure.code = 'bad-response'
+        throw failure
+      }
+      return data
+    }
+
+    function errorMessage(t, error) {
+      switch (error && error.code) {
+        case 'not-found': return t('error.notFound')
+        case 'not-text': return t('error.notText')
+        case 'too-large': return t('error.tooLarge')
+        case 'outside-workspace': return t('error.outsideWorkspace')
+        case 'read-only':
+        case 'sandbox-denied':
+        case 'permission-denied': return t('error.readOnly')
+        case 'session-not-live': return t('error.sessionNotLive')
+        case 'session-not-found': return t('error.sessionNotFound')
+        case 'not-regular-file': return t('error.notRegularFile')
+        case 'stale': return t('error.stale')
+        case 'network': return t('error.network')
+        case 'bad-address': return t('error.badAddress')
+        case 'already-exists': return t('error.alreadyExists')
+        case 'unsupported': return t('error.unsupported')
+        case 'same-path': return t('error.samePath')
+        case 'not-pdf': return t('error.notPdf')
+        case 'move-incomplete': return t('error.moveIncomplete')
+        case 'not-office': return t('error.officeInvalid')
+        case 'office-unavailable': return t('error.officeUnavailable')
+        case 'office-too-large': return t('error.officeTooLarge')
+        case 'office-invalid': return t('error.officeInvalid')
+        case 'office-timeout': return t('error.officeTimeout')
+        case 'office-busy': return t('error.officeBusy')
+        case 'office-failed': return t('error.officeFailed')
+        case 'invalid-query': return t('error.searchInvalid')
+        case 'bad-encoding':
+        case 'encoding-unrepresentable': return t('error.badEncoding')
+        default: return (error && error.message) || t('error.unknown')
+      }
+    }
+
+    function readOnlyReason(t, reason) {
+      switch (reason) {
+        case 'read-only': return t('readonly') + t('error.readOnly')
+        case 'session-not-live': return t('readonly') + t('error.sessionNotLive')
+        case 'outside-workspace': return t('readonly') + t('error.outsideWorkspace')
+        default: return t('readonly') + t('error.readOnly')
+      }
+    }
+
+    function isSafeLink(url) {
+      return /^(https?:|mailto:)/i.test(url)
+    }
+
+    function resolveImageSource(src, documentPath) {
+      if (/^https?:\/\//i.test(src) || /^data:image\//i.test(src)) return src
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(src)) return null
+      if (!documentPath) return null
+      let clean = src
+      const cut = clean.search(/[?#]/)
+      if (cut !== -1) clean = clean.slice(0, cut)
+      try {
+        clean = decodeURIComponent(clean)
+      } catch {
+        // Keep the author's spelling when it is not valid percent-encoding.
+      }
+      if (clean.startsWith('/')) return clean
+      const dir = documentPath.replace(/[\\/][^\\/]*$/, '')
+      return dir + '/' + clean.replace(/^\.\//, '')
+    }
+
+    function renderImage(alt, src, options, key) {
+      const resolved = resolveImageSource(src, options.documentPath)
+      if (resolved === null) return h('span', { key }, alt || src)
+      let url = resolved
+      if (!/^https?:\/\//i.test(resolved) && !/^data:image\//i.test(resolved)) {
+        try {
+          url = new URL('api/file?path=' + encodeURIComponent(resolved), document.baseURI).href
+        } catch {
+          return h('span', { key }, alt || src)
+        }
+      }
+      return h('img', { key, src: url, alt: alt || '', className: 'dsh-files-img' })
+    }
+
+    function inlineMarkdown(text, options) {
+      const out = []
+      let buffer = ''
+      let i = 0
+      let key = 0
+      const flush = () => {
+        if (buffer !== '') {
+          out.push(buffer)
+          buffer = ''
+        }
+      }
+      const nextKey = () => 'i' + (key++)
+
+      while (i < text.length) {
+        const ch = text[i]
+        if (ch === '\\' && i + 1 < text.length && '\\`*_{}[]()#+-.!>~'.includes(text[i + 1])) {
+          buffer += text[i + 1]
+          i += 2
+          continue
+        }
+        if (ch === '`') {
+          const end = text.indexOf('`', i + 1)
+          if (end > i + 1) {
+            flush()
+            out.push(h('code', { key: nextKey() }, text.slice(i + 1, end)))
+            i = end + 1
+            continue
+          }
+        }
+        if (ch === '!' && text[i + 1] === '[') {
+          const match = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/.exec(text.slice(i))
+          if (match) {
+            flush()
+            out.push(renderImage(match[1], match[2], options, nextKey()))
+            i += match[0].length
+            continue
+          }
+        }
+        if (ch === '[') {
+          const match = /^\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/.exec(text.slice(i))
+          if (match) {
+            flush()
+            const label = inlineMarkdown(match[1], options)
+            const href = isSafeLink(match[2]) ? match[2] : null
+            out.push(h(
+              href ? 'a' : 'span',
+              href
+                ? { key: nextKey(), href, target: '_blank', rel: 'noreferrer noopener' }
+                : { key: nextKey() },
+              label,
+            ))
+            i += match[0].length
+            continue
+          }
+        }
+        if (ch === '*' && text[i + 1] === '*') {
+          const end = text.indexOf('**', i + 2)
+          if (end > i + 2) {
+            flush()
+            out.push(h('strong', { key: nextKey() }, inlineMarkdown(text.slice(i + 2, end), options)))
+            i = end + 2
+            continue
+          }
+        }
+        if (ch === '*') {
+          const end = text.indexOf('*', i + 1)
+          if (end > i + 1 && text[i + 1] !== ' ' && text[end - 1] !== ' ') {
+            flush()
+            out.push(h('em', { key: nextKey() }, inlineMarkdown(text.slice(i + 1, end), options)))
+            i = end + 1
+            continue
+          }
+        }
+        if (ch === '_' && text[i + 1] === '_') {
+          const end = text.indexOf('__', i + 2)
+          if (end > i + 2) {
+            flush()
+            out.push(h('strong', { key: nextKey() }, inlineMarkdown(text.slice(i + 2, end), options)))
+            i = end + 2
+            continue
+          }
+        }
+        if (ch === '_') {
+          const before = i === 0 ? ' ' : text[i - 1]
+          const end = text.indexOf('_', i + 1)
+          if (
+            end > i + 1
+            && !/[A-Za-z0-9]/.test(before)
+            && text[i + 1] !== ' '
+            && text[end - 1] !== ' '
+            && (end === text.length - 1 || !/[A-Za-z0-9]/.test(text[end + 1]))
+          ) {
+            flush()
+            out.push(h('em', { key: nextKey() }, inlineMarkdown(text.slice(i + 1, end), options)))
+            i = end + 1
+            continue
+          }
+        }
+        buffer += ch
+        i++
+      }
+      flush()
+      return out
+    }
+
+    function splitTableRow(line) {
+      let value = line.trim()
+      if (value.startsWith('|')) value = value.slice(1)
+      if (value.endsWith('|')) value = value.slice(0, -1)
+      return value.split('|').map(cell => cell.trim())
+    }
+
+    function isTableSeparator(line) {
+      const cells = splitTableRow(line)
+      return cells.length > 0 && cells.every(cell => /^:?-{1,}:?$/.test(cell))
+    }
+
+    function isBlockStart(line) {
+      return /^\s{0,3}(?:#{1,6}\s+|`{3,}|~{3,}|>|(?:[-*+]|\d+[.)])\s+)/.test(line)
+        || /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)
+    }
+
+    function renderBlocks(lines, options) {
+      const blocks = []
+      let i = 0
+      let key = 0
+      const nextKey = () => 'b' + (key++)
+
+      while (i < lines.length) {
+        const line = lines[i]
+        if (line.trim() === '') {
+          i++
+          continue
+        }
+
+        const fence = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)\s*$/.exec(line)
+        if (fence) {
+          const marker = fence[1][0]
+          const markerLength = fence[1].length
+          const language = fence[2]
+          const body = []
+          i++
+          while (i < lines.length) {
+            const close = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(lines[i])
+            if (close && close[1][0] === marker && close[1].length >= markerLength) {
+              i++
+              break
+            }
+            body.push(lines[i])
+            i++
+          }
+          blocks.push(h('pre', { key: nextKey(), className: 'dsh-files-codeblock' }, [
+            language ? h('span', { key: 'lang', className: 'dsh-files-codelang' }, language) : null,
+            h('code', { key: 'code' }, body.join('\n')),
+          ]))
+          continue
+        }
+
+        const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
+        if (heading) {
+          blocks.push(h('h' + heading[1].length, { key: nextKey() }, inlineMarkdown(heading[2], options)))
+          i++
+          continue
+        }
+
+        if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+          blocks.push(h('hr', { key: nextKey() }))
+          i++
+          continue
+        }
+
+        if (/^\s{0,3}>/.test(line)) {
+          const quote = []
+          while (i < lines.length && /^\s{0,3}>/.test(lines[i])) {
+            quote.push(lines[i].replace(/^\s{0,3}>\s?/, ''))
+            i++
+          }
+          blocks.push(h('blockquote', { key: nextKey() }, renderBlocks(quote, options)))
+          continue
+        }
+
+        if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+          const header = splitTableRow(line)
+          i += 2
+          const rows = []
+          while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|')) {
+            rows.push(splitTableRow(lines[i]))
+            i++
+          }
+          blocks.push(h('table', { key: nextKey() }, [
+            h('thead', { key: 'head' }, h('tr', null, header.map((cell, index) =>
+              h('th', { key: index }, inlineMarkdown(cell, options))))),
+            rows.length > 0
+              ? h('tbody', { key: 'body' }, rows.map((cells, rowIndex) =>
+                h('tr', { key: rowIndex }, cells.map((cell, index) =>
+                  h('td', { key: index }, inlineMarkdown(cell, options))))))
+              : null,
+          ]))
+          continue
+        }
+
+        if (/^\s{0,3}(?:[-*+]|\d+[.)])\s+/.test(line)) {
+          const ordered = /^\s{0,3}\d+[.)]\s+/.test(line)
+          const items = []
+          while (i < lines.length) {
+            const match = /^\s{0,3}(?:[-*+]|\d+[.)])\s+(.*)$/.exec(lines[i])
+            if (!match) break
+            const itemOrdered = /^\s{0,3}\d+[.)]\s+/.test(lines[i])
+            if (itemOrdered !== ordered) break
+            items.push(h('li', { key: items.length }, inlineMarkdown(match[1], options)))
+            i++
+          }
+          blocks.push(h(ordered ? 'ol' : 'ul', { key: nextKey() }, items))
+          continue
+        }
+
+        const paragraph = []
+        while (i < lines.length) {
+          const current = lines[i]
+          if (current.trim() === '') break
+          if (
+            paragraph.length > 0
+            && (isBlockStart(current)
+              || (current.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])))
+          ) {
+            break
+          }
+          paragraph.push(current.trim())
+          i++
+        }
+        blocks.push(h('p', { key: nextKey() }, inlineMarkdown(paragraph.join(' '), options)))
+      }
+      return blocks
+    }
+
+    function renderMarkdown(text, options) {
+      return renderBlocks(text.replace(/\r\n?/g, '\n').split('\n'), options)
+    }
+
+    function IconEditor({ size = 16 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 36 36',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'paper',
+          d: 'M8 4.5h11.5L25 10v20.5a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-25a1 1 0 0 1 1-1Z',
+          stroke: 'currentColor',
+          strokeWidth: 2,
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'fold',
+          d: 'M19.5 4.5V10H25',
+          stroke: 'currentColor',
+          strokeWidth: 2,
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'pencil',
+          d: 'm12 24 9.5-9.5 3 3L15 27l-4 1 1-4Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+          strokeLinejoin: 'round',
+        }),
+      ])
+    }
+
+    function IconBack({ size = 16 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M15 5 8 12l7 7',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconPlus({ size = 16 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M12 5v14M5 12h14',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+      }))
+    }
+
+    function IconRefresh({ size = 16 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v6h-6',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconClose({ size = 12 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M6 6l12 12M18 6L6 18',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+      }))
+    }
+
+    function IconSearch({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('circle', {
+          key: 'circle',
+          cx: 11,
+          cy: 11,
+          r: 6.5,
+          stroke: 'currentColor',
+          strokeWidth: 1.7,
+        }),
+        h('path', {
+          key: 'handle',
+          d: 'm16 16 5 5',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
+          strokeLinecap: 'round',
+        }),
+      ])
+    }
+
+    function IconChevron({ size = 12 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M9 6l6 6-6 6',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconFolder({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M3 7.5A2.5 2.5 0 0 1 5.5 5h4l2 2h7A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-10Z',
+        stroke: 'currentColor',
+        strokeWidth: 1.6,
+        strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconFile({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'doc',
+          d: 'M6.5 3.5h7L18 8v12.5a1 1 0 0 1-1 1H6.5a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'fold',
+          d: 'M13.5 3.5V8H18',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinejoin: 'round',
+        }),
+      ])
+    }
+
+    function IconSession({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'bubble',
+          d: 'M4 5.5h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8l-4 3v-3H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'line',
+          d: 'M7 10h10',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+        }),
+      ])
+    }
+
+    const editorHighlightStyle = HighlightStyle.define([
+      { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.operatorKeyword, tags.moduleKeyword], color: 'var(--dsh-files-syntax-keyword)' },
+      { tag: [tags.string, tags.regexp], color: 'var(--dsh-files-syntax-string)' },
+      { tag: [tags.number, tags.bool, tags.null], color: 'var(--dsh-files-syntax-number)' },
+      { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: 'var(--dsh-files-syntax-comment)', fontStyle: 'italic' },
+      { tag: tags.function(tags.variableName), color: 'var(--dsh-files-syntax-function)' },
+      { tag: [tags.typeName, tags.className, tags.namespace], color: 'var(--dsh-files-syntax-type)' },
+      { tag: [tags.propertyName, tags.attributeName], color: 'var(--dsh-files-syntax-property)' },
+      { tag: tags.tagName, color: 'var(--dsh-files-syntax-tag)' },
+      { tag: tags.operator, color: 'var(--dsh-files-syntax-operator)' },
+      { tag: [tags.meta, tags.processingInstruction], color: 'var(--dsh-files-syntax-comment)' },
+      { tag: tags.invalid, color: 'var(--dsw-alias-state-error-primary)' },
+    ])
+
+    function languageExtensionForPath(path) {
+      const name = (path || '').toLowerCase()
+      if (/\.(js|mjs|cjs|jsx)$/.test(name)) return javascript({ jsx: true })
+      if (/\.(ts|mts|cts|tsx)$/.test(name)) return javascript({ jsx: name.endsWith('.tsx'), typescript: true })
+      if (/\.(json|jsonc)$/.test(name)) return json()
+      if (/\.(md|markdown)$/.test(name)) return markdown()
+      if (/\.(html|htm|vue|svelte|astro)$/.test(name)) return html()
+      if (/\.(css|scss|less)$/.test(name)) return css()
+      if (/\.(xml|svg|xsl)$/.test(name)) return xml()
+      if (/\.py$/.test(name)) return python()
+      if (/\.rs$/.test(name)) return rust()
+      if (/\.java$/.test(name)) return java()
+      if (/\.(c|h|cc|cpp|cxx|hpp|hh)$/.test(name)) return cpp()
+      if (/\.sql$/.test(name)) return sql()
+      if (/\.(yaml|yml)$/.test(name)) return yaml()
+      if (/\.go$/.test(name)) return go()
+      return []
+    }
+
+    function CodeEditor({
+      value,
+      path,
+      wrap,
+      readOnly,
+      visible,
+      onChange,
+      onSave,
+      onQuickOpen,
+      onProjectSearch,
+      revealLine,
+      revealToken,
+    }) {
+      const hostRef = useRef(null)
+      const viewRef = useRef(null)
+      const onChangeRef = useRef(onChange)
+      const onSaveRef = useRef(onSave)
+      onChangeRef.current = onChange
+      onSaveRef.current = onSave
+      const onQuickOpenRef = useRef(onQuickOpen)
+      onQuickOpenRef.current = onQuickOpen
+      const onProjectSearchRef = useRef(onProjectSearch)
+      onProjectSearchRef.current = onProjectSearch
+      const languageCompartment = useRef(new Compartment())
+      const wrapCompartment = useRef(new Compartment())
+      const readOnlyCompartment = useRef(new Compartment())
+
+      useEffect(() => {
+        const parent = hostRef.current
+        if (!parent) return undefined
+        const view = new EditorView({
+          parent,
+          state: EditorState.create({
+            doc: value,
+            extensions: [
+              basicSetup,
+              languageCompartment.current.of(languageExtensionForPath(path)),
+              wrapCompartment.current.of(wrap ? EditorView.lineWrapping : []),
+              readOnlyCompartment.current.of([
+                EditorState.readOnly.of(Boolean(readOnly)),
+                EditorView.editable.of(!readOnly),
+              ]),
+              syntaxHighlighting(editorHighlightStyle),
+              EditorView.updateListener.of((update) => {
+                if (update.docChanged) onChangeRef.current?.(update.state.doc.toString())
+              }),
+              keymap.of([{
+                key: 'Mod-s',
+                run: () => {
+                  onSaveRef.current?.()
+                  return true
+                },
+              }, {
+                key: 'Mod-p',
+                run: () => {
+                  if (typeof onQuickOpenRef.current !== 'function') return false
+                  onQuickOpenRef.current()
+                  return true
+                },
+              }, {
+                key: 'Shift-Mod-f',
+                run: () => {
+                  if (typeof onProjectSearchRef.current !== 'function') return false
+                  onProjectSearchRef.current()
+                  return true
+                },
+              }]),
+              EditorState.tabSize.of(2),
+            ],
+          }),
+        })
+        viewRef.current = view
+        return () => {
+          view.destroy()
+          viewRef.current = null
+        }
+      }, [])
+
+      useEffect(() => {
+        const view = viewRef.current
+        if (!view) return
+        const current = view.state.doc.toString()
+        if (value !== current) {
+          view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })
+        }
+      }, [value])
+
+      useEffect(() => {
+        const view = viewRef.current
+        if (!view) return
+        view.dispatch({
+          effects: wrapCompartment.current.reconfigure(wrap ? EditorView.lineWrapping : []),
+        })
+      }, [wrap])
+
+      useEffect(() => {
+        const view = viewRef.current
+        if (!view) return
+        view.dispatch({
+          effects: languageCompartment.current.reconfigure(languageExtensionForPath(path)),
+        })
+      }, [path])
+
+      useEffect(() => {
+        const view = viewRef.current
+        if (!view) return
+        view.dispatch({
+          effects: readOnlyCompartment.current.reconfigure([
+            EditorState.readOnly.of(Boolean(readOnly)),
+            EditorView.editable.of(!readOnly),
+          ]),
+        })
+      }, [readOnly])
+
+      useEffect(() => {
+        if (!visible) return
+        const view = viewRef.current
+        if (view) view.requestMeasure()
+      }, [visible])
+
+      useEffect(() => {
+        const view = viewRef.current
+        if (!view) return
+        const lineNumber = Number(revealLine)
+        if (!Number.isFinite(lineNumber) || lineNumber < 1) return
+        const clamped = Math.min(Math.max(1, Math.floor(lineNumber)), view.state.doc.lines)
+        const line = view.state.doc.line(clamped)
+        view.dispatch({
+          selection: { anchor: line.from },
+          effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+        })
+        view.focus()
+      }, [revealToken, revealLine])
+
+      return h('div', { className: 'dsh-files-cm', ref: hostRef })
+    }
+
+    function PdfPreview({ workspaceId, path, t }) {
+      const [nonce, setNonce] = useState(0)
+      const url = useMemo(() => {
+        const query = `${PDF_ENDPOINT}?workspaceId=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}&v=${nonce}`
+        try {
+          return new URL(query, document.baseURI).href
+        } catch {
+          return query
+        }
+      }, [workspaceId, path, nonce])
+      return h('div', { className: 'dsh-files-pdf' }, [
+        h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
+          h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
+          h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
+          h('button', {
+            key: 'reload',
+            type: 'button',
+            className: 'dsh-files-btn-ghost',
+            onClick: () => setNonce(value => value + 1),
+          }, t('reload')),
+          h('a', {
+            key: 'open',
+            className: 'dsh-files-btn-ghost',
+            href: url,
+            target: '_blank',
+            rel: 'noreferrer',
+          }, t('panel.openInTab')),
+        ]),
+        h('iframe', {
+          key: 'frame',
+          className: 'dsh-files-pdf-frame',
+          src: url,
+          title: path,
+        }),
+      ])
+    }
+
+    function OfficePreview({ workspaceId, path, t }) {
+      const [nonce, setNonce] = useState(0)
+      const [status, setStatus] = useState('loading')
+      const [pdfUrl, setPdfUrl] = useState('')
+      const [error, setError] = useState('')
+      const officeUrl = useMemo(() => {
+        const query = `${OFFICE_ENDPOINT}?workspaceId=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}&v=${nonce}`
+        try {
+          return new URL(query, document.baseURI).href
+        } catch {
+          return query
+        }
+      }, [workspaceId, path, nonce])
+
+      useEffect(() => {
+        const controller = new AbortController()
+        let cancelled = false
+        let objectUrl = ''
+        setStatus('loading')
+        setError('')
+        setPdfUrl('')
+        fetch(officeUrl, { credentials: 'same-origin', signal: controller.signal }).then(async (response) => {
+          if (!response.ok) {
+            let data = null
+            try {
+              data = await response.json()
+            } catch {
+              data = null
+            }
+            const failure = new Error(
+              (data && typeof data.message === 'string' && data.message) || `Request failed (${response.status})`,
+            )
+            failure.code = data && typeof data.error === 'string' ? data.error : 'http'
+            throw failure
+          }
+          return response.blob()
+        }).then((blob) => {
+          if (cancelled) return
+          objectUrl = URL.createObjectURL(blob)
+          setPdfUrl(objectUrl)
+          setStatus('ready')
+        }).catch((caught) => {
+          if (cancelled || caught?.name === 'AbortError') return
+          setError(errorMessage(t, caught))
+          setStatus('error')
+        })
+        return () => {
+          cancelled = true
+          controller.abort()
+          if (objectUrl !== '') URL.revokeObjectURL(objectUrl)
+        }
+      }, [officeUrl, t])
+
+      let body
+      if (status === 'loading') {
+        body = h('div', { className: 'dsh-files-status-panel', role: 'status' }, t('panel.officeLoading'))
+      } else if (status === 'error') {
+        body = h('div', { className: 'dsh-files-status-panel', role: 'alert' }, [
+          h('span', { key: 'text' }, error || t('error.officeFailed')),
+          h('button', {
+            key: 'retry',
+            type: 'button',
+            onClick: () => setNonce(value => value + 1),
+          }, t('retry')),
+        ])
+      } else {
+        body = h('iframe', {
+          key: 'frame',
+          className: 'dsh-files-pdf-frame',
+          src: pdfUrl,
+          title: path,
+        })
+      }
+
+      return h('div', { className: 'dsh-files-pdf' }, [
+        h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
+          h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
+          h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
+          h('button', {
+            key: 'reload',
+            type: 'button',
+            className: 'dsh-files-btn-ghost',
+            onClick: () => setNonce(value => value + 1),
+          }, t('reload')),
+          status === 'ready'
+            ? h('a', {
+              key: 'open',
+              className: 'dsh-files-btn-ghost',
+              href: pdfUrl,
+              target: '_blank',
+              rel: 'noreferrer',
+            }, t('panel.openInTab'))
+            : null,
+        ]),
+        body,
+      ])
+    }
+
+    function ImageViewer({ path, rootPath, t }) {
+      const [nonce, setNonce] = useState(0)
+      const absolutePath = joinWorkspacePath(rootPath, path)
+      const url = useMemo(() => {
+        try {
+          return new URL(`api/file?path=${encodeURIComponent(absolutePath)}&v=${nonce}`, document.baseURI).href
+        } catch {
+          return `api/file?path=${encodeURIComponent(absolutePath)}&v=${nonce}`
+        }
+      }, [absolutePath, nonce])
+      return h('div', { className: 'dsh-files-image-viewer' }, [
+        h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
+          h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
+          h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
+          h('button', {
+            key: 'reload',
+            type: 'button',
+            className: 'dsh-files-btn-ghost',
+            onClick: () => setNonce(value => value + 1),
+          }, t('reload')),
+          h('a', {
+            key: 'open',
+            className: 'dsh-files-btn-ghost',
+            href: url,
+            target: '_blank',
+            rel: 'noreferrer',
+          }, t('panel.openInTab')),
+        ]),
+        h('div', { key: 'frame', className: 'dsh-files-image-frame' },
+          h('img', {
+            key: 'image',
+            className: 'dsh-files-image',
+            src: url,
+            alt: baseNameOf(path),
+          })),
+      ])
+    }
+
+    function createEditor(t) {
+      return function FileEditor(props) {
+        const {
+          sessionId = '',
+          workspaceId = '',
+          path = '',
+          wrap = true,
+          scrollportRef,
+          renderer,
+          standalone = false,
+          includeStyles = true,
+          onDirtyChange,
+          onQuickOpen,
+          onProjectSearch,
+          revealLine,
+          revealToken,
+          externalToken = 0,
+        } = props
+        const isMarkdown = /\.(md|markdown)$/i.test(path)
+
+        const rendererRef = useRef(renderer)
+        rendererRef.current = renderer
+        const loaderRef = useRef(null)
+        const forceReloadRef = useRef(false)
+        const textareaRef = useRef(null)
+        const editRequestedRef = useRef(false)
+        const draftTimerRef = useRef(null)
+        const onDirtyChangeRef = useRef(onDirtyChange)
+        onDirtyChangeRef.current = onDirtyChange
+
+        const [status, setStatus] = useState('loading')
+        const [error, setError] = useState(null)
+        const [text, setText] = useState('')
+        const [saved, setSaved] = useState('')
+        const [version, setVersion] = useState(null)
+        const [encoding, setEncoding] = useState('utf8')
+        const [lineEnding, setLineEnding] = useState('\n')
+        const [savedEncoding, setSavedEncoding] = useState('utf8')
+        const [savedLineEnding, setSavedLineEnding] = useState('\n')
+        const [absolutePath, setAbsolutePath] = useState('')
+        const [mode, setMode] = useState(isMarkdown ? 'preview' : 'edit')
+        const [saving, setSaving] = useState(false)
+        const [saveError, setSaveError] = useState('')
+        const [stale, setStale] = useState(null)
+        const [savedFlash, setSavedFlash] = useState(false)
+        const [writable, setWritable] = useState(true)
+        const [writeReason, setWriteReason] = useState('')
+        const [draftRecovered, setDraftRecovered] = useState(false)
+        const versionRef = useRef(version)
+        versionRef.current = version
+
+        const bindScroll = useCallback((element) => {
+          if (typeof scrollportRef === 'function') scrollportRef(element)
+        }, [scrollportRef])
+        const bindTextarea = useCallback((element) => {
+          textareaRef.current = element
+          bindScroll(element)
+        }, [bindScroll])
+
+        const dirty = text !== saved || encoding !== savedEncoding || lineEnding !== savedLineEnding
+        const dirtyRef = useRef(dirty)
+        dirtyRef.current = dirty
+        const textRef = useRef(text)
+        textRef.current = text
+        const savedRef = useRef(saved)
+        savedRef.current = saved
+        const writableRef = useRef(writable)
+        writableRef.current = writable
+        const scopeFields = workspaceId !== '' ? { workspaceId } : { sessionId }
+        const draftKey = draftStorageKey(workspaceId, sessionId, path)
+        const draftStateRef = useRef(null)
+        draftStateRef.current = { key: draftKey, status, dirty, text, version, encoding, lineEnding }
+        const persistDraft = useCallback((state) => {
+          if (state === null || state.key === '') return
+          try {
+            if (state.status !== 'ready') return
+            if (!state.dirty) {
+              window.localStorage.removeItem(state.key)
+              return
+            }
+            window.localStorage.setItem(state.key, JSON.stringify({
+              text: state.text,
+              version: state.version,
+              encoding: state.encoding,
+              lineEnding: state.lineEnding,
+              savedAt: Date.now(),
+            }))
+          } catch {
+            // Storage may be unavailable or full; keep editing in memory.
+          }
+        }, [])
+
+        const loadFromDisk = useCallback(async (replaceDirty, encodingOverride) => {
+          if ((workspaceId === '' && sessionId === '') || path === '') {
+            setStatus('error')
+            setError({ code: 'bad-address', message: t('error.badAddress') })
+            if (rendererRef.current && typeof rendererRef.current.failed === 'function') rendererRef.current.failed()
+            return
+          }
+          if (loaderRef.current) loaderRef.current.abort()
+          const controller = new AbortController()
+          loaderRef.current = controller
+          setStatus('loading')
+          setError(null)
+          try {
+            const readBody = { ...scopeFields, path }
+            if (typeof encodingOverride === 'string' && encodingOverride !== '') {
+              readBody.encoding = encodingOverride
+            }
+            const data = await postJson(READ_ENDPOINT, readBody, controller.signal)
+            if (controller.signal.aborted) return
+            setWritable(data.writable !== false)
+            setWriteReason(typeof data.reason === 'string' ? data.reason : '')
+            const responseEncoding = typeof data.encoding === 'string' && data.encoding !== '' ? data.encoding : 'utf8'
+            const responseLineEnding = data.lineEnding === '\r\n' || data.lineEnding === '\r' ? data.lineEnding : '\n'
+            if (!replaceDirty && versionRef.current !== null && data.version === versionRef.current) {
+              setStatus('ready')
+              if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
+                rendererRef.current.loaded(data.version)
+              }
+              return
+            }
+            if (!replaceDirty && dirtyRef.current) {
+              setStale({ version: data.version, reason: 'external' })
+              setStatus('ready')
+              if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
+                rendererRef.current.loaded(data.version)
+              }
+              return
+            }
+            if (replaceDirty) {
+              try {
+                if (draftKey !== '') window.localStorage.removeItem(draftKey)
+              } catch {
+                // Storage may be unavailable.
+              }
+              setDraftRecovered(false)
+            } else {
+              let draft = null
+              try {
+                if (draftKey !== '') {
+                  const raw = window.localStorage.getItem(draftKey)
+                  if (raw) {
+                    const parsed = JSON.parse(raw)
+                    if (parsed && typeof parsed.text === 'string') draft = parsed
+                  }
+                }
+              } catch {
+                draft = null
+              }
+              const draftEncoding = draft !== null && typeof draft.encoding === 'string' && draft.encoding !== ''
+                ? draft.encoding
+                : responseEncoding
+              const draftLineEnding = draft !== null && (draft.lineEnding === '\r\n' || draft.lineEnding === '\r')
+                ? draft.lineEnding
+                : responseLineEnding
+              if (
+                draft !== null
+                && (
+                  draft.text !== data.content
+                  || draftEncoding !== responseEncoding
+                  || draftLineEnding !== responseLineEnding
+                )
+              ) {
+                const diskChanged = typeof draft.version === 'string' && draft.version !== data.version
+                setText(draft.text)
+                setSaved(data.content)
+                setVersion(diskChanged ? draft.version : data.version)
+                setEncoding(draftEncoding)
+                setLineEnding(draftLineEnding)
+                setSavedEncoding(responseEncoding)
+                setSavedLineEnding(responseLineEnding)
+                setAbsolutePath(data.absolutePath || '')
+                setStale(diskChanged ? { version: data.version, reason: 'external' } : null)
+                setSaveError('')
+                setSavedFlash(false)
+                setDraftRecovered(true)
+                setStatus('ready')
+                if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
+                  rendererRef.current.loaded(data.version)
+                }
+                return
+              }
+              if (draft !== null) {
+                try {
+                  if (draftKey !== '') window.localStorage.removeItem(draftKey)
+                } catch {
+                  // Storage may be unavailable.
+                }
+              }
+            }
+            setText(data.content)
+            setSaved(data.content)
+            setVersion(data.version)
+            setEncoding(responseEncoding)
+            setLineEnding(responseLineEnding)
+            setSavedEncoding(responseEncoding)
+            setSavedLineEnding(responseLineEnding)
+            setAbsolutePath(data.absolutePath || '')
+            setStale(null)
+            setSaveError('')
+            setSavedFlash(false)
+            setDraftRecovered(false)
+            setStatus('ready')
+            if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
+              rendererRef.current.loaded(data.version)
+            }
+          } catch (caught) {
+            if (caught && caught.name === 'AbortError') return
+            if (controller.signal.aborted) return
+            setStatus('error')
+            setError({ code: caught && caught.code, message: errorMessage(t, caught) })
+            if (rendererRef.current && typeof rendererRef.current.failed === 'function') {
+              rendererRef.current.failed()
+            }
+          }
+        }, [sessionId, workspaceId, path, t, draftKey])
+
+        const revision = renderer && renderer.kind === 'renderer' ? renderer.revision : undefined
+        const previousPathRef = useRef(path)
+
+        useEffect(() => {
+          if (previousPathRef.current === path) return
+          previousPathRef.current = path
+          dirtyRef.current = false
+          textRef.current = ''
+          savedRef.current = ''
+          setMode(/\.(md|markdown)$/i.test(path) ? 'preview' : 'edit')
+          setText('')
+          setSaved('')
+          setVersion(null)
+          setEncoding('utf8')
+          setLineEnding('\n')
+          setSavedEncoding('utf8')
+          setSavedLineEnding('\n')
+          setAbsolutePath('')
+          setStale(null)
+          setSaveError('')
+          setSavedFlash(false)
+          setDraftRecovered(false)
+          setWritable(true)
+          setWriteReason('')
+          setError(null)
+          setStatus('loading')
+        }, [path])
+
+        useEffect(() => {
+          if (revision === undefined) return
+          const force = forceReloadRef.current
+          forceReloadRef.current = false
+          loadFromDisk(force)
+        }, [revision, loadFromDisk])
+
+        useEffect(() => {
+          if (renderer !== undefined) return
+          loadFromDisk(true)
+        }, [renderer, loadFromDisk])
+
+        const externalTokenRef = useRef(externalToken)
+        useEffect(() => {
+          if (externalToken === externalTokenRef.current) return
+          externalTokenRef.current = externalToken
+          loadFromDisk(false)
+        }, [externalToken, loadFromDisk])
+
+        useEffect(() => {
+          if (draftKey === '') return undefined
+          if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
+          draftTimerRef.current = setTimeout(() => {
+            draftTimerRef.current = null
+            persistDraft(draftStateRef.current)
+          }, 500)
+          return () => {
+            if (draftTimerRef.current) {
+              clearTimeout(draftTimerRef.current)
+              draftTimerRef.current = null
+            }
+          }
+        }, [draftKey, status, dirty, text, version, encoding, lineEnding, persistDraft])
+
+        useEffect(() => () => {
+          if (loaderRef.current) loaderRef.current.abort()
+        }, [])
+
+        useEffect(() => {
+          if (typeof onDirtyChangeRef.current === 'function') onDirtyChangeRef.current(dirty)
+        }, [dirty])
+
+        useEffect(() => {
+          if (!dirty) return undefined
+          const onBeforeUnload = (event) => {
+            event.preventDefault()
+            event.returnValue = ''
+          }
+          window.addEventListener('beforeunload', onBeforeUnload)
+          return () => window.removeEventListener('beforeunload', onBeforeUnload)
+        }, [dirty])
+
+        useEffect(() => {
+          if (mode !== 'edit' || !editRequestedRef.current) return
+          editRequestedRef.current = false
+          if (textareaRef.current) textareaRef.current.focus()
+        }, [mode])
+
+        const reloadFromDisk = useCallback(() => {
+          if (dirtyRef.current && !window.confirm(t('confirmDiscard'))) return
+          if (rendererRef.current && typeof rendererRef.current.reload === 'function') {
+            forceReloadRef.current = true
+            rendererRef.current.reload()
+          } else {
+            loadFromDisk(true)
+          }
+        }, [loadFromDisk, t])
+
+        const reopenWithEncoding = useCallback((nextEncoding) => {
+          if (dirtyRef.current && !window.confirm(t('confirmDiscard'))) return
+          loadFromDisk(true, nextEncoding)
+        }, [loadFromDisk, t])
+
+        const retry = useCallback(() => {
+          if (rendererRef.current && typeof rendererRef.current.reload === 'function') {
+            rendererRef.current.reload()
+          } else {
+            loadFromDisk(false)
+          }
+        }, [loadFromDisk])
+
+        const save = useCallback(async (versionOverride) => {
+          if ((workspaceId === '' && sessionId === '') || path === '' || saving || !writableRef.current) return
+          const snapshot = textRef.current
+          const expected = versionOverride !== undefined ? versionOverride : version
+          if (expected === null || expected === undefined) {
+            setSaveError(t('error.stale'))
+            return
+          }
+          if (
+            versionOverride === undefined
+            && snapshot === savedRef.current
+            && encoding === savedEncoding
+            && lineEnding === savedLineEnding
+          ) return
+          setSaving(true)
+          setSaveError('')
+          try {
+            const data = await postJson(WRITE_ENDPOINT, {
+              ...scopeFields,
+              path,
+              content: snapshot,
+              expectedVersion: expected,
+              encoding,
+              lineEnding,
+            })
+            setVersion(data.version)
+            setSaved(snapshot)
+            setSavedEncoding(encoding)
+            setSavedLineEnding(lineEnding)
+            setStale(null)
+            setSavedFlash(true)
+            setDraftRecovered(false)
+            draftStateRef.current = { ...draftStateRef.current, dirty: false }
+            clearStoredDraft(workspaceId, sessionId, path)
+            if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
+              rendererRef.current.loaded(data.version)
+            }
+          } catch (caught) {
+            if (caught && caught.status === 409 && caught.code === 'stale') {
+              const nextVersion = caught.details && typeof caught.details.version === 'string'
+                ? caught.details.version
+                : null
+              setStale({ version: nextVersion, reason: 'conflict' })
+              setSaveError('')
+            } else {
+              setSaveError(errorMessage(t, caught))
+            }
+          } finally {
+            setSaving(false)
+          }
+        }, [sessionId, workspaceId, path, saving, version, encoding, lineEnding, savedEncoding, savedLineEnding, t])
+
+        const changeText = useCallback((value) => {
+          setText(value)
+          setSavedFlash(false)
+          setSaveError('')
+        }, [])
+
+        const onRootKeyDown = useCallback((event) => {
+          if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
+            event.preventDefault()
+            event.stopPropagation()
+            save()
+          }
+        }, [save])
+
+        const onTextareaKeyDown = useCallback((event) => {
+          if (
+            event.key === 'Tab'
+            && !event.shiftKey
+            && !event.metaKey
+            && !event.ctrlKey
+            && !event.altKey
+          ) {
+            event.preventDefault()
+            const element = event.currentTarget
+            const start = element.selectionStart
+            const end = element.selectionEnd
+            setText(text.slice(0, start) + '  ' + text.slice(end))
+            setSavedFlash(false)
+            setSaveError('')
+            requestAnimationFrame(() => {
+              if (element.isConnected) {
+                element.selectionStart = element.selectionEnd = start + 2
+              }
+            })
+          }
+        }, [text])
+
+        const markdown = useMemo(
+          () => (isMarkdown && mode === 'preview' ? renderMarkdown(text, { documentPath: absolutePath }) : null),
+          [isMarkdown, mode, text, absolutePath],
+        )
+
+        const statusLabel = saving
+          ? t('saving')
+          : dirty
+            ? t('unsaved')
+            : savedFlash
+              ? t('saved')
+              : ''
+        const encodingOptions = ENCODING_CHOICES.some(choice => choice.value === encoding)
+          ? ENCODING_CHOICES
+          : [...ENCODING_CHOICES, { value: encoding, label: encodingDisplayName(encoding) }]
+
+        const toolbar = h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
+          h('div', { key: 'modes', className: 'dsh-files-group', role: 'group', 'aria-label': t('mode') }, [
+            h('button', {
+              key: 'preview',
+              type: 'button',
+              className: 'dsh-files-tab',
+              'aria-pressed': mode === 'preview',
+              onClick: () => setMode('preview'),
+            }, t('preview')),
+            h('button', {
+              key: 'edit',
+              type: 'button',
+              className: 'dsh-files-tab',
+              'aria-pressed': mode === 'edit',
+              onClick: () => {
+                editRequestedRef.current = true
+                setMode('edit')
+              },
+            }, t('edit')),
+          ]),
+          h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
+          h('select', {
+            key: 'encoding-select',
+            className: 'dsh-files-format-select',
+            value: encoding,
+            title: t('panel.encoding'),
+            'aria-label': t('panel.encoding'),
+            onChange: event => setEncoding(event.target.value),
+          }, encodingOptions.map(choice => h('option', {
+            key: choice.value,
+            value: choice.value,
+          }, choice.label))),
+          h('select', {
+            key: 'line-ending-select',
+            className: 'dsh-files-format-select',
+            value: lineEnding,
+            title: t('panel.lineEnding'),
+            'aria-label': t('panel.lineEnding'),
+            onChange: event => setLineEnding(event.target.value),
+          }, [
+            h('option', { key: 'lf', value: '\n' }, 'LF'),
+            h('option', { key: 'crlf', value: '\r\n' }, 'CRLF'),
+            h('option', { key: 'cr', value: '\r' }, 'CR'),
+          ]),
+          h('button', {
+            key: 'reopen-encoding',
+            type: 'button',
+            className: 'dsh-files-btn-ghost',
+            title: t('panel.reopenWithEncoding'),
+            onClick: () => reopenWithEncoding(encoding),
+          }, '↻'),
+          statusLabel !== '' ? h('span', { key: 'status', className: 'dsh-files-status', role: 'status' }, statusLabel) : null,
+          standalone
+            ? h('button', {
+              key: 'reload',
+              type: 'button',
+              className: 'dsh-files-btn-ghost',
+              onClick: reloadFromDisk,
+            }, t('reload'))
+            : null,
+          h('button', {
+            key: 'save',
+            type: 'button',
+            className: 'dsh-files-save',
+            disabled: saving || !dirty || version === null || !writable,
+            onClick: () => save(),
+          }, saving ? t('saving') : t('save')),
+        ])
+
+        const banners = []
+        if (!writable) {
+          banners.push(h('div', {
+            key: 'readonly',
+            className: 'dsh-files-banner',
+            'data-tone': 'warn',
+            role: 'status',
+          }, readOnlyReason(t, writeReason)))
+        }
+        if (draftRecovered) {
+          banners.push(h('div', {
+            key: 'draft-recovered',
+            className: 'dsh-files-banner',
+            'data-tone': 'warn',
+            role: 'status',
+          }, [
+            h('span', { key: 'text' }, t('panel.draftRecovered')),
+            h('button', { key: 'reload', type: 'button', onClick: reloadFromDisk }, t('reloadFromDisk')),
+          ]))
+        }
+        if (stale !== null) {
+          banners.push(h('div', {
+            key: 'stale',
+            className: 'dsh-files-banner',
+            'data-tone': 'warn',
+            role: 'status',
+          }, [
+            h('span', { key: 'text' }, stale.reason === 'conflict' ? t('staleConflict') : t('staleExternal')),
+            h('button', { key: 'reload', type: 'button', onClick: reloadFromDisk }, t('reloadFromDisk')),
+            stale.version
+              ? h('button', {
+                key: 'overwrite',
+                type: 'button',
+                disabled: saving,
+                onClick: () => save(stale.version),
+              }, t('overwrite'))
+              : null,
+          ]))
+        }
+        if (saveError !== '') {
+          banners.push(h('div', {
+            key: 'save-error',
+            className: 'dsh-files-banner',
+            'data-tone': 'error',
+            role: 'alert',
+          }, saveError))
+        }
+        if (error !== null && version !== null) {
+          banners.push(h('div', {
+            key: 'load-error',
+            className: 'dsh-files-banner',
+            'data-tone': 'error',
+            role: 'alert',
+          }, [
+            h('span', { key: 'text' }, error.message),
+            error.code === 'bad-address'
+              ? null
+              : h('button', { key: 'retry', type: 'button', onClick: retry }, t('retry')),
+          ]))
+        }
+
+        let body = null
+        if (status === 'error' && version === null) {
+          body = h('div', { className: 'dsh-files-status-panel', role: 'alert' }, [
+            h('span', { key: 'text' }, error ? error.message : t('error.unknown')),
+            error && error.code === 'bad-address'
+              ? null
+              : h('button', { key: 'retry', type: 'button', onClick: retry }, t('retry')),
+          ])
+        } else if (status === 'loading' && version === null) {
+          body = h('div', { className: 'dsh-files-status-panel', role: 'status' }, t('loading'))
+        } else {
+          const editorPane = h('div', {
+            key: 'editor-pane',
+            className: 'dsh-files-pane',
+            style: { display: mode === 'edit' ? 'flex' : 'none' },
+          }, h(CodeEditor, {
+            value: text,
+            path,
+            wrap,
+            readOnly: !writable,
+            visible: mode === 'edit',
+            onChange: changeText,
+            onSave: () => {
+              void save()
+            },
+            onQuickOpen,
+            onProjectSearch,
+            revealLine,
+            revealToken,
+          }))
+          const previewPane = mode === 'edit'
+            ? null
+            : markdown !== null
+              ? h('div', { key: 'md-pane', className: 'dsh-files-pane' },
+                h('div', { className: 'dsh-files-md', ref: bindScroll }, markdown))
+              : h('div', { key: 'pre-pane', className: 'dsh-files-pane' },
+                h('pre', { className: 'dsh-files-pre', ref: bindScroll }, text))
+          body = h('div', { className: 'dsh-files-body' }, [editorPane, previewPane])
+        }
+
+        return h('div', {
+          className: 'dsh-files-root',
+          tabIndex: -1,
+          'data-dsh-files': true,
+          onKeyDown: onRootKeyDown,
+        }, [
+          includeStyles ? h('style', { key: 'styles' }, STYLES) : null,
+          toolbar,
+          ...banners,
+          h('div', { key: 'body', style: { display: 'flex', flex: 1, minHeight: 0 } }, body),
+        ])
+      }
+    }
+
+    function createBody(FileEditor) {
+      return function EditorBody(props) {
+        const { resourceAddress, content, wrap, scrollportRef } = props
+        const parsed = useMemo(() => parseSessionAddress(resourceAddress), [resourceAddress])
+        return h(FileEditor, {
+          sessionId: parsed ? parsed.sessionId : '',
+          path: parsed ? parsed.path : '',
+          wrap,
+          scrollportRef,
+          renderer: content,
+        })
+      }
+    }
+
+    function parentDirOf(relativePath) {
+      const index = relativePath.lastIndexOf('/')
+      return index === -1 ? '' : relativePath.slice(0, index)
+    }
+
+    function baseNameOf(relativePath) {
+      const index = relativePath.lastIndexOf('/')
+      return index === -1 ? relativePath : relativePath.slice(index + 1)
+    }
+
+    function formatByteSize(bytes) {
+      if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return ''
+      const units = ['B', 'KB', 'MB', 'GB', 'TB']
+      let value = bytes
+      let unit = 0
+      while (value >= 1024 && unit < units.length - 1) {
+        value /= 1024
+        unit += 1
+      }
+      if (unit === 0) return `${Math.round(value)} B`
+      return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[unit]}`
+    }
+
+    function formatModifiedTime(milliseconds) {
+      if (typeof milliseconds !== 'number' || !Number.isFinite(milliseconds)) return ''
+      const date = new Date(milliseconds)
+      const pad = value => String(value).padStart(2, '0')
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    }
+
+    function encodingDisplayName(encoding) {
+      switch (encoding) {
+        case 'utf8': return 'UTF-8'
+        case 'utf8bom': return 'UTF-8 BOM'
+        case 'utf16le': return 'UTF-16 LE'
+        case 'utf16be': return 'UTF-16 BE'
+        default: return encoding
+      }
+    }
+
+    function lineEndingDisplayName(lineEnding) {
+      if (lineEnding === '\r\n') return 'CRLF'
+      if (lineEnding === '\r') return 'CR'
+      return 'LF'
+    }
+
+    function chatTextFromContent(blocks) {
+      if (!Array.isArray(blocks)) return ''
+      return blocks
+        .filter(block => block && block.type === 'text' && typeof block.text === 'string')
+        .map(block => block.text)
+        .join('\n')
+    }
+
+    function chatTextFromAssistant(blocks) {
+      if (!Array.isArray(blocks)) return ''
+      return blocks
+        .filter(block => block && block.kind === 'text' && typeof block.text === 'string')
+        .map(block => block.text)
+        .join('\n')
+    }
+
+    function buildChatRows(chatSnapshot, sessionSnapshot) {
+      const rows = []
+      let hasRunningAssistant = false
+      if (chatSnapshot !== null && chatSnapshot !== undefined) {
+        const order = Array.isArray(chatSnapshot.order) ? chatSnapshot.order : []
+        for (const key of order) {
+          const node = chatSnapshot.nodes && typeof chatSnapshot.nodes.get === 'function'
+            ? chatSnapshot.nodes.get(key)
+            : undefined
+          if (node === undefined || node === null || node.visibility === 'hidden') continue
+          if (node.kind === 'user' || node.kind === 'steering') {
+            const text = chatTextFromContent(node.data && node.data.content)
+            if (text !== '') rows.push({ key, role: 'user', text })
+          } else if (node.kind === 'assistant-step') {
+            const text = chatTextFromAssistant(node.data && node.data.blocks)
+            if (node.data && node.data.status === 'running') hasRunningAssistant = true
+            if (text !== '') rows.push({ key, role: 'assistant', text })
+          } else if (node.kind === 'turn-error') {
+            const message = node.data && typeof node.data.message === 'string' ? node.data.message : ''
+            if (message !== '') rows.push({ key, role: 'error', text: message })
+          }
+        }
+        const partial = chatSnapshot.legacy && chatSnapshot.legacy.partial
+        const partialText = partial ? chatTextFromAssistant(partial.blocks) : ''
+        if (partialText !== '' && !hasRunningAssistant) {
+          rows.push({ key: 'partial-assistant', role: 'assistant', text: partialText })
+        }
+      }
+      const pending = sessionSnapshot && Array.isArray(sessionSnapshot.pendingSubmissions)
+        ? sessionSnapshot.pendingSubmissions
+        : []
+      for (let index = 0; index < pending.length; index += 1) {
+        const item = pending[index]
+        if (item && typeof item.text === 'string' && item.text !== '') {
+          rows.push({ key: `pending:${item.requestId || index}`, role: 'user', text: item.text })
+        }
+      }
+      return rows.slice(-80)
+    }
+
+    function ChatPanel({
+      t,
+      workspaceId,
+      workspaceRoot,
+      chatDir,
+      chatLabel,
+      sessionId,
+      sessionsService,
+      uiConversationService,
+      ensureSession,
+    }) {
+      const [input, setInput] = useState('')
+      const [sending, setSending] = useState(false)
+      const [error, setError] = useState('')
+      const [sessionSnapshot, setSessionSnapshot] = useState(null)
+      const [chatSnapshot, setChatSnapshot] = useState(null)
+      const [retainError, setRetainError] = useState('')
+      const transcriptRef = useRef(null)
+
+      useEffect(() => {
+        setInput('')
+        setError('')
+      }, [workspaceId, chatDir])
+
+      useEffect(() => {
+        setSessionSnapshot(null)
+        setChatSnapshot(null)
+        setRetainError('')
+        if (sessionId === '' || !sessionsService) return undefined
+        let reference
+        let disposed = false
+        let unsubscribeSession
+        let unsubscribeChat
+        try {
+          reference = sessionsService.retain(sessionId, {
+            source: 'dshFilesChat',
+            facets: { conversation: true },
+          })
+          const sessionFace = reference.binding.session
+          const updateSession = () => {
+            if (!disposed) setSessionSnapshot(sessionFace.getSnapshot())
+          }
+          updateSession()
+          unsubscribeSession = sessionFace.subscribe(updateSession)
+          if (reference.ready && typeof reference.ready.then === 'function') {
+            reference.ready.then(() => {
+              if (disposed || !uiConversationService) return
+              try {
+                const conversation = uiConversationService.binding(reference.binding)
+                conversation.activate('chat')
+                const chatSource = conversation.target('chat')
+                const updateChat = () => {
+                  if (!disposed) setChatSnapshot(chatSource.getSnapshot() || null)
+                }
+                updateChat()
+                unsubscribeChat = chatSource.subscribe(updateChat)
+              } catch (caught) {
+                if (!disposed) setRetainError(caught instanceof Error ? caught.message : String(caught))
+              }
+            }).catch((caught) => {
+              if (!disposed) setRetainError(caught instanceof Error ? caught.message : String(caught))
+            })
+          }
+        } catch (caught) {
+          setRetainError(caught instanceof Error ? caught.message : String(caught))
+        }
+        return () => {
+          disposed = true
+          if (typeof unsubscribeChat === 'function') unsubscribeChat()
+          if (typeof unsubscribeSession === 'function') unsubscribeSession()
+          if (reference && typeof reference.release === 'function') reference.release()
+        }
+      }, [sessionId, sessionsService, uiConversationService])
+
+      const rows = useMemo(
+        () => buildChatRows(chatSnapshot, sessionSnapshot),
+        [chatSnapshot, sessionSnapshot],
+      )
+      const running = Boolean(sessionSnapshot && sessionSnapshot.running)
+      const openState = sessionSnapshot ? sessionSnapshot.openState : ''
+      const loadingConversation = sessionId !== '' && (openState === 'cold' || openState === 'loading')
+      const targetPath = chatLabel !== ''
+        ? `${workspaceRoot.replace(/[/\\]+$/, '')}/${chatLabel}`
+        : (chatDir === '' ? workspaceRoot : `${workspaceRoot.replace(/[/\\]+$/, '')}/${chatDir}`)
+      const transcriptSignature = rows.map(row => `${row.key}:${row.text.length}`).join('|') + (running ? ':running' : '')
+
+      useEffect(() => {
+        const element = transcriptRef.current
+        if (element) element.scrollTop = element.scrollHeight
+      }, [transcriptSignature])
+
+      const send = async () => {
+        const text = input.trim()
+        if (text === '' || sending || workspaceId === '') return
+        if (!sessionsService) {
+          setError(t('panel.chatUnavailable'))
+          return
+        }
+        setSending(true)
+        setError('')
+        try {
+          const chatFile = chatLabel !== '' && chatLabel !== chatDir ? chatLabel : ''
+          const promptText = chatFile !== ''
+            ? `${t('panel.chatFileContext')}: ${workspaceRoot.replace(/[/\\]+$/, '')}/${chatFile}\n\n${text}`
+            : text
+          let targetSessionId = sessionId
+          if (targetSessionId === '') {
+            if (typeof ensureSession !== 'function') throw new Error(t('panel.chatUnavailable'))
+            targetSessionId = await ensureSession()
+          }
+          await sessionsService.using(targetSessionId, { source: 'dshFilesChat' }, async (reference) => {
+            await reference.ready
+            const result = await reference.binding.session.prompt([{ type: 'text', text: promptText }], 'queue')
+            if (!result || result.ok !== true) {
+              const message = result && result.error && typeof result.error.message === 'string'
+                ? result.error.message
+                : t('panel.chatSendFailed')
+              throw new Error(message)
+            }
+          })
+          setInput('')
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : String(caught))
+        } finally {
+          setSending(false)
+        }
+      }
+
+      const showTranscript = rows.length > 0 || running || loadingConversation
+      return h('section', { className: 'dsh-files-chat' }, [
+        h('div', { key: 'header', className: 'dsh-files-chat-header' }, [
+          h('span', { key: 'title', className: 'dsh-files-chat-title' }, t('panel.chatTitle')),
+          h('span', {
+            key: 'target',
+            className: 'dsh-files-chat-target',
+            title: targetPath,
+          }, chatLabel !== '' ? chatLabel : (chatDir === '' ? t('panel.chatWorkspaceRoot') : chatDir)),
+          running ? h('span', { key: 'running', className: 'dsh-files-chat-status' }, t('panel.chatRunning')) : null,
+        ]),
+        showTranscript
+          ? h('div', { key: 'transcript', ref: transcriptRef, className: 'dsh-files-chat-transcript' }, [
+            loadingConversation && rows.length === 0
+              ? h('div', { key: 'loading', className: 'dsh-files-chat-placeholder' }, t('panel.chatLoading'))
+              : null,
+            ...rows.map(row => h('div', {
+              key: row.key,
+              className: 'dsh-files-chat-message',
+              'data-role': row.role,
+            }, h('div', { key: 'text', className: 'dsh-files-chat-text' }, row.text))),
+          ])
+          : null,
+        h('div', { key: 'composer', className: 'dsh-files-chat-composer' }, [
+          h('textarea', {
+            key: 'input',
+            className: 'dsh-files-chat-input',
+            value: input,
+            rows: 1,
+            placeholder: t('panel.chatPlaceholder'),
+            'aria-label': t('panel.chatPlaceholder'),
+            onChange: event => setInput(event.target.value),
+            onKeyDown: (event) => {
+              if (
+                event.key === 'Enter'
+                && !event.shiftKey
+                && !(event.nativeEvent && event.nativeEvent.isComposing)
+              ) {
+                event.preventDefault()
+                void send()
+              }
+            },
+          }),
+          h('button', {
+            key: 'send',
+            type: 'button',
+            className: 'dsh-files-chat-send',
+            disabled: sending || input.trim() === '' || workspaceId === '' || !sessionsService,
+            onClick: () => {
+              void send()
+            },
+          }, sending ? t('panel.chatSending') : t('panel.chatSend')),
+        ]),
+        error !== '' || retainError !== ''
+          ? h('div', { key: 'error', className: 'dsh-files-chat-error', role: 'alert' }, error || retainError)
+          : null,
+      ])
+    }
+
+    function normalizeCreateName(value) {
+      if (typeof value !== 'string') return null
+      const trimmed = value.trim().replace(/^\/+|\/+$/g, '')
+      if (trimmed === '' || trimmed.includes('\\')) return null
+      const parts = trimmed.split('/')
+      if (parts.some(part => part === '' || part === '.' || part === '..')) return null
+      return trimmed
+    }
+
+    function remapPathKeys(map, oldPath, newPath) {
+      const next = {}
+      for (const [key, value] of Object.entries(map)) {
+        if (key === oldPath) next[newPath] = value
+        else if (key.startsWith(oldPath + '/')) next[newPath + key.slice(oldPath.length)] = value
+        else next[key] = value
+      }
+      return next
+    }
+
+    function selectionRoots(paths) {
+      const sorted = [...new Set(paths)].sort((left, right) => left.length - right.length)
+      const roots = []
+      for (const path of sorted) {
+        if (path === '') continue
+        if (roots.some(root => path === root || path.startsWith(root + '/'))) continue
+        roots.push(path)
+      }
+      return roots
+    }
+
+    function naturalCompare(a, b) {
+      let i = 0
+      let j = 0
+      let digitsResult = 0
+      while (i < a.length || j < b.length) {
+        if (i >= a.length) return digitsResult !== 0 ? digitsResult : -1
+        if (j >= b.length) return digitsResult !== 0 ? digitsResult : 1
+        const x = a[i]
+        const y = b[j]
+        const xDigit = x >= '0' && x <= '9'
+        const yDigit = y >= '0' && y <= '9'
+        if (xDigit && yDigit) {
+          const startI = i
+          const startJ = j
+          while (i < a.length && a[i] >= '0' && a[i] <= '9') i += 1
+          while (j < b.length && b[j] >= '0' && b[j] <= '9') j += 1
+          const rawA = a.slice(startI, i)
+          const rawB = b.slice(startJ, j)
+          const numA = rawA.replace(/^0+/, '') || '0'
+          const numB = rawB.replace(/^0+/, '') || '0'
+          if (numA.length !== numB.length) return numA.length < numB.length ? -1 : 1
+          if (numA !== numB) return numA < numB ? -1 : 1
+          if (digitsResult === 0 && rawA.length !== rawB.length) {
+            digitsResult = rawA.length < rawB.length ? -1 : 1
+          }
+        } else {
+          const lowerX = x.toLowerCase()
+          const lowerY = y.toLowerCase()
+          if (lowerX !== lowerY) return lowerX < lowerY ? -1 : 1
+          i += 1
+          j += 1
+        }
+      }
+      if (digitsResult !== 0) return digitsResult
+      return a < b ? -1 : a > b ? 1 : 0
+    }
+
+    function foldChar(ch) {
+      if (ch.length === 1 && ch.charCodeAt(0) < 128) return ch.toLowerCase()
+      const lower = ch.toLowerCase()
+      return lower.length > 0 ? lower[0] : ch
+    }
+
+    function normalizeFuzzyQuery(query) {
+      const chars = []
+      for (const ch of query) {
+        if (/\s/.test(ch)) continue
+        chars.push(foldChar(ch === '\\' ? '/' : ch))
+        if (chars.length >= 200) break
+      }
+      return chars
+    }
+
+    function isFuzzySubsequence(needle, haystack) {
+      let j = 0
+      for (const ch of haystack) {
+        if (j < needle.length && ch === needle[j]) j += 1
+        if (j === needle.length) return true
+      }
+      return needle.length === 0
+    }
+
+    function rateFuzzy(positions, haystack, original, nameStart, needleLength) {
+      let total = 0
+      let run = 0
+      const wholeName = positions[0] >= nameStart
+      for (let index = 0; index < positions.length; index += 1) {
+        const pos = positions[index]
+        let points = 10
+        const prev = pos > 0 ? original[pos - 1] : ''
+        const current = original[pos]
+        const boundary = pos === 0
+          || (haystack[pos - 1] === '/' || haystack[pos - 1] === '_' || haystack[pos - 1] === '-' || haystack[pos - 1] === '.' || haystack[pos - 1] === ' ')
+          || (current !== current.toLowerCase() && prev === prev.toLowerCase())
+        if (boundary) points += 15
+        if (index > 0 && positions[index - 1] + 1 === pos) {
+          run += 1
+          points += 15 * run
+        } else {
+          run = 0
+        }
+        if (pos >= nameStart) points += 10
+        if (wholeName) points += 5
+        total += points
+      }
+      const span = positions[positions.length - 1] - positions[0] + 1
+      const density = Math.min(20, Math.floor((needleLength * 20) / Math.max(1, span)))
+      const startBonus = Math.max(0, 20 - positions[0])
+      const lengthPenalty = Math.min(30, Math.floor(haystack.length / 8))
+      return Math.max(0, total + density + startBonus - lengthPenalty)
+    }
+
+    function prepareFuzzyIndex(files) {
+      const prepared = []
+      for (const path of files) {
+        if (typeof path !== 'string') continue
+        const original = Array.from(path)
+        prepared.push({
+          path,
+          original,
+          lower: original.map(foldChar),
+          nameLength: Array.from(baseNameOf(path)).length,
+        })
+      }
+      return prepared
+    }
+
+    function fuzzyScore(needle, entry) {
+      if (needle.length === 0) return 0
+      const { original, lower: haystack, nameLength } = entry
+      if (!isFuzzySubsequence(needle, haystack)) return null
+      const nameStart = Math.max(0, haystack.length - nameLength)
+      const forward = new Array(needle.length)
+      let hay = 0
+      for (let index = 0; index < needle.length; index += 1) {
+        let found = -1
+        for (let pos = hay; pos < haystack.length; pos += 1) {
+          if (haystack[pos] === needle[index]) {
+            found = pos
+            break
+          }
+        }
+        if (found === -1) return null
+        forward[index] = found
+        hay = found + 1
+      }
+      let best = 0
+      for (const limit of [hay, haystack.length]) {
+        const positions = new Array(needle.length)
+        let bound = limit
+        let valid = true
+        for (let index = needle.length - 1; index >= 0; index -= 1) {
+          let found = -1
+          for (let pos = bound - 1; pos >= 0; pos -= 1) {
+            if (haystack[pos] === needle[index]) {
+              found = pos
+              break
+            }
+          }
+          if (found === -1) {
+            valid = false
+            break
+          }
+          positions[index] = found
+          bound = found
+        }
+        if (!valid) continue
+        const points = rateFuzzy(positions, haystack, original, nameStart, needle.length)
+        if (points > best) best = points
+      }
+      return best
+    }
+
+    function joinWorkspacePath(root, relativePath) {
+      if (!root) return relativePath
+      if (relativePath === '') return root
+      return root.replace(/[/\\]+$/, '') + '/' + relativePath
+    }
+
+    function tabsStorageKey(workspaceId) {
+      return `dsh.files.tabs.${workspaceId}`
+    }
+
+    function loadStoredTabs(workspaceId) {
+      try {
+        if (typeof window === 'undefined') return { paths: [], active: '' }
+        const raw = window.localStorage.getItem(tabsStorageKey(workspaceId))
+        if (!raw) return { paths: [], active: '' }
+        const parsed = JSON.parse(raw)
+        if (!parsed || !Array.isArray(parsed.paths)) return { paths: [], active: '' }
+        const paths = parsed.paths.filter(path => typeof path === 'string').slice(0, 50)
+        return {
+          paths: [...new Set(paths)],
+          active: typeof parsed.active === 'string' ? parsed.active : '',
+        }
+      } catch {
+        return { paths: [], active: '' }
+      }
+    }
+
+    function draftStorageKey(workspaceId, sessionId, path) {
+      if (path === '') return ''
+      const scope = workspaceId !== ''
+        ? `w:${workspaceId}`
+        : sessionId !== ''
+          ? `s:${sessionId}`
+          : ''
+      if (scope === '') return ''
+      return `dsh.files.draft.${scope}.${encodeURIComponent(path)}`
+    }
+
+    function clearStoredDraft(workspaceId, sessionId, path) {
+      try {
+        if (typeof window === 'undefined') return
+        const key = draftStorageKey(workspaceId, sessionId, path)
+        if (key !== '') window.localStorage.removeItem(key)
+      } catch {
+        // Storage may be unavailable.
+      }
+    }
+
+    function createPanel(t, FileEditor) {
+      const sortedEntriesCache = new WeakMap()
+      return function EditorPanel(props) {
+        const {
+          useWorkspaces,
+          onBack,
+          addWorkspace,
+          openSession,
+          sessionsService,
+          uiConversationService,
+        } = props
+        const workspaceSnapshot = useWorkspaces(state => state)
+        const workspaces = workspaceSnapshot.items
+        const workspacesReady = workspaceSnapshot.phase === 'ready'
+
+        const [workspaceId, setWorkspaceId] = useState(() => {
+          try {
+            return typeof window !== 'undefined'
+              ? (window.localStorage.getItem(WORKSPACE_STORAGE_KEY) || '')
+              : ''
+          } catch {
+            return ''
+          }
+        })
+        useEffect(() => {
+          if (workspaceId !== '' && workspaces.some(workspace => workspace.workspaceId === workspaceId)) return
+          if (!workspacesReady) return
+          setWorkspaceId(workspaces.length > 0 ? workspaces[0].workspaceId : '')
+        }, [workspaceId, workspaces, workspacesReady])
+        useEffect(() => {
+          if (workspaceId === '') return
+          try {
+            if (typeof window !== 'undefined') window.localStorage.setItem(WORKSPACE_STORAGE_KEY, workspaceId)
+          } catch {
+            // Storage may be unavailable; selection still lives for this mount.
+          }
+        }, [workspaceId])
+
+        const workspace = workspaces.find(item => item.workspaceId === workspaceId) || workspaces[0]
+        const rootPath = workspace ? workspace.path : ''
+
+        const [tree, setTree] = useState({})
+        const [expanded, setExpanded] = useState({})
+        const [tabs, setTabs] = useState([])
+        const [activeTabKey, setActiveTabKey] = useState('')
+        const [tabsWorkspaceId, setTabsWorkspaceId] = useState('')
+        const [dirtyMap, setDirtyMap] = useState({})
+        const [fileClipboard, setFileClipboard] = useState(null)
+        const [adding, setAdding] = useState(false)
+        const [panelError, setPanelError] = useState('')
+        const [panelNotice, setPanelNotice] = useState('')
+        const [menu, setMenu] = useState(null)
+        const [dialog, setDialog] = useState(null)
+        const [quickOpen, setQuickOpen] = useState(false)
+        const [quickQuery, setQuickQuery] = useState('')
+        const [quickSelected, setQuickSelected] = useState(0)
+        const [quickLoading, setQuickLoading] = useState(false)
+        const [quickError, setQuickError] = useState('')
+        const [fileIndex, setFileIndex] = useState([])
+        const [searchOpen, setSearchOpen] = useState(false)
+        const [searchQuery, setSearchQuery] = useState('')
+        const [searchResults, setSearchResults] = useState([])
+        const [searchLoading, setSearchLoading] = useState(false)
+        const [searchError, setSearchError] = useState('')
+        const [searchSelected, setSearchSelected] = useState(0)
+        const [searchCaseSensitive, setSearchCaseSensitive] = useState(false)
+        const [searchWholeWord, setSearchWholeWord] = useState(false)
+        const [searchRegex, setSearchRegex] = useState(false)
+        const [searchInclude, setSearchInclude] = useState('')
+        const [searchExclude, setSearchExclude] = useState('')
+        const [searchIncludeIgnored, setSearchIncludeIgnored] = useState(false)
+        const [searchReplace, setSearchReplace] = useState('')
+        const [searchReplacing, setSearchReplacing] = useState(false)
+        const [treeFilter, setTreeFilter] = useState('')
+        const [treeSort, setTreeSort] = useState(() => {
+          try {
+            return typeof window !== 'undefined' && window.localStorage.getItem('dsh.files.treeSort') === 'modified'
+              ? 'modified'
+              : 'name'
+          } catch {
+            return 'name'
+          }
+        })
+        const [treeShowDetails, setTreeShowDetails] = useState(() => {
+          try {
+            return typeof window !== 'undefined' && window.localStorage.getItem('dsh.files.treeDetails') === 'true'
+          } catch {
+            return false
+          }
+        })
+        const [treeCompact, setTreeCompact] = useState(() => {
+          try {
+            return typeof window !== 'undefined' && window.localStorage.getItem('dsh.files.treeCompact') === 'true'
+          } catch {
+            return false
+          }
+        })
+        const [treeSelection, setTreeSelection] = useState(new Set())
+        const [chatDir, setChatDir] = useState('')
+        const [chatLabel, setChatLabel] = useState('')
+        const [chatSessionId, setChatSessionId] = useState('')
+        const [dragTarget, setDragTarget] = useState(null)
+        const tabsRef = useRef([])
+        tabsRef.current = tabs
+        const dirtyMapRef = useRef({})
+        dirtyMapRef.current = dirtyMap
+        const treeRef = useRef({})
+        treeRef.current = tree
+        const treeSelectionRef = useRef(treeSelection)
+        treeSelectionRef.current = treeSelection
+        const treeAnchorRef = useRef(null)
+        const visiblePathsRef = useRef([])
+        const chatSessionsRef = useRef(new Map())
+        const chatTargetKeyRef = useRef('')
+        const expandedRef = useRef(expanded)
+        expandedRef.current = expanded
+        const dragTargetRef = useRef(dragTarget)
+        dragTargetRef.current = dragTarget
+        const performMoveRef = useRef(null)
+        const openProjectSearchRef = useRef(null)
+        const createSessionInDirRef = useRef(null)
+        const treeGenRef = useRef(0)
+        const tabCounterRef = useRef(0)
+        const noticeTimerRef = useRef(null)
+        const quickGenRef = useRef(0)
+        const fileIndexRef = useRef([])
+        const fileIndexWorkspaceRef = useRef('')
+        const fileIndexStaleRef = useRef(false)
+        const fileIndexLoadedAtRef = useRef(0)
+        const fuzzyIndexRef = useRef([])
+        const searchGenRef = useRef(0)
+        const searchTimerRef = useRef(null)
+        const searchAbortRef = useRef(null)
+        const dragSourceRef = useRef(null)
+        const tRef = useRef(t)
+        tRef.current = t
+
+        const loadDir = useCallback(async (dir) => {
+          if (workspaceId === '') return
+          const gen = treeGenRef.current
+          setTree(previous => ({
+            ...previous,
+            [dir]: { status: 'loading', entries: previous[dir] ? previous[dir].entries : [], error: '' },
+          }))
+          try {
+            const data = await postJson(LIST_ENDPOINT, { workspaceId, path: dir })
+            if (gen !== treeGenRef.current) return undefined
+            const entries = Array.isArray(data.entries) ? data.entries : []
+            setTree(previous => ({
+              ...previous,
+              [dir]: { status: 'ready', entries },
+            }))
+            return entries
+          } catch (caught) {
+            if (gen !== treeGenRef.current) return undefined
+            setTree(previous => ({
+              ...previous,
+              [dir]: {
+                status: 'error',
+                entries: previous[dir] ? previous[dir].entries : [],
+                error: errorMessage(tRef.current, caught),
+              },
+            }))
+            return undefined
+          }
+        }, [workspaceId])
+
+        const revealPath = useCallback(async (relativePath) => {
+          const parent = parentDirOf(relativePath)
+          if (parent === '') {
+            if (treeRef.current[''] === undefined) await loadDir('')
+            return
+          }
+          const ancestors = []
+          let current = ''
+          for (const part of parent.split('/')) {
+            current = current === '' ? part : current + '/' + part
+            ancestors.push(current)
+          }
+          setExpanded(previous => {
+            let changed = false
+            const next = { ...previous }
+            for (const dir of ancestors) {
+              if (next[dir] !== true) {
+                next[dir] = true
+                changed = true
+              }
+            }
+            return changed ? next : previous
+          })
+          const toLoad = ancestors.filter((dir) => {
+            const node = treeRef.current[dir]
+            return node === undefined || node.status === 'error'
+          })
+          if (toLoad.length > 0) await Promise.all(toLoad.map(dir => loadDir(dir)))
+        }, [loadDir])
+
+        const expandRecursive = async (dir) => {
+          if (workspaceId === '') return
+          let frontier = [dir]
+          const seen = new Set()
+          const expand = []
+          let entryCount = 0
+          while (frontier.length > 0 && expand.length < 1000 && entryCount < 50000) {
+            const currentLevel = frontier.slice(0, 1000 - expand.length)
+            frontier = frontier.slice(currentLevel.length)
+            for (let index = 0; index < currentLevel.length; index += 8) {
+              const batch = currentLevel.slice(index, index + 8)
+              const results = await Promise.all(batch.map(async (current) => {
+                if (seen.has(current)) return { current, entries: undefined }
+                seen.add(current)
+                const existing = treeRef.current[current]
+                const entries = existing && existing.status === 'ready'
+                  ? existing.entries
+                  : await loadDir(current)
+                return { current, entries }
+              }))
+              for (const { current, entries } of results) {
+                if (!Array.isArray(entries) || expand.length >= 1000) continue
+                expand.push(current)
+                for (const entry of entries) {
+                  entryCount += 1
+                  if (entryCount >= 50000) break
+                  if (entry.type === 'directory' && entry.symlink !== true) {
+                    const child = current === '' ? entry.name : current + '/' + entry.name
+                    if (!seen.has(child)) frontier.push(child)
+                  }
+                }
+              }
+            }
+          }
+          if (expand.length > 0) {
+            setExpanded(previous => {
+              const next = { ...previous }
+              for (const item of expand) next[item] = true
+              return next
+            })
+          }
+        }
+
+        const collapseRecursive = (dir) => {
+          if (dir === '') {
+            setExpanded({})
+            return
+          }
+          setExpanded(previous => {
+            const next = {}
+            for (const [key, value] of Object.entries(previous)) {
+              if (key === dir || key.startsWith(dir + '/')) continue
+              next[key] = value
+            }
+            return next
+          })
+        }
+
+        useEffect(() => {
+          if (tabsWorkspaceId !== '' && tabsWorkspaceId !== workspaceId) {
+            for (const tab of tabsRef.current) clearStoredDraft(tabsWorkspaceId, '', tab.path)
+          }
+          treeGenRef.current += 1
+          setTree({})
+          setExpanded({})
+          const stored = workspaceId !== '' ? loadStoredTabs(workspaceId) : { paths: [], active: '' }
+          const restoredTabs = []
+          for (const filePath of stored.paths) {
+            tabCounterRef.current += 1
+            restoredTabs.push({ key: `${workspaceId}:${tabCounterRef.current}`, path: filePath })
+          }
+          const restoredActive = restoredTabs.find(tab => tab.path === stored.active) || restoredTabs[0]
+          setTabs(restoredTabs)
+          tabsRef.current = restoredTabs
+          setActiveTabKey(restoredActive ? restoredActive.key : '')
+          setTabsWorkspaceId(workspaceId)
+          setDirtyMap({})
+          dirtyMapRef.current = {}
+          setFileClipboard(null)
+          setMenu(null)
+          setDialog(null)
+          setQuickOpen(false)
+          setQuickQuery('')
+          setQuickSelected(0)
+          setQuickError('')
+          setFileIndex([])
+          fileIndexRef.current = []
+          fileIndexWorkspaceRef.current = ''
+          fileIndexStaleRef.current = false
+          fileIndexLoadedAtRef.current = 0
+          fuzzyIndexRef.current = []
+          quickGenRef.current += 1
+          setSearchOpen(false)
+          setSearchQuery('')
+          setSearchResults([])
+          setSearchLoading(false)
+          setSearchError('')
+          setSearchSelected(0)
+          setTreeFilter('')
+          setChatDir('')
+          setChatLabel('')
+          const emptyTreeSelection = new Set()
+          treeSelectionRef.current = emptyTreeSelection
+          setTreeSelection(emptyTreeSelection)
+          treeAnchorRef.current = null
+          visiblePathsRef.current = []
+          if (searchTimerRef.current) {
+            clearTimeout(searchTimerRef.current)
+            searchTimerRef.current = null
+          }
+          if (searchAbortRef.current) {
+            searchAbortRef.current.abort()
+            searchAbortRef.current = null
+          }
+          searchGenRef.current += 1
+          dragSourceRef.current = null
+          setDragTarget(null)
+          if (workspaceId !== '') void loadDir('')
+        }, [workspaceId, loadDir])
+
+        useEffect(() => {
+          try {
+            if (typeof window === 'undefined') return
+            window.localStorage.setItem('dsh.files.treeSort', treeSort)
+            window.localStorage.setItem('dsh.files.treeDetails', treeShowDetails ? 'true' : 'false')
+            window.localStorage.setItem('dsh.files.treeCompact', treeCompact ? 'true' : 'false')
+          } catch {
+            // Storage may be unavailable.
+          }
+        }, [treeSort, treeShowDetails, treeCompact])
+
+        const chatTargetKey = `${workspaceId}\u0000${chatDir}`
+        chatTargetKeyRef.current = chatTargetKey
+
+        useEffect(() => {
+          if (workspaceId === '') {
+            setChatSessionId('')
+            return
+          }
+          setChatSessionId(chatSessionsRef.current.get(chatTargetKey) || '')
+        }, [chatTargetKey, workspaceId])
+
+        const watchExpandedKey = Object.keys(expanded).join('\u0000')
+
+        useEffect(() => {
+          if (workspaceId === '' || typeof EventSource === 'undefined') return undefined
+          let source = null
+          let openTimer = null
+          let timer = null
+          let closed = false
+          const pendingPaths = new Set()
+          let refreshAll = false
+          const schedule = (changedPath) => {
+            if (typeof changedPath !== 'string' || changedPath === '') refreshAll = true
+            else pendingPaths.add(changedPath)
+            if (timer) clearTimeout(timer)
+            timer = setTimeout(() => {
+              timer = null
+              if (closed) return
+              const directories = new Set()
+              if (refreshAll) {
+                for (const dir of Object.keys(treeRef.current)) directories.add(dir)
+                refreshAll = false
+                pendingPaths.clear()
+              } else {
+                for (const changedPath of pendingPaths) {
+                  const parent = parentDirOf(changedPath)
+                  if (treeRef.current[parent] !== undefined) directories.add(parent)
+                  if (treeRef.current[changedPath] !== undefined) directories.add(changedPath)
+                }
+                pendingPaths.clear()
+              }
+              for (const dir of directories) void loadDir(dir)
+            }, 250)
+          }
+          const connect = () => {
+            openTimer = null
+            if (closed) return
+            try {
+              const params = new URLSearchParams({ workspaceId })
+              let added = 0
+              for (const dir of Object.keys(expanded)) {
+                if (added >= 128) break
+                params.append('dir', dir)
+                if (params.toString().length > 7000) {
+                  params.delete('dir')
+                  break
+                }
+                added += 1
+              }
+              const url = new URL(`${WATCH_ENDPOINT}?${params.toString()}`, document.baseURI).href
+              source = new EventSource(url)
+              source.onmessage = (event) => {
+                fileIndexStaleRef.current = true
+                try {
+                  const change = JSON.parse(event.data)
+                  const changedPath = change && typeof change.path === 'string' ? change.path : ''
+                  schedule(changedPath)
+                  if (changedPath === '') return
+                  const affected = tabsRef.current.filter(tab => tab.path === changedPath)
+                  if (affected.length === 0) return
+                  const nextTabs = tabsRef.current.map(tab => (
+                    affected.includes(tab)
+                      ? { ...tab, externalToken: (tab.externalToken || 0) + 1 }
+                      : tab
+                  ))
+                  tabsRef.current = nextTabs
+                  setTabs(nextTabs)
+                } catch {
+                  schedule('')
+                }
+              }
+              source.onerror = () => {
+                // EventSource reconnects automatically; keep the current tree.
+              }
+            } catch {
+              // A malformed URL or unavailable EventSource disables live refresh.
+            }
+          }
+          openTimer = setTimeout(connect, 250)
+          return () => {
+            closed = true
+            if (openTimer) clearTimeout(openTimer)
+            if (source) source.close()
+            if (timer) clearTimeout(timer)
+          }
+        }, [workspaceId, loadDir, watchExpandedKey])
+
+        useEffect(() => {
+          if (workspaceId === '' || tabsWorkspaceId !== workspaceId) return
+          try {
+            if (typeof window === 'undefined') return
+            const activePath = tabs.find(tab => tab.key === activeTabKey)?.path || ''
+            window.localStorage.setItem(tabsStorageKey(workspaceId), JSON.stringify({
+              paths: tabs.map(tab => tab.path),
+              active: activePath,
+            }))
+          } catch {
+            // Storage may be unavailable; tabs still live for this mount.
+          }
+        }, [workspaceId, tabsWorkspaceId, tabs, activeTabKey])
+
+        useEffect(() => () => {
+          if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
+          if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+          if (searchAbortRef.current) searchAbortRef.current.abort()
+        }, [])
+
+        useEffect(() => {
+          if (menu === null) return undefined
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') setMenu(null)
+          }
+          window.addEventListener('keydown', onKeyDown)
+          return () => window.removeEventListener('keydown', onKeyDown)
+        }, [menu])
+
+        useEffect(() => {
+          if (dialog === null) return undefined
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') setDialog(null)
+          }
+          window.addEventListener('keydown', onKeyDown)
+          return () => window.removeEventListener('keydown', onKeyDown)
+        }, [dialog])
+
+        useEffect(() => {
+          if (!quickOpen) return undefined
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') setQuickOpen(false)
+          }
+          window.addEventListener('keydown', onKeyDown)
+          return () => window.removeEventListener('keydown', onKeyDown)
+        }, [quickOpen])
+
+        useEffect(() => {
+          if (!searchOpen) return undefined
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') setSearchOpen(false)
+          }
+          window.addEventListener('keydown', onKeyDown)
+          return () => window.removeEventListener('keydown', onKeyDown)
+        }, [searchOpen])
+
+        const refreshTree = useCallback(() => {
+          treeGenRef.current += 1
+          setTree({})
+          setExpanded({})
+          if (workspaceId !== '') void loadDir('')
+        }, [workspaceId, loadDir])
+
+        const toggleDir = useCallback((dir) => {
+          const isOpen = expandedRef.current[dir] === true
+          setExpanded(previous => {
+            const next = { ...previous }
+            if (isOpen) delete next[dir]
+            else next[dir] = true
+            return next
+          })
+          if (!isOpen) void loadDir(dir)
+        }, [loadDir])
+
+        const openFile = useCallback((filePath, line) => {
+          if (workspaceId === '') return
+          setChatDir(parentDirOf(filePath))
+          setChatLabel(filePath)
+          void revealPath(filePath)
+          const existing = tabsRef.current.find(tab => tab.path === filePath)
+          if (existing) {
+            if (line) {
+              const nextTabs = tabsRef.current.map(tab => tab.key === existing.key
+                ? { ...tab, line, lineToken: (tab.lineToken || 0) + 1 }
+                : tab)
+              tabsRef.current = nextTabs
+              setTabs(nextTabs)
+            }
+            setActiveTabKey(existing.key)
+            return
+          }
+          tabCounterRef.current += 1
+          const key = `${workspaceId}:${tabCounterRef.current}`
+          const tab = { key, path: filePath }
+          if (line) {
+            tab.line = line
+            tab.lineToken = 1
+          }
+          const nextTabs = [...tabsRef.current, tab]
+          tabsRef.current = nextTabs
+          setTabs(nextTabs)
+          setActiveTabKey(key)
+        }, [workspaceId, revealPath])
+
+        const setTabDirty = useCallback((key, dirty) => {
+          if (dirtyMapRef.current[key] === dirty) return
+          const next = { ...dirtyMapRef.current, [key]: dirty }
+          dirtyMapRef.current = next
+          setDirtyMap(next)
+        }, [])
+
+        const anyDirty = () => Object.values(dirtyMapRef.current).some(Boolean)
+
+        const dirtyTabsUnder = (prefix) => tabsRef.current.filter(tab => (
+          prefix === ''
+          || tab.path === prefix
+          || tab.path.startsWith(prefix + '/')
+        ) && dirtyMapRef.current[tab.key] === true)
+
+        const closeTab = useCallback((key) => {
+          const oldTabs = tabsRef.current
+          const index = oldTabs.findIndex(tab => tab.key === key)
+          if (index === -1) return
+          if (dirtyMapRef.current[key] && !window.confirm(t('confirmDiscard'))) return
+          clearStoredDraft(workspaceId, '', oldTabs[index].path)
+          const remaining = oldTabs.filter(tab => tab.key !== key)
+          tabsRef.current = remaining
+          setTabs(remaining)
+          if (dirtyMapRef.current[key] !== undefined) {
+            const nextDirty = { ...dirtyMapRef.current }
+            delete nextDirty[key]
+            dirtyMapRef.current = nextDirty
+            setDirtyMap(nextDirty)
+          }
+          if (activeTabKey === key) {
+            const next = remaining[Math.min(index, remaining.length - 1)]
+            setActiveTabKey(next ? next.key : '')
+          }
+        }, [workspaceId, activeTabKey, t])
+
+        const remapTabs = (oldPath, newPath) => {
+          const oldTabs = tabsRef.current
+          const affected = oldTabs.filter(tab => tab.path === oldPath || tab.path.startsWith(oldPath + '/'))
+          if (affected.length === 0) return
+          for (const tab of affected) clearStoredDraft(workspaceId, '', tab.path)
+          const nextTabs = oldTabs.map(tab => {
+            if (tab.path === oldPath) return { ...tab, path: newPath }
+            if (tab.path.startsWith(oldPath + '/')) {
+              return { ...tab, path: newPath + tab.path.slice(oldPath.length) }
+            }
+            return tab
+          })
+          tabsRef.current = nextTabs
+          setTabs(nextTabs)
+          const nextDirty = { ...dirtyMapRef.current }
+          let changed = false
+          for (const tab of affected) {
+            if (nextDirty[tab.key]) {
+              nextDirty[tab.key] = false
+              changed = true
+            }
+          }
+          if (changed) {
+            dirtyMapRef.current = nextDirty
+            setDirtyMap(nextDirty)
+          }
+        }
+
+        const closeTabsUnder = (prefix, includeDirty = true) => {
+          const oldTabs = tabsRef.current
+          const removed = oldTabs.filter(tab => (
+            (tab.path === prefix || tab.path.startsWith(prefix + '/'))
+            && (includeDirty || dirtyMapRef.current[tab.key] !== true)
+          ))
+          if (removed.length === 0) return
+          for (const tab of removed) clearStoredDraft(workspaceId, '', tab.path)
+          const firstIndex = oldTabs.findIndex(tab => removed.includes(tab))
+          const remaining = oldTabs.filter(tab => !removed.includes(tab))
+          tabsRef.current = remaining
+          setTabs(remaining)
+          const nextDirty = { ...dirtyMapRef.current }
+          for (const tab of removed) delete nextDirty[tab.key]
+          dirtyMapRef.current = nextDirty
+          setDirtyMap(nextDirty)
+          if (removed.some(tab => tab.key === activeTabKey)) {
+            const next = remaining[Math.min(firstIndex, remaining.length - 1)]
+            setActiveTabKey(next ? next.key : '')
+          }
+        }
+
+        const selectWorkspace = (nextId) => {
+          if (nextId === workspaceId) return
+          if (anyDirty() && !window.confirm(t('confirmDiscard'))) return
+          setWorkspaceId(nextId)
+        }
+
+        const handleAddWorkspace = async () => {
+          if (adding || typeof addWorkspace !== 'function') return
+          if (anyDirty() && !window.confirm(t('confirmDiscard'))) return
+          setAdding(true)
+          setPanelError('')
+          try {
+            const created = await addWorkspace()
+            if (created && created.workspaceId) setWorkspaceId(created.workspaceId)
+          } catch (caught) {
+            setPanelError(caught && caught.message ? caught.message : t('panel.addWorkspaceFailed'))
+          } finally {
+            setAdding(false)
+          }
+        }
+
+        const createSessionInDir = async (dir) => {
+          if (workspaceId === '') return
+          if (typeof openSession === 'function' && anyDirty() && !window.confirm(t('confirmDiscard'))) return
+          setPanelError('')
+          try {
+            const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: dir })
+            showNotice(data.workspaceCreated
+              ? `${t('panel.sessionCreated')}: ${data.title} · ${t('panel.sessionDirectoryCreated')}: ${data.workspaceTitle || baseNameOf(dir)}`
+              : `${t('panel.sessionCreated')}: ${data.title}`)
+            if (typeof openSession === 'function') {
+              try {
+                openSession(data.sessionId)
+              } catch {
+                // The session exists even when navigation is unavailable.
+              }
+            }
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+        createSessionInDirRef.current = createSessionInDir
+
+        const ensureChatSession = useCallback(async () => {
+          if (workspaceId === '') throw new Error(t('panel.chatUnavailable'))
+          const key = `${workspaceId}\u0000${chatDir}`
+          const existing = chatSessionsRef.current.get(key)
+          if (existing) return existing
+          const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: chatDir })
+          chatSessionsRef.current.set(key, data.sessionId)
+          if (sessionsService && typeof sessionsService.refresh === 'function') {
+            try {
+              await sessionsService.refresh()
+            } catch {
+              // The prompt call reports an unknown session if the refresh failed.
+            }
+          }
+          if (chatTargetKeyRef.current === key) setChatSessionId(data.sessionId)
+          return data.sessionId
+        }, [workspaceId, chatDir, t, sessionsService])
+
+        const handleBack = () => {
+          if (anyDirty() && !window.confirm(t('confirmDiscard'))) return
+          if (typeof onBack === 'function') onBack()
+        }
+
+        const showNotice = (text) => {
+          setPanelNotice(text)
+          if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
+          noticeTimerRef.current = setTimeout(() => {
+            noticeTimerRef.current = null
+            setPanelNotice('')
+          }, 2000)
+        }
+
+        const openMenu = useCallback((event, targetPath, kind) => {
+          event.preventDefault()
+          event.stopPropagation()
+          if (targetPath !== '') {
+            const selection = treeSelectionRef.current
+            if (!selection.has(targetPath)) {
+              const single = new Set([targetPath])
+              treeSelectionRef.current = single
+              setTreeSelection(single)
+              treeAnchorRef.current = targetPath
+            } else if (treeAnchorRef.current === null) {
+              treeAnchorRef.current = targetPath
+            }
+          }
+          const width = 220
+          const height = kind === 'file' ? 260 : 320
+          const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+          const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
+          setMenu({
+            x: Math.min(event.clientX, Math.max(8, viewWidth - width - 8)),
+            y: Math.min(event.clientY, Math.max(8, viewHeight - height - 8)),
+            path: targetPath,
+            kind,
+          })
+        }, [])
+
+        const remapTreeSelection = (oldPath, newPath) => {
+          const previous = treeSelectionRef.current
+          if (previous.size === 0) return
+          const next = new Set()
+          for (const selected of previous) {
+            if (selected === oldPath) next.add(newPath)
+            else if (selected.startsWith(oldPath + '/')) next.add(newPath + selected.slice(oldPath.length))
+            else next.add(selected)
+          }
+          treeSelectionRef.current = next
+          setTreeSelection(next)
+        }
+
+        const copyPath = async (relativePath, absolute) => {
+          const selection = treeSelectionRef.current
+          const paths = relativePath !== '' && selection.has(relativePath) && selection.size > 1
+            ? selectionRoots(Array.from(selection))
+            : [relativePath]
+          const text = paths
+            .map(path => (absolute ? joinWorkspacePath(rootPath, path) : path))
+            .join('\n')
+          try {
+            if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+              throw new Error('clipboard unavailable')
+            }
+            await navigator.clipboard.writeText(text)
+            showNotice(t('panel.copied'))
+          } catch {
+            setPanelError(t('panel.copyFailed'))
+          }
+        }
+
+        const setClipboard = (mode, targetPath) => {
+          const selection = treeSelectionRef.current
+          const paths = targetPath !== '' && selection.has(targetPath) && selection.size > 1
+            ? selectionRoots(Array.from(selection))
+            : [targetPath]
+          setFileClipboard({ workspaceId, paths, mode })
+          showNotice(mode === 'cut' ? t('panel.cut') : t('panel.copy'))
+        }
+
+        const performRename = async (targetPath, nextName) => {
+          if (workspaceId === '') return
+          const currentName = baseNameOf(targetPath)
+          if (nextName === '' || nextName === currentName) return
+          if (nextName === '.' || nextName === '..' || nextName.includes('/') || nextName.includes('\\')) {
+            setPanelError(t('panel.invalidName'))
+            return
+          }
+          const affected = tabsRef.current.filter(tab => tab.path === targetPath || tab.path.startsWith(targetPath + '/'))
+          if (affected.some(tab => dirtyMapRef.current[tab.key]) && !window.confirm(t('confirmDiscard'))) return
+          const dir = parentDirOf(targetPath)
+          const toPath = dir === '' ? nextName : dir + '/' + nextName
+          setPanelError('')
+          try {
+            await postJson(RENAME_ENDPOINT, { workspaceId, from: targetPath, to: toPath })
+            remapTabs(targetPath, toPath)
+            remapTreeSelection(targetPath, toPath)
+            setTree(previous => remapPathKeys(previous, targetPath, toPath))
+            setExpanded(previous => remapPathKeys(previous, targetPath, toPath))
+            await loadDir(dir)
+            await revealPath(toPath)
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+
+        const performDelete = async (targetPath) => {
+          if (workspaceId === '') return
+          const selection = treeSelectionRef.current
+          const targets = targetPath !== '' && selection.has(targetPath) && selection.size > 1
+            ? selectionRoots(Array.from(selection))
+            : [targetPath]
+          if (targets.length === 0) return
+          const prompt = targets.length > 1
+            ? `${t('panel.deleteConfirm')} ${targets.length} ?`
+            : `${t('panel.deleteConfirm')} ${baseNameOf(targets[0])} ?`
+          if (!window.confirm(prompt)) return
+          setPanelError('')
+          let trashedCount = 0
+          let deletedCount = 0
+          const removedTargets = []
+          for (const target of targets) {
+            try {
+              const data = await postJson(DELETE_ENDPOINT, { workspaceId, path: target })
+              closeTabsUnder(target, false)
+              removedTargets.push(target)
+              if (data && data.trashed) trashedCount += 1
+              else deletedCount += 1
+            } catch (caught) {
+              setPanelError(errorMessage(t, caught))
+            }
+          }
+          const directories = new Set(targets.map(parentDirOf))
+          for (const directory of directories) await loadDir(directory)
+          if (removedTargets.length > 0) {
+            const nextSelection = new Set()
+            for (const selected of treeSelectionRef.current) {
+              if (!removedTargets.some(target => selected === target || selected.startsWith(target + '/'))) {
+                nextSelection.add(selected)
+              }
+            }
+            treeSelectionRef.current = nextSelection
+            setTreeSelection(nextSelection)
+            showNotice(trashedCount === removedTargets.length ? t('panel.movedToTrash') : t('panel.deleted'))
+          }
+        }
+
+        const performCreateFile = async (dir, name) => {
+          if (workspaceId === '') return
+          const normalized = normalizeCreateName(name)
+          if (normalized === null) {
+            setPanelError(t('panel.invalidName'))
+            return
+          }
+          const filePath = dir === '' ? normalized : dir + '/' + normalized
+          setPanelError('')
+          try {
+            await postJson(CREATE_ENDPOINT, { workspaceId, path: filePath, content: '' })
+            await revealPath(filePath)
+            openFile(filePath)
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+
+        const performCreateFolder = async (dir, name) => {
+          if (workspaceId === '') return
+          const normalized = normalizeCreateName(name)
+          if (normalized === null) {
+            setPanelError(t('panel.invalidName'))
+            return
+          }
+          const folderPath = dir === '' ? normalized : dir + '/' + normalized
+          setPanelError('')
+          try {
+            await postJson(MKDIR_ENDPOINT, { workspaceId, path: folderPath })
+            await revealPath(folderPath)
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+
+        const performPaste = async (dir) => {
+          if (workspaceId === '' || fileClipboard === null || fileClipboard.workspaceId !== workspaceId) return
+          const mode = fileClipboard.mode
+          const rawPaths = Array.isArray(fileClipboard.paths)
+            ? fileClipboard.paths
+            : (typeof fileClipboard.path === 'string' ? [fileClipboard.path] : [])
+          const sources = selectionRoots(rawPaths)
+          if (sources.length === 0) return
+          setPanelError('')
+          let movedCount = 0
+          let copiedCount = 0
+          let lastPath = ''
+          const sourceDirs = new Set()
+          try {
+            for (const source of sources) {
+              if (dir === source || dir.startsWith(source + '/')) {
+                setPanelError(t('panel.invalidPaste'))
+                continue
+              }
+              const targetPath = dir === '' ? baseNameOf(source) : dir + '/' + baseNameOf(source)
+              if (mode === 'cut' && targetPath === source) continue
+              if (mode === 'cut') {
+                const affected = dirtyTabsUnder(source)
+                if (affected.length > 0 && !window.confirm(t('confirmDiscard'))) continue
+                await postJson(RENAME_ENDPOINT, { workspaceId, from: source, to: targetPath })
+                remapTabs(source, targetPath)
+                remapTreeSelection(source, targetPath)
+                setTree(previous => remapPathKeys(previous, source, targetPath))
+                setExpanded(previous => remapPathKeys(previous, source, targetPath))
+                sourceDirs.add(parentDirOf(source))
+                movedCount += 1
+                lastPath = targetPath
+              } else {
+                const data = await postJson(COPY_ENDPOINT, { workspaceId, from: source, to: targetPath })
+                lastPath = data && typeof data.to === 'string' ? data.to : targetPath
+                copiedCount += 1
+              }
+              await revealPath(lastPath)
+            }
+            if (mode === 'cut') {
+              if (movedCount === sources.length) setFileClipboard(null)
+              for (const fromDir of sourceDirs) {
+                if (fromDir !== dir) await loadDir(fromDir)
+              }
+              if (movedCount > 0) {
+                showNotice(movedCount > 1
+                  ? `${t('panel.movedAs')} ${movedCount}`
+                  : `${t('panel.movedAs')} ${baseNameOf(lastPath)}`)
+              }
+            } else if (copiedCount > 0) {
+              showNotice(copiedCount > 1
+                ? `${t('panel.copiedAs')} ${copiedCount}`
+                : `${t('panel.copiedAs')} ${baseNameOf(lastPath)}`)
+            } else {
+              // Nothing was copied.
+            }
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+
+        const performMove = async (sourcePaths, dir) => {
+          if (workspaceId === '') return
+          const rawPaths = Array.isArray(sourcePaths) ? sourcePaths : [sourcePaths]
+          const sources = selectionRoots(rawPaths)
+          if (sources.length === 0) return
+          setPanelError('')
+          const sourceDirs = new Set()
+          let movedCount = 0
+          try {
+            for (const source of sources) {
+              if (dir === source || dir.startsWith(source + '/')) {
+                setPanelError(t('panel.invalidPaste'))
+                continue
+              }
+              const targetPath = dir === '' ? baseNameOf(source) : dir + '/' + baseNameOf(source)
+              if (targetPath === source) continue
+              const affected = dirtyTabsUnder(source)
+              if (affected.length > 0 && !window.confirm(t('confirmDiscard'))) continue
+              await postJson(RENAME_ENDPOINT, { workspaceId, from: source, to: targetPath })
+              remapTabs(source, targetPath)
+              setTree(previous => remapPathKeys(previous, source, targetPath))
+              setExpanded(previous => remapPathKeys(previous, source, targetPath))
+              remapTreeSelection(source, targetPath)
+              sourceDirs.add(parentDirOf(source))
+              movedCount += 1
+              await revealPath(targetPath)
+            }
+            for (const fromDir of sourceDirs) {
+              if (fromDir !== dir) await loadDir(fromDir)
+            }
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+        performMoveRef.current = performMove
+
+        const canDropInto = useCallback((dir) => {
+          const source = dragSourceRef.current
+          if (!source) return false
+          const paths = Array.isArray(source.paths) ? source.paths : [source.path]
+          return paths.every(path => !(dir === path || dir.startsWith(path + '/')))
+        }, [])
+
+        const handleDragStart = useCallback((event, path) => {
+          const selection = treeSelectionRef.current
+          const paths = path !== '' && selection.has(path) && selection.size > 1
+            ? selectionRoots(Array.from(selection))
+            : [path]
+          dragSourceRef.current = { paths }
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', paths.join('\n'))
+          }
+        }, [])
+
+        const handleDragEnd = useCallback(() => {
+          dragSourceRef.current = null
+          dragTargetRef.current = null
+          setDragTarget(null)
+        }, [])
+
+        const handleDragOver = useCallback((event, dir) => {
+          if (!canDropInto(dir)) return
+          event.preventDefault()
+          event.stopPropagation()
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+          if (dragTargetRef.current !== dir) {
+            dragTargetRef.current = dir
+            setDragTarget(dir)
+          }
+        }, [canDropInto])
+
+        const handleDrop = useCallback((event, dir) => {
+          event.preventDefault()
+          event.stopPropagation()
+          const source = dragSourceRef.current
+          const allowed = canDropInto(dir)
+          dragSourceRef.current = null
+          dragTargetRef.current = null
+          setDragTarget(null)
+          if (!source || !allowed) return
+          void performMoveRef.current(source.paths, dir)
+        }, [canDropInto])
+
+        const handleTreeRowClick = useCallback((event, path, kind) => {
+          if (event.ctrlKey || event.metaKey) {
+            event.preventDefault()
+            event.stopPropagation()
+            const next = new Set(treeSelectionRef.current)
+            if (next.has(path)) next.delete(path)
+            else next.add(path)
+            treeSelectionRef.current = next
+            setTreeSelection(next)
+            treeAnchorRef.current = path
+            return
+          }
+          if (event.shiftKey) {
+            event.preventDefault()
+            event.stopPropagation()
+            const anchor = treeAnchorRef.current
+            const visible = visiblePathsRef.current
+            const start = anchor ? visible.indexOf(anchor) : -1
+            const end = visible.indexOf(path)
+            if (start !== -1 && end !== -1) {
+              const [low, high] = start < end ? [start, end] : [end, start]
+              const next = new Set(visible.slice(low, high + 1))
+              treeSelectionRef.current = next
+              setTreeSelection(next)
+              return
+            }
+          }
+          const single = new Set([path])
+          treeSelectionRef.current = single
+          setTreeSelection(single)
+          treeAnchorRef.current = path
+          if (kind === 'directory') {
+            setChatDir(path)
+            setChatLabel(path)
+            toggleDir(path)
+          } else {
+            openFile(path)
+          }
+        }, [toggleDir, openFile])
+
+        const openRenameDialog = (targetPath) => {
+          setDialog({
+            kind: 'rename',
+            targetPath,
+            dir: parentDirOf(targetPath),
+            value: baseNameOf(targetPath),
+            error: '',
+          })
+        }
+
+        const openNewFileDialog = (dir) => {
+          setDialog({ kind: 'new-file', dir, targetPath: '', value: '', error: '' })
+        }
+
+        const openNewFolderDialog = (dir) => {
+          setDialog({ kind: 'new-folder', dir, targetPath: '', value: '', error: '' })
+        }
+
+        const submitDialog = async () => {
+          if (dialog === null) return
+          const current = dialog
+          const name = current.kind === 'rename'
+            ? current.value.trim()
+            : normalizeCreateName(current.value)
+          if (
+            name === null
+            || name === ''
+            || name === '.'
+            || name === '..'
+            || (current.kind === 'rename' && (name.includes('/') || name.includes('\\')))
+          ) {
+            setDialog(previous => (previous ? { ...previous, error: t('panel.invalidName') } : previous))
+            return
+          }
+          setDialog(null)
+          if (current.kind === 'rename') await performRename(current.targetPath, name)
+          else if (current.kind === 'new-folder') await performCreateFolder(current.dir, name)
+          else await performCreateFile(current.dir, name)
+        }
+
+        const openQuickOpen = useCallback(() => {
+          if (workspaceId === '') return
+          setQuickOpen(true)
+          setQuickQuery('')
+          setQuickSelected(0)
+          setQuickError('')
+          const cached = fileIndexWorkspaceRef.current === workspaceId ? fileIndexRef.current : null
+          if (cached !== null) {
+            setFileIndex(cached)
+            setQuickLoading(false)
+          } else {
+            setQuickLoading(true)
+          }
+          if (
+            cached !== null
+            && !fileIndexStaleRef.current
+            && Date.now() - fileIndexLoadedAtRef.current < 15000
+          ) return
+          const gen = ++quickGenRef.current
+          postJson(FILES_ENDPOINT, { workspaceId }).then((data) => {
+            if (gen !== quickGenRef.current) return
+            const files = Array.isArray(data.files) ? data.files.filter(path => typeof path === 'string') : []
+            fileIndexRef.current = files
+            fileIndexWorkspaceRef.current = workspaceId
+            fileIndexStaleRef.current = false
+            fileIndexLoadedAtRef.current = Date.now()
+            fuzzyIndexRef.current = prepareFuzzyIndex(files)
+            setFileIndex(files)
+            setQuickLoading(false)
+          }).catch((caught) => {
+            if (gen !== quickGenRef.current) return
+            if (cached === null) setQuickError(errorMessage(t, caught))
+            setQuickLoading(false)
+          })
+        }, [workspaceId, t])
+
+        const deferredQuickQuery = useDeferredValue(quickQuery)
+        const quickResults = useMemo(() => {
+          const needle = normalizeFuzzyQuery(deferredQuickQuery)
+          if (needle.length === 0) return fileIndex.slice(0, 200)
+          const scored = []
+          for (const entry of fuzzyIndexRef.current) {
+            const score = fuzzyScore(needle, entry)
+            if (score !== null) scored.push({ path: entry.path, score })
+          }
+          scored.sort((left, right) => right.score - left.score || naturalCompare(left.path, right.path))
+          return scored.slice(0, 200).map(item => item.path)
+        }, [fileIndex, deferredQuickQuery])
+
+        const performProjectSearch = async (value) => {
+          if (workspaceId === '') return
+          const query = value.trim()
+          if (query === '') return
+          if (searchAbortRef.current) searchAbortRef.current.abort()
+          const controller = new AbortController()
+          searchAbortRef.current = controller
+          const gen = ++searchGenRef.current
+          setSearchLoading(true)
+          setSearchError('')
+          try {
+            const data = await postJson(SEARCH_ENDPOINT, {
+              workspaceId,
+              query,
+              caseSensitive: searchCaseSensitive,
+              wholeWord: searchWholeWord,
+              regex: searchRegex,
+              include: searchInclude,
+              exclude: searchExclude,
+              includeIgnored: searchIncludeIgnored,
+            }, controller.signal)
+            if (gen !== searchGenRef.current) return
+            setSearchResults(Array.isArray(data.matches) ? data.matches : [])
+            setSearchSelected(0)
+          } catch (caught) {
+            if (caught?.name === 'AbortError' || controller.signal.aborted) return
+            if (gen !== searchGenRef.current) return
+            setSearchError(errorMessage(t, caught))
+            setSearchResults([])
+          } finally {
+            if (gen === searchGenRef.current) setSearchLoading(false)
+          }
+        }
+
+        const performProjectReplace = async () => {
+          if (workspaceId === '' || searchQuery.trim() === '' || searchReplacing) return
+          setSearchReplacing(true)
+          setSearchError('')
+          try {
+            const data = await postJson(REPLACE_ENDPOINT, {
+              workspaceId,
+              query: searchQuery.trim(),
+              replacement: searchReplace,
+              caseSensitive: searchCaseSensitive,
+              wholeWord: searchWholeWord,
+              regex: searchRegex,
+              include: searchInclude,
+              exclude: searchExclude,
+              includeIgnored: searchIncludeIgnored,
+            })
+            const replaced = data && typeof data.replacements === 'number' ? data.replacements : 0
+            const skipped = data && Array.isArray(data.skipped) ? data.skipped.length : 0
+            showNotice(skipped > 0
+              ? `${t('panel.replaced')} ${replaced} · ${t('panel.replaceSkipped')} ${skipped}`
+              : `${t('panel.replaced')} ${replaced}`)
+            await performProjectSearch(searchQuery)
+          } catch (caught) {
+            setSearchError(errorMessage(t, caught))
+          } finally {
+            setSearchReplacing(false)
+          }
+        }
+
+        const scheduleProjectSearch = (value) => {
+          setSearchQuery(value)
+          setSearchSelected(0)
+          if (searchTimerRef.current) {
+            clearTimeout(searchTimerRef.current)
+            searchTimerRef.current = null
+          }
+          if (value.trim() === '') {
+            if (searchAbortRef.current) {
+              searchAbortRef.current.abort()
+              searchAbortRef.current = null
+            }
+            searchGenRef.current += 1
+            setSearchResults([])
+            setSearchLoading(false)
+            setSearchError('')
+            return
+          }
+          searchTimerRef.current = setTimeout(() => {
+            searchTimerRef.current = null
+            void performProjectSearch(value)
+          }, 250)
+        }
+
+        useEffect(() => {
+          if (!searchOpen || searchQuery.trim() === '') return
+          scheduleProjectSearch(searchQuery)
+        }, [searchCaseSensitive, searchWholeWord, searchRegex, searchInclude, searchExclude, searchIncludeIgnored])
+
+        const openProjectSearch = () => {
+          if (workspaceId === '') return
+          setSearchOpen(true)
+          setSearchSelected(0)
+          setSearchError('')
+          if (searchQuery.trim() !== '') void performProjectSearch(searchQuery)
+        }
+        openProjectSearchRef.current = openProjectSearch
+        const stableOpenProjectSearch = useCallback(() => {
+          openProjectSearchRef.current?.()
+        }, [])
+
+        const closeProjectSearch = () => {
+          setSearchOpen(false)
+          if (searchTimerRef.current) {
+            clearTimeout(searchTimerRef.current)
+            searchTimerRef.current = null
+          }
+          if (searchAbortRef.current) {
+            searchAbortRef.current.abort()
+            searchAbortRef.current = null
+          }
+        }
+
+        const openSearchMatch = (match) => {
+          closeProjectSearch()
+          openFile(match.path, match.line)
+        }
+
+        const activeTab = tabs.find(tab => tab.key === activeTabKey) || null
+        const activePath = activeTab ? activeTab.path : ''
+        const rows = useMemo(() => {
+        const filterText = treeFilter.trim().toLowerCase()
+        const filterActive = filterText !== ''
+        const matchesFilterName = name => !filterActive || name.toLowerCase().includes(filterText)
+        const filterMatchCache = new Map()
+        const directoryHasMatch = (dir) => {
+          if (!filterActive) return true
+          if (filterMatchCache.has(dir)) return filterMatchCache.get(dir)
+          let found = false
+          const node = tree[dir]
+          if (node && Array.isArray(node.entries)) {
+            for (const entry of node.entries) {
+              if (matchesFilterName(entry.name)) {
+                found = true
+                break
+              }
+              if (entry.type === 'directory') {
+                const child = dir === '' ? entry.name : dir + '/' + entry.name
+                if (expanded[child] === true && directoryHasMatch(child)) {
+                  found = true
+                  break
+                }
+              }
+            }
+          }
+          filterMatchCache.set(dir, found)
+          return found
+        }
+
+        const visibleEntries = (node) => {
+          const entries = node.entries || []
+          let cached = sortedEntriesCache.get(entries)
+          if (cached === undefined) {
+            cached = {}
+            sortedEntriesCache.set(entries, cached)
+          }
+          if (cached[treeSort] === undefined) {
+            cached[treeSort] = entries
+              .slice()
+              .sort((left, right) => {
+                const leftDir = left.type === 'directory' ? 0 : 1
+                const rightDir = right.type === 'directory' ? 0 : 1
+                if (leftDir !== rightDir) return leftDir - rightDir
+                if (treeSort === 'modified') {
+                  const leftModified = typeof left.modified === 'number' ? left.modified : -Infinity
+                  const rightModified = typeof right.modified === 'number' ? right.modified : -Infinity
+                  if (leftModified !== rightModified) return rightModified - leftModified
+                }
+                return naturalCompare(left.name, right.name)
+              })
+          }
+          return cached[treeSort]
+        }
+
+        const rows = []
+        const visiblePaths = []
+        const appendDir = (dir, depth) => {
+          const node = tree[dir]
+          if (node === undefined) {
+            rows.push(h('div', {
+              key: 'loading:' + dir,
+              className: 'dsh-files-tree-status',
+              style: { paddingLeft: 26 + depth * 14 },
+            }, t('panel.loadingDir')))
+            return
+          }
+          if (node.status === 'error') {
+            rows.push(h('div', {
+              key: 'error:' + dir,
+              className: 'dsh-files-tree-status',
+              style: { paddingLeft: 26 + depth * 14 },
+              role: 'status',
+            }, [
+              h('span', { key: 'text' }, node.error || t('panel.dirError')),
+              h('button', {
+                key: 'retry',
+                type: 'button',
+                onClick: (event) => {
+                  event.stopPropagation()
+                  void loadDir(dir)
+                },
+              }, t('retry')),
+            ]))
+          }
+          const entries = visibleEntries(node)
+          if (entries.length === 0) {
+            if (node.status === 'loading') {
+              rows.push(h('div', {
+                key: 'loading-entries:' + dir,
+                className: 'dsh-files-tree-status',
+                style: { paddingLeft: 26 + depth * 14 },
+              }, t('panel.loadingDir')))
+            } else if (node.status === 'ready') {
+              rows.push(h('div', {
+                key: 'empty:' + dir,
+                className: 'dsh-files-tree-status',
+                style: { paddingLeft: 26 + depth * 14 },
+              }, t('panel.emptyDir')))
+            }
+            return
+          }
+          for (const entry of entries) {
+            const childPath = dir === '' ? entry.name : dir + '/' + entry.name
+            if (entry.type === 'directory') {
+              let rowPath = childPath
+              let rowLabel = entry.name
+              if (treeCompact && !filterActive) {
+                while (expanded[rowPath] === true) {
+                  const chainNode = tree[rowPath]
+                  if (
+                    chainNode === undefined
+                    || chainNode.status !== 'ready'
+                    || !Array.isArray(chainNode.entries)
+                    || chainNode.entries.length !== 1
+                  ) {
+                    break
+                  }
+                  const only = chainNode.entries[0]
+                  if (only.type !== 'directory') break
+                  rowPath = rowPath + '/' + only.name
+                  rowLabel = rowLabel + '/' + only.name
+                }
+              }
+              const isOpen = expanded[rowPath] === true
+              if (filterActive && !matchesFilterName(entry.name) && !(isOpen && directoryHasMatch(childPath))) {
+                continue
+              }
+              visiblePaths.push(rowPath)
+              rows.push(h('div', {
+                key: 'dir:' + childPath,
+                role: 'button',
+                tabIndex: 0,
+                className: 'dsh-files-tree-row',
+                'data-kind': 'directory',
+                'data-selected': treeSelection.has(rowPath) ? 'true' : undefined,
+                'aria-expanded': isOpen,
+                draggable: true,
+                'data-drop-target': dragTarget === rowPath ? 'true' : undefined,
+                style: { paddingLeft: 8 + depth * 14 },
+                title: rowPath,
+                onClick: event => handleTreeRowClick(event, rowPath, 'directory'),
+                onKeyDown: (event) => {
+                  if (event.target !== event.currentTarget) return
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    handleTreeRowClick(event, rowPath, 'directory')
+                  }
+                },
+                onContextMenu: event => openMenu(event, rowPath, 'directory'),
+                onDragStart: event => handleDragStart(event, rowPath),
+                onDragEnd: handleDragEnd,
+                onDragOver: event => handleDragOver(event, rowPath),
+                onDrop: event => handleDrop(event, rowPath),
+              }, [
+                h('span', {
+                  key: 'caret',
+                  className: 'dsh-files-tree-caret',
+                  'aria-hidden': true,
+                  'data-open': isOpen ? 'true' : 'false',
+                }, h(IconChevron, { size: 12 })),
+                h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(IconFolder, { size: 15 })),
+                h('span', { key: 'name', className: 'dsh-files-tree-name' }, rowLabel),
+                h('button', {
+                  key: 'new-session',
+                  type: 'button',
+                  className: 'dsh-files-tree-action',
+                  title: t('panel.newSessionHere'),
+                  'aria-label': `${t('panel.newSessionHere')}: ${rowLabel}`,
+                  onClick: (event) => {
+                    event.stopPropagation()
+                    void createSessionInDirRef.current?.(rowPath)
+                  },
+                }, h(IconSession, { size: 14 })),
+              ]))
+              if (isOpen) appendDir(rowPath, depth + 1)
+            } else if (entry.type === 'file') {
+              if (filterActive && !matchesFilterName(entry.name)) continue
+              visiblePaths.push(childPath)
+              const detailParts = treeShowDetails
+                ? [formatByteSize(entry.size), formatModifiedTime(entry.modified)].filter(Boolean)
+                : []
+              rows.push(h('button', {
+                key: 'file:' + childPath,
+                type: 'button',
+                className: 'dsh-files-tree-row',
+                'data-kind': 'file',
+                'data-selected': treeSelection.has(childPath) ? 'true' : undefined,
+                draggable: true,
+                'aria-current': activePath === childPath ? 'true' : undefined,
+                style: { paddingLeft: 28 + depth * 14 },
+                title: detailParts.length > 0 ? `${childPath}\n${detailParts.join(' · ')}` : childPath,
+                onClick: event => handleTreeRowClick(event, childPath, 'file'),
+                onContextMenu: event => openMenu(event, childPath, 'file'),
+                onDragStart: event => handleDragStart(event, childPath),
+                onDragEnd: handleDragEnd,
+              }, [
+                h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(IconFile, { size: 15 })),
+                h('span', { key: 'name', className: 'dsh-files-tree-name' }, entry.name),
+              ]))
+            } else {
+              if (filterActive && !matchesFilterName(entry.name)) continue
+              rows.push(h('div', {
+                key: 'other:' + childPath,
+                className: 'dsh-files-tree-row',
+                'data-kind': 'other',
+                style: { paddingLeft: 28 + depth * 14 },
+                title: childPath,
+              }, [
+                h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(IconFile, { size: 15 })),
+                h('span', { key: 'name', className: 'dsh-files-tree-name' }, entry.name),
+              ]))
+            }
+          }
+        }
+        if (workspaceId !== '') appendDir('', 0)
+        visiblePathsRef.current = visiblePaths
+        return rows
+        }, [
+          tree,
+          expanded,
+          treeFilter,
+          treeSort,
+          treeShowDetails,
+          treeCompact,
+          activePath,
+          dragTarget,
+          treeSelection,
+          workspaceId,
+          toggleDir,
+          openFile,
+          handleTreeRowClick,
+          openMenu,
+          handleDragStart,
+          handleDragEnd,
+          handleDragOver,
+          handleDrop,
+          t,
+        ])
+
+        const header = h('header', { key: 'header', className: 'dsh-files-panel-header' }, [
+          onBack
+            ? h('button', {
+              key: 'back',
+              type: 'button',
+              className: 'dsh-files-icon-btn',
+              title: t('panel.back'),
+              'aria-label': t('panel.back'),
+              onClick: handleBack,
+            }, h(IconBack, { size: 16 }))
+            : null,
+          h('div', { key: 'heading', className: 'dsh-files-panel-heading' }, [
+            h(IconEditor, { key: 'icon', size: 17 }),
+            h('h2', { key: 'title', className: 'dsh-files-panel-title' }, t('panel.title')),
+          ]),
+        ])
+
+        const controls = h('div', { key: 'controls', className: 'dsh-files-left-head' }, [
+          h('div', { key: 'label', className: 'dsh-files-field-label' }, t('panel.workspace')),
+          h('div', { key: 'workspace-row', className: 'dsh-files-workspace-row' }, [
+            workspaces.length > 0
+              ? h('div', { key: 'select', className: 'dsh-files-select-wrap' }, [
+                h('select', {
+                  key: 'control',
+                  value: workspace ? workspace.workspaceId : '',
+                  'aria-label': t('panel.workspace'),
+                  title: workspace ? workspace.path : '',
+                  onChange: event => selectWorkspace(event.target.value),
+                }, workspaces.map(item => h('option', {
+                  key: item.workspaceId,
+                  value: item.workspaceId,
+                  title: item.path,
+                }, item.title || item.path))),
+                h('span', {
+                  key: 'caret',
+                  className: 'dsh-files-select-caret',
+                  'aria-hidden': true,
+                }, h(IconChevron, { size: 12 })),
+              ])
+              : h('div', { key: 'empty', className: 'dsh-files-select-empty' }, t('panel.noWorkspacePlaceholder')),
+            h('button', {
+              key: 'add-workspace',
+              type: 'button',
+              className: 'dsh-files-icon-btn',
+              title: adding ? t('panel.addingWorkspace') : t('panel.addWorkspace'),
+              'aria-label': t('panel.addWorkspace'),
+              disabled: adding || typeof addWorkspace !== 'function',
+              onClick: () => {
+                void handleAddWorkspace()
+              },
+            }, h(adding ? IconRefresh : IconPlus, { size: 15 })),
+          ]),
+          workspace
+            ? h('div', { key: 'meta', className: 'dsh-files-left-meta' }, [
+              h('span', {
+                key: 'path',
+                className: 'dsh-files-left-path',
+                title: rootPath,
+              }, rootPath),
+              h('button', {
+                key: 'quick-open',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.quickOpen'),
+                'aria-label': t('panel.quickOpen'),
+                onClick: openQuickOpen,
+              }, h(IconFile, { size: 15 })),
+              h('button', {
+                key: 'search-in-files',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.searchInFiles'),
+                'aria-label': t('panel.searchInFiles'),
+                onClick: openProjectSearch,
+              }, h(IconSearch, { size: 15 })),
+              h('button', {
+                key: 'new-file',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.newFile'),
+                'aria-label': t('panel.newFile'),
+                onClick: () => openNewFileDialog(''),
+              }, h(IconPlus, { size: 15 })),
+              h('button', {
+                key: 'new-folder',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.newFolder'),
+                'aria-label': t('panel.newFolder'),
+                onClick: () => openNewFolderDialog(''),
+              }, h(IconFolder, { size: 15 })),
+              h('button', {
+                key: 'new-session',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.newSessionHere'),
+                'aria-label': t('panel.newSessionHere'),
+                onClick: () => {
+                  void createSessionInDir('')
+                },
+              }, h(IconSession, { size: 15 })),
+              h('button', {
+                key: 'refresh',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.refresh'),
+                'aria-label': t('panel.refresh'),
+                disabled: workspaceId === '',
+                onClick: refreshTree,
+              }, h(IconRefresh, { size: 15 })),
+            ])
+            : null,
+          workspace
+            ? h('div', { key: 'filter', className: 'dsh-files-tree-filter-wrap' }, [
+              h('input', {
+                key: 'input',
+                className: 'dsh-files-tree-filter',
+                value: treeFilter,
+                placeholder: t('panel.filterTree'),
+                'aria-label': t('panel.filterTree'),
+                onChange: event => setTreeFilter(event.target.value),
+              }),
+              treeFilter !== ''
+                ? h('button', {
+                  key: 'clear',
+                  type: 'button',
+                  className: 'dsh-files-filter-clear',
+                  title: t('panel.clearFilter'),
+                  'aria-label': t('panel.clearFilter'),
+                  onClick: () => setTreeFilter(''),
+                }, h(IconClose, { size: 10 }))
+                : null,
+            ])
+            : null,
+          workspace
+            ? h('div', { key: 'tree-options', className: 'dsh-files-tree-options' }, [
+              h('button', {
+                key: 'sort',
+                type: 'button',
+                className: 'dsh-files-tree-option',
+                title: t('panel.sortToggle'),
+                onClick: () => setTreeSort(value => value === 'name' ? 'modified' : 'name'),
+              }, treeSort === 'name' ? t('panel.sortName') : t('panel.sortModified')),
+              h('button', {
+                key: 'details',
+                type: 'button',
+                className: 'dsh-files-tree-option',
+                'aria-pressed': treeShowDetails ? 'true' : 'false',
+                title: t('panel.showDetails'),
+                onClick: () => setTreeShowDetails(value => !value),
+              }, t('panel.detailsShort')),
+              h('button', {
+                key: 'compact',
+                type: 'button',
+                className: 'dsh-files-tree-option',
+                'aria-pressed': treeCompact ? 'true' : 'false',
+                title: t('panel.compactFolders'),
+                onClick: () => setTreeCompact(value => !value),
+              }, t('panel.compactShort')),
+            ])
+            : null,
+        ])
+
+        let treeContent
+        if (workspaces.length === 0) {
+          treeContent = [h('div', {
+            key: 'no-workspace',
+            className: 'dsh-files-tree-status',
+            style: { paddingLeft: 12 },
+          }, t('panel.noWorkspace'))]
+        } else {
+          treeContent = rows.length > 0
+            ? rows
+            : treeFilter.trim() !== ''
+              ? [h('div', { key: 'tree-empty-filter', className: 'dsh-files-tree-status', style: { paddingLeft: 12 } }, t('panel.noMatches'))]
+              : [h('div', { key: 'tree-loading', className: 'dsh-files-tree-status' }, t('panel.loadingDir'))]
+        }
+
+        const left = h('aside', { key: 'left', className: 'dsh-files-left' }, [
+          controls,
+          panelError !== ''
+            ? h('div', {
+              key: 'panel-error',
+              className: 'dsh-files-tree-status',
+              role: 'alert',
+              style: { paddingLeft: 12 },
+            }, panelError)
+            : null,
+          panelNotice !== ''
+            ? h('div', {
+              key: 'panel-notice',
+              className: 'dsh-files-tree-status',
+              role: 'status',
+              style: { paddingLeft: 12 },
+            }, panelNotice)
+            : null,
+          h('div', {
+            key: 'tree',
+            className: 'dsh-files-tree',
+            'data-drop-target': dragTarget === '' ? 'true' : undefined,
+            onContextMenu: (event) => {
+              if (event.target !== event.currentTarget) return
+              openMenu(event, '', 'directory')
+            },
+            onDragOver: (event) => {
+              if (event.target !== event.currentTarget) return
+              handleDragOver(event, '')
+            },
+            onDrop: (event) => {
+              if (event.target !== event.currentTarget) return
+              handleDrop(event, '')
+            },
+          }, treeContent),
+        ])
+
+        const emptyState = (text, hint) => h('div', { className: 'dsh-files-panel-empty' }, [
+          h('div', { key: 'icon', className: 'dsh-files-empty-icon' }, h(IconEditor, { size: 22 })),
+          h('span', { key: 'text' }, text),
+          hint ? h('span', { key: 'hint', className: 'dsh-files-empty-hint' }, hint) : null,
+        ])
+
+        const rightContent = useMemo(() => {
+        if (workspaces.length === 0) {
+          return emptyState(t('panel.noWorkspace'))
+        }
+        if (tabs.length === 0) {
+          return emptyState(t('panel.selectFile'), t('panel.selectFileHint'))
+        }
+        {
+          const tabStrip = h('div', {
+            key: 'tabs',
+            className: 'dsh-files-tabs',
+            role: 'tablist',
+          }, tabs.map(tab => {
+            const isActive = tab.key === activeTabKey
+            const isDirty = dirtyMap[tab.key] === true
+            return h('div', {
+              key: tab.key,
+              role: 'tab',
+              className: 'dsh-files-tab-item',
+              'aria-selected': isActive,
+              'data-active': isActive ? 'true' : 'false',
+              title: tab.path,
+              onClick: () => setActiveTabKey(tab.key),
+              onAuxClick: (event) => {
+                if (event.button === 1) closeTab(tab.key)
+              },
+            }, [
+              h('span', { key: 'icon', className: 'dsh-files-tab-icon' }, h(IconFile, { size: 14 })),
+              h('span', { key: 'name', className: 'dsh-files-tab-name' }, baseNameOf(tab.path)),
+              isDirty
+                ? h('span', { key: 'dirty', className: 'dsh-files-tab-dirty', title: t('unsaved') })
+                : null,
+              h('button', {
+                key: 'close',
+                type: 'button',
+                className: 'dsh-files-tab-close',
+                title: t('panel.closeTab'),
+                'aria-label': t('panel.closeTab'),
+                onClick: (event) => {
+                  event.stopPropagation()
+                  closeTab(tab.key)
+                },
+              }, h(IconClose, { size: 12 })),
+            ])
+          }))
+          const panes = tabs.map(tab => {
+            const active = tab.key === activeTabKey
+            const isPdf = /\.pdf$/i.test(tab.path)
+            const isImage = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i.test(tab.path)
+            const isOffice = /\.(docx?|xlsx?|pptx?)$/i.test(tab.path)
+            return h('div', {
+              key: tab.key,
+              className: 'dsh-files-tab-pane',
+              style: { display: active ? 'flex' : 'none' },
+            }, isPdf
+              ? h(PdfPreview, { workspaceId, path: tab.path, t })
+              : isImage
+                ? h(ImageViewer, { path: tab.path, rootPath, t })
+                : isOffice
+                  ? h(OfficePreview, { workspaceId, path: tab.path, t })
+              : h(FileEditor, {
+                workspaceId,
+                path: tab.path,
+                wrap: true,
+                standalone: true,
+                includeStyles: false,
+                onDirtyChange: (dirty) => setTabDirty(tab.key, dirty),
+                onQuickOpen: openQuickOpen,
+                onProjectSearch: stableOpenProjectSearch,
+                revealLine: tab.line || 0,
+                revealToken: tab.lineToken || 0,
+                externalToken: tab.externalToken || 0,
+              }))
+          })
+          return h('div', { className: 'dsh-files-editor-stack' }, [
+            tabStrip,
+            h('div', { key: 'panes', className: 'dsh-files-panes' }, panes),
+          ])
+        }
+        }, [
+          workspaces.length,
+          tabs,
+          activeTabKey,
+          dirtyMap,
+          workspaceId,
+          rootPath,
+          t,
+          openQuickOpen,
+          stableOpenProjectSearch,
+          setTabDirty,
+          closeTab,
+        ])
+
+        const content = h('div', { key: 'content', className: 'dsh-files-panel-body' }, [
+          left,
+          h('section', { key: 'editor', className: 'dsh-files-panel-editor' }, rightContent),
+        ])
+
+        let menuLayer = null
+        if (menu !== null) {
+          const items = []
+          const addItem = (key, label, onSelect, danger = false) => {
+            items.push(h('button', {
+              key,
+              type: 'button',
+              className: 'dsh-files-menu-item',
+              role: 'menuitem',
+              'data-danger': danger ? 'true' : undefined,
+              onClick: () => {
+                setMenu(null)
+                onSelect()
+              },
+            }, label))
+          }
+          const separator = (key) => items.push(h('div', { key, className: 'dsh-files-menu-sep' }))
+          const clipboardMatches = fileClipboard !== null && fileClipboard.workspaceId === workspaceId
+          const multiSelection = menu.path !== '' && treeSelection.has(menu.path) && treeSelection.size > 1
+          if (menu.kind === 'file') {
+            addItem('open', t('panel.open'), () => openFile(menu.path))
+            if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
+            addItem('copy', t('panel.copy'), () => setClipboard('copy', menu.path))
+            addItem('cut', t('panel.cut'), () => setClipboard('cut', menu.path))
+            addItem('copy-path', t('panel.copyPath'), () => {
+              void copyPath(menu.path, true)
+            })
+            addItem('copy-relative', t('panel.copyRelativePath'), () => {
+              void copyPath(menu.path, false)
+            })
+            separator('sep-delete')
+            addItem('delete', t('panel.delete'), () => {
+              void performDelete(menu.path)
+            }, true)
+          } else {
+            addItem('new-file', t('panel.newFile'), () => openNewFileDialog(menu.path))
+            addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(menu.path))
+            addItem('new-session', t('panel.newSessionHere'), () => {
+              void createSessionInDir(menu.path)
+            })
+            if (clipboardMatches) {
+              addItem('paste', t('panel.paste'), () => {
+                void performPaste(menu.path)
+              })
+            }
+            addItem('refresh', t('panel.refreshDir'), () => {
+              void loadDir(menu.path)
+            })
+            addItem('expand-recursive', t('panel.expandRecursive'), () => {
+              void expandRecursive(menu.path)
+            })
+            addItem(
+              'collapse-recursive',
+              menu.path === '' ? t('panel.collapseEverything') : t('panel.collapseRecursive'),
+              () => collapseRecursive(menu.path),
+            )
+            addItem('select-all', t('panel.selectAll'), () => {
+              const next = new Set(visiblePathsRef.current)
+              treeSelectionRef.current = next
+              setTreeSelection(next)
+              treeAnchorRef.current = visiblePathsRef.current[0] || null
+            })
+            if (menu.path !== '') {
+              separator('sep-edit')
+              if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
+              addItem('copy', t('panel.copy'), () => setClipboard('copy', menu.path))
+              addItem('cut', t('panel.cut'), () => setClipboard('cut', menu.path))
+              separator('sep-delete')
+              addItem('delete', t('panel.delete'), () => {
+                void performDelete(menu.path)
+              }, true)
+            }
+            separator('sep-copy-path')
+            addItem('copy-path', t('panel.copyPath'), () => {
+              void copyPath(menu.path, true)
+            })
+            addItem('copy-relative', t('panel.copyRelativePath'), () => {
+              void copyPath(menu.path, false)
+            })
+          }
+          menuLayer = h('div', {
+            key: 'menu-layer',
+            className: 'dsh-files-menu-layer',
+            onMouseDown: () => setMenu(null),
+            onContextMenu: (event) => {
+              event.preventDefault()
+              setMenu(null)
+            },
+          }, h('div', {
+            className: 'dsh-files-menu',
+            role: 'menu',
+            style: { left: menu.x, top: menu.y },
+            onMouseDown: event => event.stopPropagation(),
+          }, items))
+        }
+
+        let dialogLayer = null
+        if (dialog !== null) {
+          const title = dialog.kind === 'rename'
+            ? t('panel.rename')
+            : dialog.kind === 'new-folder'
+              ? t('panel.newFolder')
+              : t('panel.newFile')
+          const label = dialog.kind === 'rename'
+            ? t('panel.renamePrompt')
+            : dialog.kind === 'new-folder'
+              ? t('panel.newFolderPrompt')
+              : t('panel.newFilePrompt')
+          dialogLayer = h('div', {
+            key: 'dialog-layer',
+            className: 'dsh-files-dialog-layer',
+            onMouseDown: () => setDialog(null),
+          }, h('div', {
+            className: 'dsh-files-dialog',
+            role: 'dialog',
+            'aria-modal': true,
+            onMouseDown: event => event.stopPropagation(),
+          }, [
+            h('div', { key: 'title', className: 'dsh-files-dialog-title' }, title),
+            h('input', {
+              key: 'input',
+              className: 'dsh-files-dialog-input',
+              value: dialog.value,
+              autoFocus: true,
+              'aria-label': label,
+              onChange: event => setDialog(previous => (
+                previous ? { ...previous, value: event.target.value, error: '' } : previous
+              )),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  void submitDialog()
+                } else if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setDialog(null)
+                }
+              },
+            }),
+            dialog.error
+              ? h('div', { key: 'error', className: 'dsh-files-dialog-error', role: 'alert' }, dialog.error)
+              : null,
+            h('div', { key: 'actions', className: 'dsh-files-dialog-actions' }, [
+              h('button', {
+                key: 'cancel',
+                type: 'button',
+                className: 'dsh-files-btn-ghost',
+                onClick: () => setDialog(null),
+              }, t('cancel')),
+              h('button', {
+                key: 'confirm',
+                type: 'button',
+                className: 'dsh-files-save',
+                onClick: () => {
+                  void submitDialog()
+                },
+              }, t('confirm')),
+            ]),
+          ]))
+        }
+
+        const selectedQuickIndex = Math.min(quickSelected, Math.max(0, quickResults.length - 1))
+        let quickOpenLayer = null
+        if (quickOpen) {
+          const list = quickLoading && quickResults.length === 0
+            ? h('div', { key: 'quick-loading', className: 'dsh-files-quickopen-status', role: 'status' }, t('panel.quickOpenLoading'))
+            : quickError !== ''
+              ? h('div', { key: 'quick-error', className: 'dsh-files-quickopen-status', role: 'alert' }, quickError)
+              : quickResults.length === 0
+                ? h('div', { key: 'quick-empty', className: 'dsh-files-quickopen-status' }, t('panel.quickOpenEmpty'))
+                : h('div', { key: 'quick-list', className: 'dsh-files-quickopen-list', role: 'listbox' }, quickResults.map((filePath, index) => h('button', {
+                  key: filePath,
+                  type: 'button',
+                  className: 'dsh-files-quickopen-item',
+                  'data-selected': index === selectedQuickIndex ? 'true' : undefined,
+                  onMouseEnter: () => setQuickSelected(index),
+                  onClick: () => {
+                    setQuickOpen(false)
+                    openFile(filePath)
+                  },
+                }, [
+                  h('span', { key: 'name', className: 'dsh-files-quickopen-name' }, baseNameOf(filePath)),
+                  h('span', { key: 'dir', className: 'dsh-files-quickopen-dir' }, parentDirOf(filePath)),
+                ])))
+          quickOpenLayer = h('div', {
+            key: 'quick-layer',
+            className: 'dsh-files-quickopen-layer',
+            onMouseDown: () => setQuickOpen(false),
+          }, h('div', {
+            className: 'dsh-files-quickopen',
+            role: 'dialog',
+            'aria-modal': true,
+            onMouseDown: event => event.stopPropagation(),
+          }, [
+            h('input', {
+              key: 'input',
+              className: 'dsh-files-quickopen-input',
+              value: quickQuery,
+              autoFocus: true,
+              placeholder: t('panel.quickOpenPlaceholder'),
+              'aria-label': t('panel.quickOpen'),
+              onChange: (event) => {
+                setQuickQuery(event.target.value)
+                setQuickSelected(0)
+              },
+              onKeyDown: (event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setQuickOpen(false)
+                } else if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  setQuickSelected(Math.min(selectedQuickIndex + 1, Math.max(0, quickResults.length - 1)))
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  setQuickSelected(Math.max(0, selectedQuickIndex - 1))
+                } else if (event.key === 'Enter') {
+                  event.preventDefault()
+                  const selected = quickResults[selectedQuickIndex]
+                  if (selected !== undefined) {
+                    setQuickOpen(false)
+                    openFile(selected)
+                  }
+                }
+              },
+            }),
+            h('div', { key: 'search-options', className: 'dsh-files-search-options' }, [
+              h('div', { key: 'toggles', className: 'dsh-files-search-toggle-row' }, [
+                h('button', {
+                  key: 'case',
+                  type: 'button',
+                  className: 'dsh-files-search-toggle',
+                  'aria-pressed': searchCaseSensitive ? 'true' : 'false',
+                  title: t('panel.searchCase'),
+                  onClick: () => setSearchCaseSensitive(value => !value),
+                }, 'Aa'),
+                h('button', {
+                  key: 'word',
+                  type: 'button',
+                  className: 'dsh-files-search-toggle',
+                  'aria-pressed': searchWholeWord ? 'true' : 'false',
+                  title: t('panel.searchWholeWord'),
+                  onClick: () => setSearchWholeWord(value => !value),
+                }, t('panel.searchWholeWordShort')),
+                h('button', {
+                  key: 'regex',
+                  type: 'button',
+                  className: 'dsh-files-search-toggle',
+                  'aria-pressed': searchRegex ? 'true' : 'false',
+                  title: t('panel.searchRegex'),
+                  onClick: () => setSearchRegex(value => !value),
+                }, '.*'),
+                h('button', {
+                  key: 'ignored',
+                  type: 'button',
+                  className: 'dsh-files-search-toggle',
+                  'aria-pressed': searchIncludeIgnored ? 'true' : 'false',
+                  title: t('panel.searchIncludeIgnored'),
+                  onClick: () => setSearchIncludeIgnored(value => !value),
+                }, t('panel.searchIgnoredShort')),
+              ]),
+              h('div', { key: 'globs', className: 'dsh-files-search-glob-row' }, [
+                h('input', {
+                  key: 'include',
+                  className: 'dsh-files-search-field',
+                  value: searchInclude,
+                  placeholder: t('panel.searchIncludePlaceholder'),
+                  'aria-label': t('panel.searchInclude'),
+                  onChange: event => setSearchInclude(event.target.value),
+                }),
+                h('input', {
+                  key: 'exclude',
+                  className: 'dsh-files-search-field',
+                  value: searchExclude,
+                  placeholder: t('panel.searchExcludePlaceholder'),
+                  'aria-label': t('panel.searchExclude'),
+                  onChange: event => setSearchExclude(event.target.value),
+                }),
+              ]),
+            ]),
+            h('div', { key: 'search-replace', className: 'dsh-files-search-replace-row' }, [
+              h('input', {
+                key: 'replacement',
+                className: 'dsh-files-search-field',
+                value: searchReplace,
+                placeholder: t('panel.searchReplace'),
+                'aria-label': t('panel.searchReplace'),
+                onChange: event => setSearchReplace(event.target.value),
+              }),
+              h('button', {
+                key: 'replace-all',
+                type: 'button',
+                className: 'dsh-files-btn-ghost',
+                disabled: searchReplacing || searchLoading || searchQuery.trim() === '',
+                onClick: () => {
+                  void performProjectReplace()
+                },
+              }, searchReplacing ? t('panel.replacing') : t('panel.replaceAll')),
+            ]),
+            list,
+          ]))
+        }
+
+        const selectedSearchIndex = Math.min(searchSelected, Math.max(0, searchResults.length - 1))
+        let searchLayer = null
+        if (searchOpen) {
+          const list = searchLoading && searchResults.length === 0
+            ? h('div', { key: 'search-loading', className: 'dsh-files-quickopen-status', role: 'status' }, t('panel.searchLoading'))
+            : searchError !== ''
+              ? h('div', { key: 'search-error', className: 'dsh-files-quickopen-status', role: 'alert' }, searchError)
+              : searchQuery.trim() === ''
+                ? h('div', { key: 'search-idle', className: 'dsh-files-quickopen-status' }, t('panel.searchPlaceholder'))
+                : searchResults.length === 0
+                  ? h('div', { key: 'search-empty', className: 'dsh-files-quickopen-status' }, t('panel.searchEmpty'))
+                  : h('div', { key: 'search-list', className: 'dsh-files-search-list', role: 'listbox' }, searchResults.map((match, index) => h('button', {
+                    key: `${match.path}:${match.line}:${match.column}:${index}`,
+                    type: 'button',
+                    className: 'dsh-files-search-item',
+                    'data-selected': index === selectedSearchIndex ? 'true' : undefined,
+                    onMouseEnter: () => setSearchSelected(index),
+                    onClick: () => openSearchMatch(match),
+                  }, [
+                    h('span', { key: 'text', className: 'dsh-files-search-text' }, match.text.trim() || ' '),
+                    h('span', { key: 'meta', className: 'dsh-files-search-meta' }, `${match.path}:${match.line}:${match.column}`),
+                  ])))
+          searchLayer = h('div', {
+            key: 'search-layer',
+            className: 'dsh-files-quickopen-layer',
+            onMouseDown: closeProjectSearch,
+          }, h('div', {
+            className: 'dsh-files-quickopen dsh-files-search-dialog',
+            role: 'dialog',
+            'aria-modal': true,
+            onMouseDown: event => event.stopPropagation(),
+          }, [
+            h('input', {
+              key: 'input',
+              className: 'dsh-files-quickopen-input',
+              value: searchQuery,
+              autoFocus: true,
+              placeholder: t('panel.searchPlaceholder'),
+              'aria-label': t('panel.searchInFiles'),
+              onChange: event => scheduleProjectSearch(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  closeProjectSearch()
+                } else if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  setSearchSelected(Math.min(selectedSearchIndex + 1, Math.max(0, searchResults.length - 1)))
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  setSearchSelected(Math.max(0, selectedSearchIndex - 1))
+                } else if (event.key === 'Enter') {
+                  event.preventDefault()
+                  const selected = searchResults[selectedSearchIndex]
+                  if (selected !== undefined) openSearchMatch(selected)
+                }
+              },
+            }),
+            list,
+          ]))
+        }
+
+        const handlePanelKeyDown = (event) => {
+          if (event.defaultPrevented) return
+          if (
+            (event.metaKey || event.ctrlKey)
+            && !event.altKey
+            && !event.shiftKey
+            && event.key.toLowerCase() === 'p'
+          ) {
+            event.preventDefault()
+            event.stopPropagation()
+            openQuickOpen()
+          } else if (
+            (event.metaKey || event.ctrlKey)
+            && !event.altKey
+            && event.shiftKey
+            && event.key.toLowerCase() === 'f'
+          ) {
+            event.preventDefault()
+            event.stopPropagation()
+            openProjectSearch()
+          }
+        }
+
+        return h('div', {
+          className: 'dsh-files-panel',
+          'data-dsh-files-panel': true,
+          onKeyDown: handlePanelKeyDown,
+        }, [
+          h('style', { key: 'styles' }, STYLES),
+          header,
+          content,
+          workspace
+            ? h(ChatPanel, {
+              key: 'chat',
+              t,
+              workspaceId,
+              workspaceRoot: rootPath,
+              chatDir,
+              chatLabel,
+              sessionId: chatSessionId,
+              sessionsService,
+              uiConversationService,
+              ensureSession: ensureChatSession,
+            })
+            : null,
+          menuLayer,
+          dialogLayer,
+          quickOpenLayer,
+          searchLayer,
+        ])
+      }
+    }
+
+    export const inject = ['slots', 'locale', 'documentPreviews']
+    export function apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, TRANSLATIONS))
+        const t = ctx.locale.bind(NS)
+        ctx.effect(() => ctx.documentPreviews.register({
+          id: PLUGIN_ID,
+          extensions: EDITOR_EXTENSIONS,
+          priority: 'extension',
+          title: () => t('title'),
+          loading: 'renderer',
+          wrap: true,
+        }))
+        const FileEditor = createEditor(t)
+        const EditorBody = createBody(FileEditor)
+        ctx.effect(() => ctx.slots.inject('sidebar.right.tab.document', () => ctx.slots.register({
+          name: 'sidebar.right.tab.document',
+          key: PLUGIN_ID,
+          locale: NS,
+        }, EditorBody)))
+
+        let layout
+        try {
+          layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+        } catch {
+          layout = undefined
+        }
+        const canGoBack = Boolean(layout && typeof layout.selectPanel === 'function')
+        const goBack = () => {
+          if (!canGoBack) return
+          try {
+            layout.selectPanel(null)
+          } catch {
+            /* Conversation is always registered. */
+          }
+        }
+
+        let workspaceService
+        let uiWorkspace
+        let sessionsService
+        let uiConversationService
+        try {
+          workspaceService = typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined
+          uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : undefined
+          sessionsService = typeof ctx.get === 'function' ? ctx.get('sessions') : undefined
+          uiConversationService = typeof ctx.get === 'function' ? ctx.get('uiConversation') : undefined
+        } catch {
+          workspaceService = undefined
+          uiWorkspace = undefined
+          sessionsService = undefined
+          uiConversationService = undefined
+        }
+        const addWorkspace = async () => {
+          if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
+            throw new Error(t('panel.addWorkspaceFailed'))
+          }
+          const path = await uiWorkspace.pickDirectory()
+          if (path === null || path === undefined || path === '') return null
+          if (!workspaceService || typeof workspaceService.create !== 'function') {
+            throw new Error(t('panel.addWorkspaceFailed'))
+          }
+          const created = await workspaceService.create({ path })
+          if (!created || !created.workspaceId) return null
+          return { workspaceId: created.workspaceId }
+        }
+        const openSession = (sessionId) => {
+          if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') return false
+          try {
+            uiWorkspace.openSession(sessionId)
+            return true
+          } catch {
+            return false
+          }
+        }
+
+        ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: PLUGIN_ID,
+          order: 23,
+          label: () => t('panel.title'),
+          locale: NS,
+        }, ({ size }) => h(IconEditor, { size: typeof size === 'number' ? size : 16 }))))
+
+        const EditorPanel = createPanel(t, FileEditor)
+        ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: PLUGIN_ID,
+          locale: NS,
+        }, props => h(EditorPanel, {
+          ...props,
+          onBack: canGoBack ? goBack : undefined,
+          addWorkspace,
+          openSession,
+          sessionsService,
+          uiConversationService,
+        }))))
+    }

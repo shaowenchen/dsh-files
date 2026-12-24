@@ -1,0 +1,62 @@
+# File editor
+
+This plugin adds an editable file view to the right sidebar of the DSH Web UI.
+
+## What it does
+
+- **Left sidebar page** — the sidebar gains a **File editor** entry. The page has a
+  workspace directory tree beside the editor. The left column carries the workspace
+  picker, **Add workspace**, and tree refresh; hidden entries are listed like
+  ordinary entries. Adding one
+  picks a directory through the host folder picker and registers the Workspace.
+  Expand folders and click a file to open it. The page is independent of Sessions:
+  switching workspaces only changes the opened folder, and the last opened Workspace
+  and its open tabs are remembered in browser storage. Selecting another file or
+  workspace asks before discarding unsaved edits.
+- **Directory browsing** uses the existing workspace file tree. Open it with the folder toggle in a file preview header, or open the built-in Files page. Clicking a file in the tree opens it in the current pane.
+- **Editing** uses CodeMirror 6 with syntax highlighting, line numbers, bracket matching, multiple cursors, undo/redo, indentation, autocomplete, and find/replace (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close buttons; each tab preserves its editor and undo state. `Ctrl/Cmd+S` saves the active file.
+- **Quick open** — `Ctrl/Cmd+P` (or the search icon in the Workspace header) fetches and caches the Workspace file list from the Host, then fuzzy-matches it as a case-insensitive subsequence with word-boundary, filename, density, and path-length scoring; per-file folded character arrays are prepared once and query scoring is deferred so typing stays responsive. Enter opens the selected file.
+- **Search in files** — `Ctrl/Cmd+Shift+F` (or the search icon) runs a content search across the Workspace with `rg`, lists matching lines, and opens a result at its line. Options include case sensitivity, whole-word matching, regular expressions, comma-separated include/exclude globs, and searching ignored files. **Replace all** rewrites the matched files while preserving UTF-8/UTF-8 BOM/UTF-16 BOM and detected legacy encodings plus the file's CRLF/LF/CR line endings; regex replacements support `$1`, `${name}`, `\1`, `\n`, and `\t`, while literal replacements are taken verbatim.
+- **Markdown preview** is the default for `.md` and `.markdown` files. Switch between Preview and Edit in the editor toolbar; Preview renders the current draft.
+- **PDF preview** — `.pdf` files open in an embedded viewer in the editor area with reload and open-in-new-tab actions; the Host serves PDF bytes from the opened Workspace.
+- **Image preview** — PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer with reload and open-in-new-tab actions.
+- **Office preview** — Word, Excel, and PowerPoint files (`.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`) are converted to PDF by the Host Office Kit and shown in an embedded viewer; conversion errors and an unavailable converter are reported in the preview.
+- **File actions** — right-click a file or folder for the applicable actions: Open, New file/folder, Rename, Delete, Copy, Cut, Paste (a folder), Refresh, Copy path, and Copy relative path. Folders are created, renamed, and removed recursively inside the opened Workspace. Dragging a file or folder onto a folder (or the tree background for the Workspace root) moves it there; dropping into itself or a descendant is rejected.
+- **winc-compatible file semantics** — the tree sorts directories first and names naturally (`file2` before `file10`); new file/folder names may contain `/` to create nested paths; copying into an occupied name auto-renames the copy to `name 2.ext`, `name 3.ext`; renamed/moved expanded folders keep their expansion and tab paths; case-only renames use a temporary name so they work on case-insensitive filesystems; a Host filesystem watcher refreshes loaded tree directories automatically. The tree filter shows matching names and their expanded ancestor folders.
+- **Tree view options** — the left header toggles name/modified-time sort order, file size/modified-time tooltips, and compacting expanded single-child folder chains into one `parent/child` row. Folder context menus recursively expand a subtree (bounded to 1,000 folders and 50,000 entries, skipping symlink folders) or collapse it together with its descendants. Opening a file from quick open, search, or the tree expands and loads its ancestor folders. Sort, details, and compact preferences persist in browser storage.
+- **Multi-selection** — plain click keeps the existing open/toggle behavior, `Ctrl/Cmd` click toggles a row in the selection, and `Shift` click selects the visible range from the anchor. The directory context menu offers selecting all visible rows. Copy, cut, paste, delete, copied paths, and drag-move operate on the selected roots (children of a selected folder are skipped); rename remains single-item.
+- **External changes** — the Host watcher watches the Workspace root plus the currently expanded folders (non-recursively, capped per connection) and sends changed relative paths to the page. Only the affected loaded directories reload; clean open editors reload the new content, and dirty editors keep their draft and show the stale/conflict banner instead of overwriting local edits.
+- **Unsaved draft recovery** — a dirty editor writes its text, base version, and timestamp to bounded browser storage after a short debounce. On reopening the file, a newer draft is restored; if the disk version changed meanwhile, the editor starts in the stale/overwrite state. Saving or reloading from disk removes the draft.
+- **Delete and trash** — deleting moves the file or folder to the freedesktop Trash on Linux (`XDG_DATA_HOME/Trash` with a `.trashinfo` record) and falls back to permanent removal where Trash is unavailable. Clean tabs under the deleted path close; dirty tabs stay open, and saving one recreates the missing file.
+- **New session from a folder** — right-click a folder (including the Workspace
+  root) and choose **New session here**, use the hover quick action on the folder
+  row, or use the session button in the Workspace header. The Host resolves the Workspace for that exact directory (creating and
+  persisting one if none exists, and reusing the opened Workspace for its root),
+  creates a session whose working directory is that folder, attaches it to that
+  Workspace, renames it, and the Client opens it. The title starts as the folder
+  name; when it collides with an existing session title, parent folder names are
+  prepended one at a time (`parent/name`, then `grandparent/parent/name`, and so on)
+  until the title is unique, with a numeric suffix only if the filesystem root is
+  reached.
+- **Inline chat** — a composer at the bottom of the Files panel targets the opened
+  file's parent directory or the clicked folder; the header shows the active path.
+  Sending the first message lazily creates the directory Workspace and a session
+  through `/api/dsh-files/session`, refreshes the client session catalog, and sends
+  the prompt through the client session service, prefixing the absolute path of the
+  open file when the target is a file's directory. The panel retains the session with
+  the conversation facet, subscribes to the Chat target, renders recent user and
+  assistant text (including streaming partials and pending submissions), and shows
+  the running indicator. The full session remains available in the Workspace tree;
+  the inline transcript intentionally omits tool/detail rows.
+- **Saving** posts the full text to the Host. The Host resolves the Session workspace, checks that the target stays inside the writable workspace or an allowed extra writable root, refuses writes in a read-only Session, and replaces the file only if its version still matches the version that was read. A conflict is shown with reload and overwrite choices. The read response reports whether the file can be saved, so a read-only or outside-workspace file shows a read-only banner and cannot be edited in place. Reads use byte-level decoding: UTF-8/UTF-8 BOM, UTF-16 LE/BE, or a detected legacy encoding via `chardet`/`iconv-lite`; the editor works on LF-normalized text, and saves re-encode bytes with the selected encoding and line ending. The toolbar encoding/line-ending selectors mark the document dirty and save with the chosen format; the reload button reinterprets the file with the selected encoding. Unrepresentable text is refused instead of being silently replaced.
+- **Viewer choice** stays available: use the file header's viewer menu to switch to the built-in Code, Markdown, or Plain text preview at any time.
+
+## Safety and limits
+
+- The left File editor page works on the selected Workspace's directory and keeps writes inside that Workspace; it does not require a Session.
+- The right-preview Editor keeps the Session-scoped rules: reads use the Session file authority, saving requires a live Session, and a file outside the writable workspace is shown read-only unless the Session's sandbox policy grants write access to it.
+- Text files larger than 4 MiB are not opened by this editor; PDF preview allows up to 64 MiB.
+- The left Workspace editor can create, rename, move, copy, and delete files and folders. The right-preview Editor edits existing regular files only.
+- Markdown supports headings, paragraphs, emphasis, inline code, fenced code, links, images, blockquotes, ordered and unordered lists, tables, and horizontal rules. Raw HTML is shown as text.
+- Syntax highlighting covers common JavaScript/TypeScript, HTML, CSS, JSON, Markdown, Python, Rust, Java, C/C++, SQL, XML, YAML, and Go files. LSP diagnostics/completions, Git UI, an integrated terminal, Vim mode, and split editor panes are not part of this version.
+- Unsaved drafts live in their editor tabs. Closing a dirty tab, switching Workspaces, or switching away asks for confirmation; the browser warns before a page unload while a draft is unsaved, and "Reload from disk" asks before discarding a draft.

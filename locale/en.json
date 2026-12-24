@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Files",
+    "description": "Browse, edit, and preview workspace files in the right sidebar, with a Markdown preview and version-guarded saving.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -150,13 +150,6 @@ import { go } from '@codemirror/lang-go'
         'panel.filterTree': '筛选文件…',
         'panel.clearFilter': '清除筛选',
         'panel.noMatches': '没有匹配项',
-        'panel.sortName': '名称',
-        'panel.sortModified': '修改时间',
-        'panel.sortToggle': '切换排序方式',
-        'panel.showDetails': '显示文件大小和修改时间',
-        'panel.detailsShort': '详情',
-        'panel.compactFolders': '折叠连续的单子目录',
-        'panel.compactShort': '折叠目录',
         'panel.expandRecursive': '展开全部子目录',
         'panel.collapseRecursive': '折叠全部子目录',
         'panel.collapseEverything': '折叠全部',
@@ -291,13 +284,6 @@ import { go } from '@codemirror/lang-go'
         'panel.filterTree': 'Filter files…',
         'panel.clearFilter': 'Clear filter',
         'panel.noMatches': 'No matching items',
-        'panel.sortName': 'Name',
-        'panel.sortModified': 'Modified',
-        'panel.sortToggle': 'Toggle sort order',
-        'panel.showDetails': 'Show file size and modified time',
-        'panel.detailsShort': 'Details',
-        'panel.compactFolders': 'Compact single-child folders',
-        'panel.compactShort': 'Compact',
         'panel.expandRecursive': 'Expand all folders',
         'panel.collapseRecursive': 'Collapse all folders',
         'panel.collapseEverything': 'Collapse everything',
@@ -432,10 +418,6 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-left { display: flex; flex-direction: column; flex: none; width: 272px; max-width: 42%; min-height: 0; border-right: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-sizing: border-box; }
 .dsh-files-left-head { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 12px 10px 8px; border-bottom: .5px solid var(--dsw-alias-border-l1); }
 .dsh-files-tree-filter-wrap { position: relative; display: flex; min-width: 0; }
-.dsh-files-tree-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.dsh-files-tree-option { appearance: none; height: 24px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
-.dsh-files-tree-option:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.dsh-files-tree-option[aria-pressed="true"] { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-label-primary); }
 .dsh-files-tree-filter { width: 100%; height: 28px; box-sizing: border-box; padding: 0 26px 0 9px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; }
 .dsh-files-tree-filter:focus-visible { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
 .dsh-files-tree-filter::placeholder { color: var(--dsw-alias-label-tertiary); }
@@ -2110,26 +2092,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return index === -1 ? relativePath : relativePath.slice(index + 1)
     }
 
-    function formatByteSize(bytes) {
-      if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return ''
-      const units = ['B', 'KB', 'MB', 'GB', 'TB']
-      let value = bytes
-      let unit = 0
-      while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024
-        unit += 1
-      }
-      if (unit === 0) return `${Math.round(value)} B`
-      return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[unit]}`
-    }
-
-    function formatModifiedTime(milliseconds) {
-      if (typeof milliseconds !== 'number' || !Number.isFinite(milliseconds)) return ''
-      const date = new Date(milliseconds)
-      const pad = value => String(value).padStart(2, '0')
-      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-    }
-
     function encodingDisplayName(encoding) {
       switch (encoding) {
         case 'utf8': return 'UTF-8'
@@ -2694,29 +2656,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [searchReplace, setSearchReplace] = useState('')
         const [searchReplacing, setSearchReplacing] = useState(false)
         const [treeFilter, setTreeFilter] = useState('')
-        const [treeSort, setTreeSort] = useState(() => {
-          try {
-            return typeof window !== 'undefined' && window.localStorage.getItem('dsh.files.treeSort') === 'modified'
-              ? 'modified'
-              : 'name'
-          } catch {
-            return 'name'
-          }
-        })
-        const [treeShowDetails, setTreeShowDetails] = useState(() => {
-          try {
-            return typeof window !== 'undefined' && window.localStorage.getItem('dsh.files.treeDetails') === 'true'
-          } catch {
-            return false
-          }
-        })
-        const [treeCompact, setTreeCompact] = useState(() => {
-          try {
-            return typeof window !== 'undefined' && window.localStorage.getItem('dsh.files.treeCompact') === 'true'
-          } catch {
-            return false
-          }
-        })
         const [treeSelection, setTreeSelection] = useState(new Set())
         const [chatDir, setChatDir] = useState('')
         const [chatLabel, setChatLabel] = useState('')
@@ -2936,17 +2875,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setDragTarget(null)
           if (workspaceId !== '') void loadDir('')
         }, [workspaceId, loadDir])
-
-        useEffect(() => {
-          try {
-            if (typeof window === 'undefined') return
-            window.localStorage.setItem('dsh.files.treeSort', treeSort)
-            window.localStorage.setItem('dsh.files.treeDetails', treeShowDetails ? 'true' : 'false')
-            window.localStorage.setItem('dsh.files.treeCompact', treeCompact ? 'true' : 'false')
-          } catch {
-            // Storage may be unavailable.
-          }
-        }, [treeSort, treeShowDetails, treeCompact])
 
         const chatTargetKey = `${workspaceId}\u0000${chatDir}`
         chatTargetKeyRef.current = chatTargetKey
@@ -3907,27 +3835,18 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         const visibleEntries = (node) => {
           const entries = node.entries || []
-          let cached = sortedEntriesCache.get(entries)
-          if (cached === undefined) {
-            cached = {}
-            sortedEntriesCache.set(entries, cached)
-          }
-          if (cached[treeSort] === undefined) {
-            cached[treeSort] = entries
+          let sorted = sortedEntriesCache.get(entries)
+          if (sorted === undefined) {
+            sorted = entries
               .slice()
               .sort((left, right) => {
                 const leftDir = left.type === 'directory' ? 0 : 1
                 const rightDir = right.type === 'directory' ? 0 : 1
-                if (leftDir !== rightDir) return leftDir - rightDir
-                if (treeSort === 'modified') {
-                  const leftModified = typeof left.modified === 'number' ? left.modified : -Infinity
-                  const rightModified = typeof right.modified === 'number' ? right.modified : -Infinity
-                  if (leftModified !== rightModified) return rightModified - leftModified
-                }
-                return naturalCompare(left.name, right.name)
+                return leftDir - rightDir || naturalCompare(left.name, right.name)
               })
+            sortedEntriesCache.set(entries, sorted)
           }
-          return cached[treeSort]
+          return sorted
         }
 
         const rows = []
@@ -3980,25 +3899,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           for (const entry of entries) {
             const childPath = dir === '' ? entry.name : dir + '/' + entry.name
             if (entry.type === 'directory') {
-              let rowPath = childPath
-              let rowLabel = entry.name
-              if (treeCompact && !filterActive) {
-                while (expanded[rowPath] === true) {
-                  const chainNode = tree[rowPath]
-                  if (
-                    chainNode === undefined
-                    || chainNode.status !== 'ready'
-                    || !Array.isArray(chainNode.entries)
-                    || chainNode.entries.length !== 1
-                  ) {
-                    break
-                  }
-                  const only = chainNode.entries[0]
-                  if (only.type !== 'directory') break
-                  rowPath = rowPath + '/' + only.name
-                  rowLabel = rowLabel + '/' + only.name
-                }
-              }
+              const rowPath = childPath
+              const rowLabel = entry.name
               const isOpen = expanded[rowPath] === true
               if (filterActive && !matchesFilterName(entry.name) && !(isOpen && directoryHasMatch(childPath))) {
                 continue
@@ -4054,9 +3956,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             } else if (entry.type === 'file') {
               if (filterActive && !matchesFilterName(entry.name)) continue
               visiblePaths.push(childPath)
-              const detailParts = treeShowDetails
-                ? [formatByteSize(entry.size), formatModifiedTime(entry.modified)].filter(Boolean)
-                : []
               rows.push(h('button', {
                 key: 'file:' + childPath,
                 type: 'button',
@@ -4066,7 +3965,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 draggable: true,
                 'aria-current': activePath === childPath ? 'true' : undefined,
                 style: { paddingLeft: 28 + depth * 14 },
-                title: detailParts.length > 0 ? `${childPath}\n${detailParts.join(' · ')}` : childPath,
+                title: childPath,
                 onClick: event => handleTreeRowClick(event, childPath, 'file'),
                 onContextMenu: event => openMenu(event, childPath, 'file'),
                 onDragStart: event => handleDragStart(event, childPath),
@@ -4097,9 +3996,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           tree,
           expanded,
           treeFilter,
-          treeSort,
-          treeShowDetails,
-          treeCompact,
           activePath,
           dragTarget,
           treeSelection,
@@ -4247,33 +4143,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   onClick: () => setTreeFilter(''),
                 }, h(IconClose, { size: 10 }))
                 : null,
-            ])
-            : null,
-          workspace
-            ? h('div', { key: 'tree-options', className: 'dsh-files-tree-options' }, [
-              h('button', {
-                key: 'sort',
-                type: 'button',
-                className: 'dsh-files-tree-option',
-                title: t('panel.sortToggle'),
-                onClick: () => setTreeSort(value => value === 'name' ? 'modified' : 'name'),
-              }, treeSort === 'name' ? t('panel.sortName') : t('panel.sortModified')),
-              h('button', {
-                key: 'details',
-                type: 'button',
-                className: 'dsh-files-tree-option',
-                'aria-pressed': treeShowDetails ? 'true' : 'false',
-                title: t('panel.showDetails'),
-                onClick: () => setTreeShowDetails(value => !value),
-              }, t('panel.detailsShort')),
-              h('button', {
-                key: 'compact',
-                type: 'button',
-                className: 'dsh-files-tree-option',
-                'aria-pressed': treeCompact ? 'true' : 'false',
-                title: t('panel.compactFolders'),
-                onClick: () => setTreeCompact(value => !value),
-              }, t('panel.compactShort')),
             ])
             : null,
         ])

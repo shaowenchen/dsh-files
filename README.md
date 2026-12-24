@@ -98,10 +98,9 @@ source.
   editors reload clean files and flag dirty ones when their file changes externally.
 - **Tree filter**: the filter field above the tree keeps files whose names contain
   the query, along with the expanded parent folders needed to show them.
-- **Tree view options**: switch between name and modified-time sorting, show file
-  size/modified-time tooltips, collapse single-child folder chains, and reveal a
-  file's parent folders when it is opened from quick open, search, or the tree.
-  Folder context menus can recursively expand or collapse a subtree.
+- **Tree navigation**: files and folders are always sorted directories-first by
+  natural name order; opening a file reveals its parent folders, and folder context
+  menus can recursively expand or collapse a subtree.
   Click with `Ctrl/Cmd` to toggle entries, `Shift` to select a range, and use the
   folder context menu to select all visible entries; copy/cut/delete and dragging
   act on the selected roots.

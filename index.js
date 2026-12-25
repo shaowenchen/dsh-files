@@ -32,6 +32,12 @@ export function apply(ctx) {
     fetch: request => handleRead(ctx, request),
   }), 'dsh-files: read route')
   ctx.effect(() => ctx.connection.fetch.register({
+    path: `${ROUTE_PREFIX}/stat`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: request => handleStat(ctx, request),
+  }), 'dsh-files: stat route')
+  ctx.effect(() => ctx.connection.fetch.register({
     path: `${ROUTE_PREFIX}/write`,
     methods: ['POST'],
     requestBody: 'buffered',
@@ -274,6 +280,31 @@ async function readWritableInfo(ctx, fs, target, access, signal) {
   if (access.policy.mode === 'danger-full-access') return { writable: true }
   const inside = await writableTarget(ctx, fs, target, access.policy, signal)
   return inside.writable ? { writable: true } : { writable: false, reason: inside.reason }
+}
+
+async function handleStat(ctx, request) {
+  const body = await readBody(request)
+  if (body === null) return failure(400, 'bad-request', 'The request body must be a JSON object.')
+  const filePath = cleanString(body.path, MAX_PATH_LENGTH)
+  if (filePath === '') return failure(400, 'bad-request', 'path is required.')
+  const access = await resolveAccessContext(ctx, body, request.signal, { write: false })
+  if (access.error !== undefined) return access.error
+
+  const fs = ctx.fs
+  const resolved = await resolveRootAndTarget(fs, access.rootPath, filePath, request.signal)
+  if (resolved.error !== undefined) return fsFailure(resolved.error)
+  if (access.workspaceId !== '' && !fs.contains(resolved.root, resolved.target)) {
+    return failure(403, 'outside-workspace', 'The file is outside the Workspace.')
+  }
+  const stat = await statTarget(fs, resolved.target, request.signal)
+  if (stat.error !== undefined) return fsFailure(stat.error)
+  const info = stat.info
+  if (info === undefined) return failure(404, 'not-found', 'The file does not exist.')
+  if (info.type !== 'file') return failure(400, 'not-regular-file', 'Only regular files can be edited.')
+  return json(200, {
+    version: info.version,
+    bytes: info.size ?? null,
+  })
 }
 
 async function handleRead(ctx, request) {

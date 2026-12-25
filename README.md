@@ -112,7 +112,8 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
 - **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
-  buttons; `Ctrl/Cmd+S` saves the active file.
+  buttons; `Ctrl/Cmd+S` saves the active file. Content edits are auto-saved once
+  per second while the tab is dirty.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.
@@ -132,7 +133,9 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   nested paths; copying into a name that already exists produces `name 2.ext`,
   `name 3.ext`, and so on. The tree uses natural sorting and refreshes
   automatically when files change on disk; open editors reload clean files and
-  flag dirty ones when their file changes externally.
+  flag dirty ones when their file changes externally. The active tab also polls
+  the file version every two seconds so external edits still refresh when the
+  filesystem watcher cannot observe them.
 - **Tree filter**: the filter field above the tree keeps files whose names contain
   the query, along with the expanded parent folders needed to show them.
 - **File type icons**: the file tree, tabs, and quick-open results use distinct
@@ -166,7 +169,8 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   paths omit the middle and join the first and last with `...` (`a/b/c/d` becomes
   `a...d`); no numeric collision suffix is added.
 - **Inline chat**: the chat panel sits at the bottom of the file preview area,
-  spanning its width. Its target follows the opened file or folder (the file's
+  spanning its width. Drag its top edge to resize it; the height is remembered in
+  browser storage. Its target follows the opened file or folder (the file's
   parent directory is the session working directory). The first message creates a
   Session in the current Workspace if needed; recent user/assistant text and
   running state are shown inline while the full session remains available in the

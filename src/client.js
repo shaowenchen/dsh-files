@@ -25,6 +25,7 @@ import { go } from '@codemirror/lang-go'
     const NS = 'dshFiles'
     const ADDRESS_PREFIX = 'dsh-resource://file/session/'
     const READ_ENDPOINT = '/api/dsh-files/read'
+    const STAT_ENDPOINT = '/api/dsh-files/stat'
     const WRITE_ENDPOINT = '/api/dsh-files/write'
     const LIST_ENDPOINT = '/api/dsh-files/list'
     const RENAME_ENDPOINT = '/api/dsh-files/rename'
@@ -54,6 +55,7 @@ import { go } from '@codemirror/lang-go'
       { value: 'windows-1252', label: 'Windows-1252' },
     ]
     const WORKSPACE_STORAGE_KEY = 'dsh.files.workspaceId'
+    const CHAT_HEIGHT_STORAGE_KEY = 'dsh.files.chatHeight'
 
     const EDITOR_EXTENSIONS = [
       'md', 'markdown', 'txt', 'text', 'log',
@@ -166,6 +168,7 @@ import { go } from '@codemirror/lang-go'
         'panel.lineEnding': '换行符',
         'panel.reopenWithEncoding': '以当前编码重新读取',
         'panel.chatTitle': '对话',
+        'panel.chatResize': '拖动调整对话高度',
         'panel.chatWorkspaceRoot': '工作区根目录',
         'panel.chatPlaceholder': '在当前目录开始对话…',
         'panel.chatSend': '发送',
@@ -308,6 +311,7 @@ import { go } from '@codemirror/lang-go'
         'panel.lineEnding': 'Line ending',
         'panel.reopenWithEncoding': 'Reload using this encoding',
         'panel.chatTitle': 'Chat',
+        'panel.chatResize': 'Drag to resize chat height',
         'panel.chatWorkspaceRoot': 'Workspace root',
         'panel.chatPlaceholder': 'Start a conversation in this folder…',
         'panel.chatSend': 'Send',
@@ -363,12 +367,17 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-status { color: var(--dsw-alias-label-secondary); font-size: 11.5px; white-space: nowrap; }
 .dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
 .dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.dsh-files-chat { flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; box-sizing: border-box; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
+.dsh-files-chat { position: relative; flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; box-sizing: border-box; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
+.dsh-files-chat-resizer { position: absolute; z-index: 2; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; }
+.dsh-files-chat-resizer::after { content: ''; position: absolute; left: 50%; top: 2px; width: 36px; height: 2px; border-radius: 999px; transform: translateX(-50%); background: var(--dsw-alias-border-l2); opacity: .85; transition: background .12s ease, opacity .12s ease; }
+.dsh-files-chat-resizer:hover::after, .dsh-files-chat-resizer:focus-visible::after { background: var(--dsw-alias-state-business-primary); opacity: 1; }
+.dsh-files-chat-resizer:focus-visible { outline: none; }
 .dsh-files-chat-header { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; min-height: 20px; }
 .dsh-files-chat-title { flex: none; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .dsh-files-chat-target { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
 .dsh-files-chat-status { flex: none; font-size: 11.5px; color: var(--dsw-alias-brand-primary); }
 .dsh-files-chat-transcript { flex: 1 1 auto; min-height: 0; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 4px; }
+.dsh-files-chat[data-resized="true"] .dsh-files-chat-transcript { max-height: none; }
 .dsh-files-chat-placeholder { padding: 4px 2px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
 .dsh-files-chat-message { display: flex; min-width: 0; }
 .dsh-files-chat-message[data-role="user"] { justify-content: flex-end; }
@@ -1788,6 +1797,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           revealLine,
           revealToken,
           externalToken = 0,
+          active = true,
         } = props
         const isMarkdown = /\.(md|markdown)$/i.test(path)
         const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
@@ -1820,10 +1830,16 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [writable, setWritable] = useState(true)
         const [writeReason, setWriteReason] = useState('')
         const [draftRecovered, setDraftRecovered] = useState(false)
+        const [userEdited, setUserEdited] = useState(false)
         const [editorScrollElement, setEditorScrollElement] = useState(null)
         const [previewScrollElement, setPreviewScrollElement] = useState(null)
         const versionRef = useRef(version)
         versionRef.current = version
+        const savingRef = useRef(saving)
+        savingRef.current = saving
+        const staleRef = useRef(stale)
+        staleRef.current = stale
+        const saveRef = useRef(null)
 
         const bindScroll = useCallback((element) => {
           setPreviewScrollElement(element)
@@ -1952,6 +1968,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 setSaveError('')
                 setSavedFlash(false)
                 setDraftRecovered(true)
+                setUserEdited(false)
                 setStatus('ready')
                 if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
                   rendererRef.current.loaded(data.version)
@@ -1978,6 +1995,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             setSaveError('')
             setSavedFlash(false)
             setDraftRecovered(false)
+            setUserEdited(false)
             setStatus('ready')
             if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
               rendererRef.current.loaded(data.version)
@@ -2015,6 +2033,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setSaveError('')
           setSavedFlash(false)
           setDraftRecovered(false)
+          setUserEdited(false)
           setWritable(true)
           setWriteReason('')
           setError(null)
@@ -2037,8 +2056,38 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         useEffect(() => {
           if (externalToken === externalTokenRef.current) return
           externalTokenRef.current = externalToken
+          if (savingRef.current) return
           loadFromDisk(false)
         }, [externalToken, loadFromDisk])
+
+        useEffect(() => {
+          if (!active || status !== 'ready' || version === null || dirty || saving || stale !== null) {
+            return undefined
+          }
+          let cancelled = false
+          const check = async () => {
+            if (cancelled || dirtyRef.current || savingRef.current || staleRef.current !== null) return
+            try {
+              const data = await postJson(STAT_ENDPOINT, { ...scopeFields, path })
+              if (cancelled || dirtyRef.current || savingRef.current || staleRef.current !== null) return
+              if (typeof data.version === 'string' && data.version !== versionRef.current) {
+                await loadFromDisk(false)
+              }
+            } catch (caught) {
+              if (!cancelled && caught && caught.status === 404) {
+                await loadFromDisk(false)
+              }
+            }
+          }
+          void check()
+          const timer = setInterval(() => {
+            void check()
+          }, 2000)
+          return () => {
+            cancelled = true
+            clearInterval(timer)
+          }
+        }, [active, status, version, dirty, saving, stale, path, workspaceId, sessionId, loadFromDisk])
 
         useEffect(() => {
           if (draftKey === '') return undefined
@@ -2159,12 +2208,30 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             setSaving(false)
           }
         }, [sessionId, workspaceId, path, saving, version, encoding, lineEnding, savedEncoding, savedLineEnding, t])
+        saveRef.current = save
 
         const changeText = useCallback((value) => {
           setText(value)
           setSavedFlash(false)
           setSaveError('')
+          setUserEdited(true)
         }, [])
+
+        useEffect(() => {
+          if (
+            !dirty
+            || !writable
+            || status !== 'ready'
+            || version === null
+            || stale !== null
+            || !userEdited
+          ) return undefined
+          const timer = setInterval(() => {
+            if (!dirtyRef.current || savingRef.current || !writableRef.current || staleRef.current !== null) return
+            void saveRef.current?.()
+          }, 1000)
+          return () => clearInterval(timer)
+        }, [dirty, writable, status, version, stale, userEdited])
 
         const onRootKeyDown = useCallback((event) => {
           if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
@@ -2522,6 +2589,30 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const [chatSnapshot, setChatSnapshot] = useState(null)
       const [retainError, setRetainError] = useState('')
       const transcriptRef = useRef(null)
+      const chatPanelRef = useRef(null)
+      const resizeDragRef = useRef(null)
+      const [chatHeight, setChatHeight] = useState(() => {
+        try {
+          if (typeof window === 'undefined') return null
+          const raw = window.localStorage.getItem(CHAT_HEIGHT_STORAGE_KEY)
+          if (raw === null) return null
+          const parsed = Number(raw)
+          return Number.isFinite(parsed) && parsed >= 96 ? Math.round(parsed) : null
+        } catch {
+          return null
+        }
+      })
+
+      useEffect(() => {
+        if (chatHeight === null) return
+        try {
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem(CHAT_HEIGHT_STORAGE_KEY, String(chatHeight))
+          }
+        } catch {
+          // Storage may be unavailable; the height still applies for this mount.
+        }
+      }, [chatHeight])
 
       useEffect(() => {
         setInput('')
@@ -2633,7 +2724,87 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       }
 
       const showTranscript = rows.length > 0 || running || loadingConversation
-      return h('section', { className: 'dsh-files-chat' }, [
+      const maxChatHeight = () => {
+        const panel = chatPanelRef.current
+        const parent = panel ? panel.parentElement : null
+        const parentHeight = parent
+          ? parent.getBoundingClientRect().height
+          : (typeof window !== 'undefined' ? window.innerHeight : 0)
+        return Math.max(96, Math.floor(parentHeight * 0.8))
+      }
+      const applyChatHeight = (height) => {
+        setChatHeight(Math.round(Math.min(maxChatHeight(), Math.max(96, height))))
+      }
+      const onResizeStart = (event) => {
+        if (event.button !== undefined && event.button !== 0) return
+        const panel = chatPanelRef.current
+        if (!panel) return
+        event.preventDefault()
+        resizeDragRef.current = {
+          pointerId: event.pointerId,
+          startY: event.clientY,
+          startHeight: panel.getBoundingClientRect().height,
+        }
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        } catch {
+          // Pointer capture is best effort.
+        }
+      }
+      const onResizeMove = (event) => {
+        const drag = resizeDragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        applyChatHeight(drag.startHeight - (event.clientY - drag.startY))
+      }
+      const onResizeEnd = (event) => {
+        const drag = resizeDragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        resizeDragRef.current = null
+        try {
+          event.currentTarget.releasePointerCapture(event.pointerId)
+        } catch {
+          // Pointer capture may already be released.
+        }
+      }
+      const onResizeKeyDown = (event) => {
+        const panel = chatPanelRef.current
+        if (!panel) return
+        const current = panel.getBoundingClientRect().height
+        const step = event.shiftKey ? 40 : 16
+        let next
+        if (event.key === 'ArrowUp') next = current + step
+        else if (event.key === 'ArrowDown') next = current - step
+        else if (event.key === 'Home') next = 96
+        else if (event.key === 'End') next = maxChatHeight()
+        else return
+        event.preventDefault()
+        applyChatHeight(next)
+      }
+      return h('section', {
+        className: 'dsh-files-chat',
+        ref: chatPanelRef,
+        'data-resized': chatHeight !== null ? 'true' : undefined,
+        style: chatHeight !== null
+          ? { height: `${chatHeight}px`, maxHeight: '80%' }
+          : undefined,
+      }, [
+        h('div', {
+          key: 'resizer',
+          className: 'dsh-files-chat-resizer',
+          role: 'separator',
+          'aria-orientation': 'horizontal',
+          'aria-label': t('panel.chatResize'),
+          'aria-valuemin': 96,
+          'aria-valuemax': Math.round(maxChatHeight()),
+          'aria-valuenow': chatHeight !== null ? Math.round(chatHeight) : undefined,
+          tabIndex: 0,
+          title: t('panel.chatResize'),
+          onPointerDown: onResizeStart,
+          onPointerMove: onResizeMove,
+          onPointerUp: onResizeEnd,
+          onPointerCancel: onResizeEnd,
+          onKeyDown: onResizeKeyDown,
+        }),
         h('div', { key: 'header', className: 'dsh-files-chat-header' }, [
           h('span', { key: 'title', className: 'dsh-files-chat-title' }, t('panel.chatTitle')),
           h('span', {
@@ -3341,7 +3512,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   const changedPath = change && typeof change.path === 'string' ? change.path : ''
                   schedule(changedPath)
                   if (changedPath === '') return
-                  const affected = tabsRef.current.filter(tab => tab.path === changedPath)
+                  const affected = tabsRef.current.filter(tab => (
+                    tab.path === changedPath
+                    || (changedPath === ''
+                      ? parentDirOf(tab.path) === ''
+                      : tab.path.startsWith(changedPath + '/'))
+                  ))
                   if (affected.length === 0) return
                   const nextTabs = tabsRef.current.map(tab => (
                     affected.includes(tab)
@@ -4712,6 +4888,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 revealLine: tab.line || 0,
                 revealToken: tab.lineToken || 0,
                 externalToken: tab.externalToken || 0,
+                active,
               }))
           })
           preview = h('div', { className: 'dsh-files-editor-stack' }, [

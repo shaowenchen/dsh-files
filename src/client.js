@@ -446,6 +446,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-status-panel button { appearance: none; border: .5px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; padding: 4px 12px; border-radius: var(--dsw-radius-sm); cursor: pointer; }
 .dsh-files-status-panel button:hover { background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-panel { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font-family: var(--dsw-font-family, inherit); font-size: 13px; }
+.dsh-files-conversation-view { isolation: isolate; padding-bottom: calc(var(--dsh-composer-height, 152px) + 8px); }
 .dsh-files-panel-header { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; height: 44px; padding: 0 12px; border-bottom: .5px solid var(--dsw-alias-border-l2); }
 .dsh-files-panel-heading { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dsw-alias-label-primary); }
 .dsh-files-panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
@@ -3201,6 +3202,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           SessionProvider,
           lockedSessionId = '',
           lockedRootPath = '',
+          composerOverlay = false,
         } = props
         const locked = lockedSessionId !== ''
         const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
@@ -5536,8 +5538,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }
 
         return h('div', {
-          className: 'dsh-files-panel',
+          className: locked && composerOverlay
+            ? 'dsh-files-panel dsh-files-conversation-view'
+            : 'dsh-files-panel',
           'data-dsh-files-panel': true,
+          'data-conversation-composer-overlay': locked && composerOverlay ? '' : undefined,
           onKeyDown: handlePanelKeyDown,
         }, [
           h('style', { key: 'styles' }, STYLES),
@@ -5662,7 +5667,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             useWorkspaces,
             lockedSessionId: sessionId,
             lockedRootPath: cwd || '',
+            composerOverlay: props.composerOverlay === true,
           })
+        }
+        function SessionConversationFilesTab(props) {
+          return h(SessionFilesTab, { ...props, composerOverlay: true })
         }
         ctx.inject(['sidebarRightTabs'], (scope) => {
           scope.effect(() => scope.sidebarRightTabs.register({
@@ -5694,5 +5703,5 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           order: 20,
           label: () => t('panel.sessionViewTitle'),
           locale: NS,
-        }, SessionFilesTab)), 'dsh-files: session view tab')
+        }, SessionConversationFilesTab)), 'dsh-files: session view tab')
     }

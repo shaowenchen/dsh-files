@@ -58,6 +58,7 @@ import { go } from '@codemirror/lang-go'
     const CHAT_HEIGHT_STORAGE_KEY = 'dsh.files.chatHeight'
     const CHAT_MINIMIZED_STORAGE_KEY = 'dsh.files.chatMinimized'
     const OUTLINE_HEIGHT_STORAGE_KEY = 'dsh.files.outlineHeight'
+    const SIDEBAR_COLLAPSED_STORAGE_KEY = 'dsh.files.sidebarCollapsed'
 
     const EDITOR_EXTENSIONS = [
       'md', 'markdown', 'txt', 'text', 'log',
@@ -195,6 +196,8 @@ import { go } from '@codemirror/lang-go'
         'panel.outline': '标题',
         'panel.fullscreen': '全屏编辑',
         'panel.exitFullscreen': '退出全屏',
+        'panel.collapseSidebar': '折叠侧边栏',
+        'panel.expandSidebar': '展开侧边栏',
         'panel.outlineResize': '调整大纲高度',
         'panel.openSession': '打开会话',
         'panel.openInFileManager': '在文件管理器中打开',
@@ -353,6 +356,8 @@ import { go } from '@codemirror/lang-go'
         'panel.outline': 'Outline',
         'panel.fullscreen': 'Fullscreen editor',
         'panel.exitFullscreen': 'Exit fullscreen',
+        'panel.collapseSidebar': 'Collapse sidebar',
+        'panel.expandSidebar': 'Expand sidebar',
         'panel.outlineResize': 'Resize outline',
         'panel.openSession': 'Open session',
         'panel.openInFileManager': 'Open in file manager',
@@ -471,7 +476,6 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font-family: var(--dsw-font-family, inherit); font-size: 13px; }
 .dsh-files-conversation-view { isolation: isolate; padding-bottom: calc(var(--dsh-composer-height, 152px) + 8px); }
 .dsh-files-panel[data-immersive="true"] { position: relative; }
-.dsh-files-panel[data-immersive="true"] .dsh-files-left,
 .dsh-files-panel[data-immersive="true"] .dsh-files-panel-header { display: none; }
 .dsh-files-panel[data-immersive="true"].dsh-files-conversation-view { padding-bottom: 0; }
 .dsh-files-panel[data-immersive="true"] .dsh-files-tabs { padding-right: 42px; }
@@ -493,6 +497,10 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-icon-btn:disabled { opacity: .45; cursor: default; }
 .dsh-files-panel-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-left { display: flex; flex-direction: column; flex: none; width: 272px; max-width: 42%; min-height: 0; border-right: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-sizing: border-box; }
+.dsh-files-left[data-collapsed="true"] { width: 32px; max-width: none; align-items: center; }
+.dsh-files-left[data-collapsed="true"] > :not(.dsh-files-sidebar-expand) { display: none; }
+.dsh-files-sidebar-expand { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 28px; margin-top: 8px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.dsh-files-sidebar-expand:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-left-head { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 12px 10px 8px; border-bottom: .5px solid var(--dsw-alias-border-l1); }
 .dsh-files-tree-filter-wrap { position: relative; display: flex; min-width: 0; }
 .dsh-files-tree-filter { width: 100%; height: 28px; box-sizing: border-box; padding: 0 26px 0 9px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; }
@@ -3556,6 +3564,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         })
         const [headingTarget, setHeadingTarget] = useState(null)
         const [immersive, setImmersive] = useState(false)
+        const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+          try {
+            if (typeof window === 'undefined') return false
+            return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true'
+          } catch {
+            return false
+          }
+        })
         const [dragTarget, setDragTarget] = useState(null)
         const tabsRef = useRef([])
         tabsRef.current = tabs
@@ -3605,6 +3621,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             // Storage may be unavailable; the height still applies for this mount.
           }
         }, [outlineHeight])
+        useEffect(() => {
+          try {
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, sidebarCollapsed ? 'true' : 'false')
+            }
+          } catch {
+            // Storage may be unavailable; the state still applies for this mount.
+          }
+        }, [sidebarCollapsed])
         const toggleImmersive = useCallback(async () => {
           const panel = panelRef.current
           if (immersive) {
@@ -5251,6 +5276,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 disabled: workspaceId === '',
                 onClick: refreshTree,
               }, h(IconRefresh, { size: 15 })),
+              h('button', {
+                key: 'collapse-sidebar',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.collapseSidebar'),
+                'aria-label': t('panel.collapseSidebar'),
+                onClick: () => setSidebarCollapsed(true),
+              }, h('span', {
+                key: 'icon',
+                style: { display: 'inline-flex', transform: 'rotate(180deg)' },
+              }, h(IconChevron, { size: 12 }))),
             ])
             : null,
           workspace
@@ -5406,7 +5442,21 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           ])
           : null
 
-        const left = h('aside', { key: 'left', className: 'dsh-files-left' }, [
+        const left = h('aside', {
+          key: 'left',
+          className: 'dsh-files-left',
+          'data-collapsed': sidebarCollapsed ? 'true' : undefined,
+        }, [
+          sidebarCollapsed
+            ? h('button', {
+              key: 'expand-sidebar',
+              type: 'button',
+              className: 'dsh-files-sidebar-expand',
+              title: t('panel.expandSidebar'),
+              'aria-label': t('panel.expandSidebar'),
+              onClick: () => setSidebarCollapsed(false),
+            }, h(IconChevron, { size: 12 }))
+            : null,
           controls,
           panelError !== ''
             ? h('div', {

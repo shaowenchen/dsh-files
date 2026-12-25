@@ -35,9 +35,10 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   opened Workspace (without creating a new Workspace/session directory), renames
   it, and the Client opens it. The title is derived from the selected directory
   relative to the currently opened Workspace: the Workspace root uses the root
-  folder name, a single-level folder uses its name, and a multi-level path uses its
-  first and last folder names (`a/b/c` becomes `a/c`). If that title is already in
-  use, a numeric suffix such as `(2)` is appended.
+  folder name, a single-level folder uses its name, two levels join with `/`
+  (`a/b`), and deeper paths omit the middle and join the first and last with `...`
+  (`a/b/c/d` becomes `a...d`). If that title is already in use, a numeric suffix
+  such as `(2)` is appended.
 - **Inline chat** — the chat panel sits at the bottom of the file preview area and
   spans its width; it targets the opened file's parent directory or the clicked
   folder and the header shows the active path.

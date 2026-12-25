@@ -1583,7 +1583,9 @@ function uniqueSessionTitle(relativeDirectory, usedTitles, fallbackName) {
     ? (fallbackName || 'session')
     : parts.length === 1
       ? parts[0]
-      : `${parts[0]}/${parts[parts.length - 1]}`
+      : parts.length === 2
+        ? `${parts[0]}/${parts[1]}`
+        : `${parts[0]}...${parts[parts.length - 1]}`
   if (!usedTitles.has(base)) return base
   let index = 2
   let numbered = `${base} (${index})`

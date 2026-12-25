@@ -117,9 +117,10 @@ source.
   Workspace-header session button. The session is
   created with that folder as its working directory and attached to the currently
   opened Workspace; no new Workspace/session directory is created. Its title is
-  based on the directory path relative to the currently opened Workspace: a
-  top-level folder uses its name, and a nested path uses the first and last folder
-  names (`a/b/c` becomes `a/c`); collisions add a numeric suffix such as `(2)`.
+  based on the directory path relative to the currently opened Workspace: one
+  level uses the name, two levels join with `/` (`a/b`), and deeper paths omit the
+  middle and join the first and last with `...` (`a/b/c/d` becomes `a...d`);
+  collisions add a numeric suffix such as `(2)`.
 - **Inline chat**: the chat panel sits at the bottom of the file preview area,
   spanning its width. Its target follows the opened file or folder (the file's
   parent directory is the session working directory). The first message creates the

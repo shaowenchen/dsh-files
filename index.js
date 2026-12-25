@@ -441,6 +441,19 @@ async function handleWrite(ctx, request) {
         absolutePath: fs.processPath(target),
       })
     } catch (error) {
+      if (nodeWriteFallbackEligible(error)) {
+        try {
+          const fallback = await nodeWriteFallback(fs, access, target, filePath, writtenBytes, null, request.signal)
+          if (fallback instanceof Response) return fallback
+          return json(200, {
+            version: fallback.version,
+            operation: fallback.operation,
+            absolutePath: fallback.absolutePath,
+          })
+        } catch (fallbackError) {
+          return nodeFailure(fallbackError)
+        }
+      }
       return fsFailure(error)
     }
   }
@@ -469,6 +482,19 @@ async function handleWrite(ctx, request) {
         return fsFailure(error, current?.version)
       } catch {
         // Fall through to the generic failure mapping.
+      }
+    }
+    if (nodeWriteFallbackEligible(error)) {
+      try {
+        const fallback = await nodeWriteFallback(fs, access, target, filePath, writtenBytes, info.version, request.signal)
+        if (fallback instanceof Response) return fallback
+        return json(200, {
+          version: fallback.version,
+          operation: fallback.operation,
+          absolutePath: fallback.absolutePath,
+        })
+      } catch (fallbackError) {
+        return nodeFailure(fallbackError)
       }
     }
     return fsFailure(error, info.version)
@@ -662,6 +688,43 @@ async function moveNodePath(sourceReal, destinationReal, type) {
   }
 }
 
+function nodeWriteFallbackEligible(error) {
+  const codes = new Set()
+  let current = error
+  for (let depth = 0; depth < 5 && current; depth += 1) {
+    if (typeof current.code === 'string') codes.add(current.code)
+    current = current.cause
+  }
+  return codes.has('FS_PERMISSION_DENIED')
+    || ['EPERM', 'EACCES', 'EXDEV', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'].some(code => codes.has(code))
+}
+
+async function nodeWriteFallback(fs, access, target, filePath, bytes, expectedVersion, signal) {
+  const root = await realpath(access.rootPath)
+  const targetPath = await nodeNewPath(root, filePath)
+  if (!isNodeInside(root, targetPath)) throw workspacePathError()
+  if (expectedVersion !== null) {
+    const current = await statTarget(fs, target, signal)
+    if (current.error !== undefined) throw current.error
+    if (current.info === undefined) return failure(404, 'not-found', 'The file no longer exists.')
+    if (current.info.type !== 'file') return failure(400, 'not-regular-file', 'Only regular files can be edited.')
+    if (current.info.version !== expectedVersion) {
+      return failure(409, 'stale', 'The file changed on disk.', { version: current.info.version })
+    }
+  }
+  await writeFile(targetPath, bytes, expectedVersion === null ? { flag: 'wx' } : undefined)
+  const after = await statTarget(fs, target, signal)
+  if (after.error !== undefined) throw after.error
+  if (after.info === undefined) {
+    return failure(500, 'internal', 'The file was written but could not be verified.')
+  }
+  return {
+    version: after.info.version,
+    operation: expectedVersion === null ? 'create' : 'replace',
+    absolutePath: fs.processPath(target),
+  }
+}
+
 function openSystemFileManager(directory) {
   const commands = process.platform === 'darwin'
     ? [['open', [directory]]]
@@ -843,6 +906,15 @@ async function handleCreate(ctx, request) {
     )
     return json(200, { path: filePath, version: outcome.version, operation: outcome.operation })
   } catch (error) {
+    if (nodeWriteFallbackEligible(error)) {
+      try {
+        const fallback = await nodeWriteFallback(fs, auth, target, filePath, new TextEncoder().encode(content), null, request.signal)
+        if (fallback instanceof Response) return fallback
+        return json(200, { path: filePath, version: fallback.version, operation: fallback.operation })
+      } catch (fallbackError) {
+        return nodeFailure(fallbackError)
+      }
+    }
     return fsFailure(error)
   }
 }

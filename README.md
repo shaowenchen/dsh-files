@@ -119,12 +119,11 @@ source.
   demand), so the Workspace tree/session list shows it under the related session
   folder. Its title is the folder name; on a title collision the parent folder name
   is prepended (then the next ancestor, and so on) until unique.
-- **Inline chat**: the file preview area is split left/right, with the file preview
-  on the left and a chat panel on the right. Its target follows the opened file or
-  folder (the file's parent directory is the session working directory). The first
-  message creates the matching Workspace/session if needed; recent user/assistant
-  text and running state are shown inline while the full session remains available
-  in the session list.
+- **Inline chat**: the chat panel sits at the bottom of the file preview area,
+  spanning its width. Its target follows the opened file or folder (the file's
+  parent directory is the session working directory). The first message creates the
+  matching Workspace/session if needed; recent user/assistant text and running state
+  are shown inline while the full session remains available in the session list.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.
 - Opening a common text or source file selects the **Editor** viewer, which shows

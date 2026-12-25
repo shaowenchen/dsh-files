@@ -38,9 +38,9 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   prepended one at a time (`parent/name`, then `grandparent/parent/name`, and so on)
   until the title is unique, with a numeric suffix only if the filesystem root is
   reached.
-- **Inline chat** — the file preview area is split left/right with the preview on
-  the left and the chat panel on the right; it targets the opened file's parent
-  directory or the clicked folder and the header shows the active path.
+- **Inline chat** — the chat panel sits at the bottom of the file preview area and
+  spans its width; it targets the opened file's parent directory or the clicked
+  folder and the header shows the active path.
   Sending the first message lazily creates the directory Workspace and a session
   through `/api/dsh-files/session`, refreshes the client session catalog, and sends
   the prompt through the client session service, prefixing the absolute path of the

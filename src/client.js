@@ -149,6 +149,7 @@ import { go } from '@codemirror/lang-go'
         'panel.searchIgnoredShort': '忽略文件',
         'panel.searchReplace': '替换为…',
         'panel.replaceAll': '全部替换',
+        'panel.replaceAllConfirm': '确定替换所有匹配项吗？此操作会直接修改文件。',
         'panel.replacing': '正在替换…',
         'panel.replaced': '已替换',
         'panel.replaceSkipped': '跳过',
@@ -287,6 +288,7 @@ import { go } from '@codemirror/lang-go'
         'panel.searchIgnoredShort': 'Ignored',
         'panel.searchReplace': 'Replace with…',
         'panel.replaceAll': 'Replace all',
+        'panel.replaceAllConfirm': 'Replace all matches? This modifies files directly.',
         'panel.replacing': 'Replacing…',
         'panel.replaced': 'Replaced',
         'panel.replaceSkipped': 'skipped',
@@ -1601,7 +1603,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           externalToken = 0,
         } = props
         const isMarkdown = /\.(md|markdown)$/i.test(path)
-        const { askConfirm, dialog: confirmDialog } = useConfirmDialog(t)
+        const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
 
         const rendererRef = useRef(renderer)
         rendererRef.current = renderer
@@ -1978,9 +1980,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
             event.preventDefault()
             event.stopPropagation()
-            save()
+            if (!confirmPending) save()
           }
-        }, [save])
+        }, [save, confirmPending])
 
         const onTextareaKeyDown = useCallback((event) => {
           if (
@@ -2757,7 +2759,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           sessionsService,
           uiConversationService,
         } = props
-        const { askConfirm, dialog: confirmDialog } = useConfirmDialog(t)
+        const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
         const confirmDiscard = useCallback(() => askConfirm(t('confirmDiscard'), {
           title: t('unsavedChangesTitle'),
           confirmLabel: t('discardChanges'),
@@ -2898,7 +2900,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const revealPath = useCallback(async (relativePath) => {
           const parent = parentDirOf(relativePath)
           if (parent === '') {
-            if (treeRef.current[''] === undefined) await loadDir('')
+            const rootNode = treeRef.current['']
+            if (rootNode === undefined || rootNode.status === 'error') await loadDir('')
             return
           }
           const ancestors = []
@@ -2918,11 +2921,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }
             return changed ? next : previous
           })
-          const toLoad = ancestors.filter((dir) => {
+          const toLoad = new Set(ancestors.filter((dir) => {
             const node = treeRef.current[dir]
             return node === undefined || node.status === 'error'
-          })
-          if (toLoad.length > 0) await Promise.all(toLoad.map(dir => loadDir(dir)))
+          }))
+          const rootNode = treeRef.current['']
+          if (rootNode === undefined || rootNode.status === 'error') toLoad.add('')
+          if (toLoad.size > 0) await Promise.all(Array.from(toLoad, dir => loadDir(dir)))
         }, [loadDir])
 
         const expandRecursive = async (dir) => {
@@ -2997,6 +3002,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
           const restoredActive = restoredTabs.find(tab => tab.path === stored.active) || restoredTabs[0]
           const restoredExpanded = workspaceId !== '' ? loadStoredExpanded(workspaceId) : {}
+          const restoredPriorityDirs = []
           if (restoredActive) {
             const parent = parentDirOf(restoredActive.path)
             if (parent !== '') {
@@ -3004,6 +3010,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               for (const part of parent.split('/')) {
                 current = current === '' ? part : current + '/' + part
                 restoredExpanded[current] = true
+                restoredPriorityDirs.push(current)
               }
             }
           }
@@ -3054,8 +3061,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           dragSourceRef.current = null
           setDragTarget(null)
           if (workspaceId !== '') {
-            void loadDir('')
-            for (const dir of Object.keys(restoredExpanded)) void loadDir(dir)
+            const generation = treeGenRef.current
+            const dirs = [...new Set([...restoredPriorityDirs, ...Object.keys(restoredExpanded)])]
+            void (async () => {
+              await loadDir('')
+              for (let index = 0; index < dirs.length; index += 8) {
+                if (generation !== treeGenRef.current) return
+                await Promise.all(dirs.slice(index, index + 8).map(dir => loadDir(dir)))
+              }
+            })()
           }
         }, [workspaceId, loadDir])
 
@@ -3915,6 +3929,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         const performProjectReplace = async () => {
           if (workspaceId === '' || searchQuery.trim() === '' || searchReplacing) return
+          if (!(await askConfirm(t('panel.replaceAllConfirm'), {
+            title: t('panel.replaceAll'),
+            confirmLabel: t('panel.replaceAll'),
+          }))) return
           setSearchReplacing(true)
           setSearchError('')
           try {
@@ -4912,7 +4930,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }
 
         const handlePanelKeyDown = (event) => {
-          if (event.defaultPrevented) return
+          if (event.defaultPrevented || confirmPending || dialog !== null || menu !== null || quickOpen || searchOpen) return
           if (
             (event.metaKey || event.ctrlKey)
             && !event.altKey

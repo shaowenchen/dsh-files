@@ -478,20 +478,24 @@ async function handleList(ctx, request) {
     return fsFailure(error)
   }
   const directoryPath = fs.processPath(target)
-  const detailedEntries = await Promise.all(entries.map(async (entry) => {
-    try {
-      const info = await lstat(resolve(directoryPath, entry.name))
-      return {
-        name: entry.name,
-        type: entry.type,
-        size: entry.type === 'file' ? info.size : undefined,
-        modified: info.mtimeMs,
-        symlink: info.isSymbolicLink(),
+  const detailedEntries = []
+  for (let index = 0; index < entries.length; index += 64) {
+    const batch = entries.slice(index, index + 64)
+    detailedEntries.push(...await Promise.all(batch.map(async (entry) => {
+      try {
+        const info = await lstat(resolve(directoryPath, entry.name))
+        return {
+          name: entry.name,
+          type: entry.type,
+          size: entry.type === 'file' ? info.size : undefined,
+          modified: info.mtimeMs,
+          symlink: info.isSymbolicLink(),
+        }
+      } catch {
+        return { name: entry.name, type: entry.type }
       }
-    } catch {
-      return { name: entry.name, type: entry.type }
-    }
-  }))
+    })))
+  }
   return json(200, {
     path: dirPath,
     entries: detailedEntries,
@@ -1019,13 +1023,23 @@ async function handleCopy(ctx, request) {
       throw workspacePathError()
     }
     const info = await nodeStat(source)
-    await cp(source, finalDestination, {
+    const copyOptions = {
       recursive: true,
       force: false,
       errorOnExist: true,
-      preserveTimestamps: true,
       dereference: false,
-    })
+    }
+    try {
+      await cp(source, finalDestination, { ...copyOptions, preserveTimestamps: true })
+    } catch (error) {
+      if (!['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS'].includes(error?.code)) throw error
+      try {
+        await rm(finalDestination, { recursive: true, force: true })
+      } catch {
+        // Best-effort cleanup before retrying without timestamp preservation.
+      }
+      await cp(source, finalDestination, { ...copyOptions, preserveTimestamps: false })
+    }
     return json(200, {
       from: fromPath,
       to: relative(root, finalDestination).split(sep).join('/'),
@@ -1060,12 +1074,14 @@ async function handleFiles(ctx, request) {
         signal: request.signal,
       },
     )
-    const files = stdout.split('\n').filter(Boolean).slice(0, 50000)
-    return json(200, { files, truncated: files.length === 50000 })
+    const lines = stdout.split('\n').filter(Boolean)
+    const files = lines.slice(0, 50000)
+    return json(200, { files, truncated: lines.length > 50000 })
   } catch (error) {
     if (error?.code === 1 && error.stdout) {
-      const files = String(error.stdout).split('\n').filter(Boolean).slice(0, 50000)
-      return json(200, { files, truncated: false })
+      const lines = String(error.stdout).split('\n').filter(Boolean)
+      const files = lines.slice(0, 50000)
+      return json(200, { files, truncated: lines.length > 50000 })
     }
     if (error?.code === 1) return json(200, { files: [], truncated: false })
     if (error?.code === 'ENOENT') {
@@ -1466,8 +1482,13 @@ async function handleSearch(ctx, request) {
       },
     )
     const matches = []
+    let truncated = false
     for (const line of stdout.split('\n')) {
-      if (line === '' || matches.length >= 500) continue
+      if (line === '') continue
+      if (matches.length >= 500) {
+        truncated = true
+        break
+      }
       const match = /^(.+?):(\d+):(\d+):(.*)$/.exec(line)
       if (match === null) continue
       matches.push({
@@ -1477,7 +1498,7 @@ async function handleSearch(ctx, request) {
         text: match[4],
       })
     }
-    return json(200, { matches, truncated: matches.length >= 500 })
+    return json(200, { matches, truncated })
   } catch (error) {
     if (error?.code === 1) return json(200, { matches: [], truncated: false })
     if (error?.code === 'ENOENT') {
@@ -1841,11 +1862,13 @@ async function handleWatch(ctx, request) {
   const watchers = new Map()
   let heartbeat
   let streamController
+  let onAbort = null
   let closed = false
   const close = () => {
     if (closed) return
     closed = true
     if (heartbeat) clearInterval(heartbeat)
+    if (onAbort !== null) request.signal.removeEventListener('abort', onAbort)
     for (const watcher of watchers.values()) {
       try {
         watcher.close()
@@ -1860,6 +1883,8 @@ async function handleWatch(ctx, request) {
     }
   }
 
+  onAbort = () => close()
+  request.signal.addEventListener('abort', onAbort, { once: true })
   const stream = new ReadableStream({
     start(controller) {
       streamController = controller
@@ -1907,8 +1932,6 @@ async function handleWatch(ctx, request) {
     },
   })
 
-  const onAbort = () => close()
-  request.signal.addEventListener('abort', onAbort, { once: true })
   if (request.signal.aborted) close()
   return new Response(stream, {
     status: 200,

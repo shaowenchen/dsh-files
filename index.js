@@ -1816,22 +1816,23 @@ async function handleReveal(ctx, request) {
 async function handleOffice(ctx, request) {
   const url = new URL(request.url)
   const workspaceId = cleanString(url.searchParams.get('workspaceId') ?? '', 512)
+  const sessionId = cleanString(url.searchParams.get('sessionId') ?? '', 512)
   const filePath = cleanString(url.searchParams.get('path') ?? '', MAX_PATH_LENGTH)
-  if (workspaceId === '' || filePath === '') {
-    return failure(400, 'bad-request', 'workspaceId and path are required.')
+  if ((workspaceId === '' && sessionId === '') || filePath === '') {
+    return failure(400, 'bad-request', 'workspaceId or sessionId, and path, are required.')
   }
   const extension = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase()
   if (!['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(extension)) {
     return failure(415, 'not-office', 'Only Word, Excel, and PowerPoint files can be previewed here.')
   }
-  const workspace = ctx.workspaceRegistry.get(workspaceId)
-  if (workspace === undefined) return failure(404, 'workspace-not-found', 'The Workspace is not available.')
+  const access = await resolveAccessContext(ctx, { workspaceId, sessionId }, request.signal, { write: false })
+  if (access.error !== undefined) return access.error
 
   let root
   let target
   let info
   try {
-    root = await realpath(workspace.path)
+    root = await realpath(access.rootPath)
     target = await nodeExistingPath(root, filePath)
     info = await nodeStat(target)
     if (!info.isFile()) return failure(400, 'not-regular-file', 'Only regular files can be previewed.')
@@ -1843,7 +1844,7 @@ async function handleOffice(ctx, request) {
   }
   const version = `${info.mtimeMs}:${info.size}`
   const source = {
-    key: `dsh-files:${workspaceId}:${target}`,
+    key: `dsh-files:${access.workspaceId || access.sessionId}:${target}`,
     version,
     bytes: info.size,
     async read(signal, maxBytes) {
@@ -1888,13 +1889,14 @@ async function handleOffice(ctx, request) {
 async function handleWatch(ctx, request) {
   const url = new URL(request.url)
   const workspaceId = cleanString(url.searchParams.get('workspaceId') ?? '', 512)
-  if (workspaceId === '') return failure(400, 'bad-request', 'workspaceId is required.')
-  const workspace = ctx.workspaceRegistry.get(workspaceId)
-  if (workspace === undefined) return failure(404, 'workspace-not-found', 'The Workspace is not available.')
+  const sessionId = cleanString(url.searchParams.get('sessionId') ?? '', 512)
+  if (workspaceId === '' && sessionId === '') return failure(400, 'bad-request', 'workspaceId or sessionId is required.')
+  const access = await resolveAccessContext(ctx, { workspaceId, sessionId }, request.signal, { write: false })
+  if (access.error !== undefined) return access.error
 
   let root
   try {
-    root = await realpath(workspace.path)
+    root = await realpath(access.rootPath)
     const info = await nodeStat(root)
     if (!info.isDirectory()) return failure(400, 'not-directory', 'The Workspace root is not a directory.')
   } catch (error) {

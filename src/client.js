@@ -70,6 +70,9 @@ import { go } from '@codemirror/lang-go'
     const TRANSLATIONS = {
       zh: {
         title: '编辑器',
+        'panel.sessionTabTitle': '文件编辑器',
+        'panel.sessionTabDescription': '浏览并预览当前会话目录中的文件',
+        'panel.currentDirectory': '当前目录',
         preview: '预览',
         edit: '编辑',
         save: '保存',
@@ -213,6 +216,9 @@ import { go } from '@codemirror/lang-go'
       },
       en: {
         title: 'Editor',
+        'panel.sessionTabTitle': 'File editor',
+        'panel.sessionTabDescription': 'Browse and preview files in the current session directory',
+        'panel.currentDirectory': 'Current folder',
         preview: 'Preview',
         edit: 'Edit',
         save: 'Save',
@@ -431,6 +437,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel-header { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; height: 44px; padding: 0 12px; border-bottom: .5px solid var(--dsw-alias-border-l2); }
 .dsh-files-panel-heading { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dsw-alias-label-primary); }
 .dsh-files-panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+.dsh-files-session-tab-title-icon { display: inline-flex; align-items: center; margin-right: 4px; vertical-align: middle; }
 .dsh-files-panel-spacer { flex: 1; }
 .dsh-files-panel-select { min-width: 0; max-width: 320px; height: 28px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; }
 .dsh-files-panel-btn { appearance: none; flex: none; height: 28px; padding: 0 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
@@ -1607,16 +1614,19 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return h('div', { className: 'dsh-files-cm', ref: hostRef })
     }
 
-    function PdfPreview({ workspaceId, path, t }) {
+    function PdfPreview({ workspaceId, sessionId = '', path, t }) {
       const [nonce, setNonce] = useState(0)
       const url = useMemo(() => {
-        const query = `${PDF_ENDPOINT}?workspaceId=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}&v=${nonce}`
+        const params = new URLSearchParams({ path, v: String(nonce) })
+        if (workspaceId !== '') params.set('workspaceId', workspaceId)
+        else if (sessionId !== '') params.set('sessionId', sessionId)
+        const query = `${PDF_ENDPOINT}?${params.toString()}`
         try {
           return new URL(query, document.baseURI).href
         } catch {
           return query
         }
-      }, [workspaceId, path, nonce])
+      }, [workspaceId, sessionId, path, nonce])
       return h('div', { className: 'dsh-files-pdf' }, [
         h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
           h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
@@ -1644,19 +1654,22 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       ])
     }
 
-    function OfficePreview({ workspaceId, path, t }) {
+    function OfficePreview({ workspaceId, sessionId = '', path, t }) {
       const [nonce, setNonce] = useState(0)
       const [status, setStatus] = useState('loading')
       const [pdfUrl, setPdfUrl] = useState('')
       const [error, setError] = useState('')
       const officeUrl = useMemo(() => {
-        const query = `${OFFICE_ENDPOINT}?workspaceId=${encodeURIComponent(workspaceId)}&path=${encodeURIComponent(path)}&v=${nonce}`
+        const params = new URLSearchParams({ path, v: String(nonce) })
+        if (workspaceId !== '') params.set('workspaceId', workspaceId)
+        else if (sessionId !== '') params.set('sessionId', sessionId)
+        const query = `${OFFICE_ENDPOINT}?${params.toString()}`
         try {
           return new URL(query, document.baseURI).href
         } catch {
           return query
         }
-      }, [workspaceId, path, nonce])
+      }, [workspaceId, sessionId, path, nonce])
 
       useEffect(() => {
         const controller = new AbortController()
@@ -2499,6 +2512,28 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return index === -1 ? relativePath : relativePath.slice(index + 1)
     }
 
+    function selectSessionDirectory(state, sessionId) {
+      if (!state || !sessionId) return ''
+      const projected = state.projectionsBySession?.[sessionId]?.values
+      if (projected && typeof projected.workingDirectory === 'string' && projected.workingDirectory !== '') {
+        return projected.workingDirectory
+      }
+      const row = state.byId?.[sessionId]
+      const values = row ? row.projectionValues : undefined
+      if (values && typeof values.workingDirectory === 'string' && values.workingDirectory !== '') {
+        return values.workingDirectory
+      }
+      return row && typeof row.cwd === 'string' ? row.cwd : ''
+    }
+
+    function SessionFilesTabTitle({ useTabInfo }) {
+      const { tab } = useTabInfo()
+      return h(React.Fragment, null, [
+        h('span', { key: 'icon', className: 'dsh-files-session-tab-title-icon' }, h(IconEditor, { size: 15 })),
+        h('span', { key: 'title' }, tab.title),
+      ])
+    }
+
     function encodingDisplayName(encoding) {
       switch (encoding) {
         case 'utf8': return 'UTF-8'
@@ -3129,17 +3164,29 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           openSession,
           sessionsService,
           uiConversationService,
+          lockedSessionId = '',
+          lockedRootPath = '',
         } = props
+        const locked = lockedSessionId !== ''
         const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
         const confirmDiscard = useCallback(() => askConfirm(t('confirmDiscard'), {
           title: t('unsavedChangesTitle'),
           confirmLabel: t('discardChanges'),
         }), [askConfirm, t])
         const workspaceSnapshot = useWorkspaces(state => state)
-        const workspaces = workspaceSnapshot.items
-        const workspacesReady = workspaceSnapshot.phase === 'ready'
+        const workspaces = locked
+          ? (lockedRootPath === ''
+            ? []
+            : [{
+              workspaceId: lockedSessionId,
+              path: lockedRootPath,
+              title: baseNameOf(lockedRootPath) || lockedRootPath,
+            }])
+          : workspaceSnapshot.items
+        const workspacesReady = locked ? true : workspaceSnapshot.phase === 'ready'
 
         const [workspaceId, setWorkspaceId] = useState(() => {
+          if (locked) return lockedSessionId
           try {
             return typeof window !== 'undefined'
               ? (window.localStorage.getItem(WORKSPACE_STORAGE_KEY) || '')
@@ -3149,21 +3196,28 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         })
         useEffect(() => {
+          if (locked) {
+            if (workspaceId !== lockedSessionId) setWorkspaceId(lockedSessionId)
+            return
+          }
           if (workspaceId !== '' && workspaces.some(workspace => workspace.workspaceId === workspaceId)) return
           if (!workspacesReady) return
           setWorkspaceId(workspaces.length > 0 ? workspaces[0].workspaceId : '')
-        }, [workspaceId, workspaces, workspacesReady])
+        }, [locked, lockedSessionId, workspaceId, workspaces, workspacesReady])
         useEffect(() => {
-          if (workspaceId === '') return
+          if (locked || workspaceId === '') return
           try {
             if (typeof window !== 'undefined') window.localStorage.setItem(WORKSPACE_STORAGE_KEY, workspaceId)
           } catch {
             // Storage may be unavailable; selection still lives for this mount.
           }
-        }, [workspaceId])
+        }, [locked, workspaceId])
 
         const workspace = workspaces.find(item => item.workspaceId === workspaceId) || workspaces[0]
-        const rootPath = workspace ? workspace.path : ''
+        const rootPath = locked ? lockedRootPath : (workspace ? workspace.path : '')
+        const requestScope = locked ? { sessionId: lockedSessionId } : { workspaceId }
+        const draftScopeWorkspaceId = locked ? '' : workspaceId
+        const draftScopeSessionId = locked ? lockedSessionId : ''
 
         const [tree, setTree] = useState({})
         const [expanded, setExpanded] = useState({})
@@ -3246,7 +3300,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             [dir]: { status: 'loading', entries: previous[dir] ? previous[dir].entries : [], error: '' },
           }))
           try {
-            const data = await postJson(LIST_ENDPOINT, { workspaceId, path: dir })
+            const data = await postJson(LIST_ENDPOINT, { ...requestScope, path: dir })
             if (gen !== treeGenRef.current) return undefined
             const entries = Array.isArray(data.entries) ? data.entries : []
             setTree(previous => ({
@@ -3361,7 +3415,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         useEffect(() => {
           if (tabsWorkspaceId !== '' && tabsWorkspaceId !== workspaceId) {
-            for (const tab of tabsRef.current) clearStoredDraft(tabsWorkspaceId, '', tab.path)
+            for (const tab of tabsRef.current) {
+              if (locked) clearStoredDraft('', tabsWorkspaceId, tab.path)
+              else clearStoredDraft(tabsWorkspaceId, '', tab.path)
+            }
           }
           treeGenRef.current += 1
           setTree({})
@@ -3492,7 +3549,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             openTimer = null
             if (closed) return
             try {
-              const params = new URLSearchParams({ workspaceId })
+              const params = new URLSearchParams(requestScope)
               let added = 0
               for (const dir of Object.keys(expanded)) {
                 if (added >= 128) break
@@ -3683,7 +3740,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const index = oldTabs.findIndex(tab => tab.key === key)
           if (index === -1) return
           if (dirtyMapRef.current[key] && !(await confirmDiscard())) return
-          clearStoredDraft(workspaceId, '', oldTabs[index].path)
+          clearStoredDraft(draftScopeWorkspaceId, draftScopeSessionId, oldTabs[index].path)
           const remaining = oldTabs.filter(tab => tab.key !== key)
           tabsRef.current = remaining
           setTabs(remaining)
@@ -3703,7 +3760,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const oldTabs = tabsRef.current
           const affected = oldTabs.filter(tab => tab.path === oldPath || tab.path.startsWith(oldPath + '/'))
           if (affected.length === 0) return
-          for (const tab of affected) clearStoredDraft(workspaceId, '', tab.path)
+          for (const tab of affected) clearStoredDraft(draftScopeWorkspaceId, draftScopeSessionId, tab.path)
           const nextTabs = oldTabs.map(tab => {
             if (tab.path === oldPath) return { ...tab, path: newPath }
             if (tab.path.startsWith(oldPath + '/')) {
@@ -3734,7 +3791,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             && (includeDirty || dirtyMapRef.current[tab.key] !== true)
           ))
           if (removed.length === 0) return
-          for (const tab of removed) clearStoredDraft(workspaceId, '', tab.path)
+          for (const tab of removed) clearStoredDraft(draftScopeWorkspaceId, draftScopeSessionId, tab.path)
           const firstIndex = oldTabs.findIndex(tab => removed.includes(tab))
           const remaining = oldTabs.filter(tab => !removed.includes(tab))
           tabsRef.current = remaining
@@ -3771,7 +3828,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }
 
         const createSessionInDir = async (dir) => {
-          if (workspaceId === '') return
+          if (locked || workspaceId === '') return
           if (typeof openSession === 'function' && anyDirty() && !(await confirmDiscard())) return
           setPanelError('')
           try {
@@ -3791,7 +3848,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         createSessionInDirRef.current = createSessionInDir
 
         const ensureChatSession = useCallback(async () => {
-          if (workspaceId === '') throw new Error(t('panel.chatUnavailable'))
+          if (locked || workspaceId === '') throw new Error(t('panel.chatUnavailable'))
           const key = `${workspaceId}\u0000${chatDir}`
           const existing = chatSessionsRef.current.get(key)
           if (existing) return existing
@@ -3806,7 +3863,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
           if (chatTargetKeyRef.current === key) setChatSessionId(data.sessionId)
           return data.sessionId
-        }, [workspaceId, chatDir, t, sessionsService])
+        }, [locked, workspaceId, chatDir, t, sessionsService])
 
         const handleBack = async () => {
           if (anyDirty() && !(await confirmDiscard())) return
@@ -3903,7 +3960,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const toPath = dir === '' ? nextName : dir + '/' + nextName
           setPanelError('')
           try {
-            await postJson(RENAME_ENDPOINT, { workspaceId, from: targetPath, to: toPath })
+            await postJson(RENAME_ENDPOINT, { ...requestScope, from: targetPath, to: toPath })
             remapTabs(targetPath, toPath)
             remapTreeSelection(targetPath, toPath)
             setTree(previous => remapPathKeys(previous, targetPath, toPath))
@@ -3936,7 +3993,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const removedTargets = []
           for (const target of targets) {
             try {
-              const data = await postJson(DELETE_ENDPOINT, { workspaceId, path: target })
+              const data = await postJson(DELETE_ENDPOINT, { ...requestScope, path: target })
               closeTabsUnder(target, false)
               removedTargets.push(target)
               if (data && data.trashed) trashedCount += 1
@@ -3970,7 +4027,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const filePath = dir === '' ? normalized : dir + '/' + normalized
           setPanelError('')
           try {
-            await postJson(CREATE_ENDPOINT, { workspaceId, path: filePath, content: '' })
+            await postJson(CREATE_ENDPOINT, { ...requestScope, path: filePath, content: '' })
             await revealPath(filePath)
             openFile(filePath)
           } catch (caught) {
@@ -3988,7 +4045,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const folderPath = dir === '' ? normalized : dir + '/' + normalized
           setPanelError('')
           try {
-            await postJson(MKDIR_ENDPOINT, { workspaceId, path: folderPath })
+            await postJson(MKDIR_ENDPOINT, { ...requestScope, path: folderPath })
             await revealPath(folderPath)
           } catch (caught) {
             setPanelError(errorMessage(t, caught))
@@ -4019,7 +4076,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               if (mode === 'cut') {
                 const affected = dirtyTabsUnder(source)
                 if (affected.length > 0 && !(await confirmDiscard())) continue
-                await postJson(RENAME_ENDPOINT, { workspaceId, from: source, to: targetPath })
+                await postJson(RENAME_ENDPOINT, { ...requestScope, from: source, to: targetPath })
                 remapTabs(source, targetPath)
                 remapTreeSelection(source, targetPath)
                 setTree(previous => remapPathKeys(previous, source, targetPath))
@@ -4028,7 +4085,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 movedCount += 1
                 lastPath = targetPath
               } else {
-                const data = await postJson(COPY_ENDPOINT, { workspaceId, from: source, to: targetPath })
+                const data = await postJson(COPY_ENDPOINT, { ...requestScope, from: source, to: targetPath })
                 lastPath = data && typeof data.to === 'string' ? data.to : targetPath
                 copiedCount += 1
               }
@@ -4074,7 +4131,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               if (targetPath === source) continue
               const affected = dirtyTabsUnder(source)
               if (affected.length > 0 && !(await confirmDiscard())) continue
-              await postJson(RENAME_ENDPOINT, { workspaceId, from: source, to: targetPath })
+              await postJson(RENAME_ENDPOINT, { ...requestScope, from: source, to: targetPath })
               remapTabs(source, targetPath)
               setTree(previous => remapPathKeys(previous, source, targetPath))
               setExpanded(previous => remapPathKeys(previous, source, targetPath))
@@ -4239,7 +4296,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             && Date.now() - fileIndexLoadedAtRef.current < 15000
           ) return
           const gen = ++quickGenRef.current
-          postJson(FILES_ENDPOINT, { workspaceId }).then((data) => {
+          postJson(FILES_ENDPOINT, requestScope).then((data) => {
             if (gen !== quickGenRef.current) return
             const files = Array.isArray(data.files) ? data.files.filter(path => typeof path === 'string') : []
             fileIndexRef.current = files
@@ -4281,7 +4338,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setSearchError('')
           try {
             const data = await postJson(SEARCH_ENDPOINT, {
-              workspaceId,
+              ...requestScope,
               query,
               caseSensitive: searchCaseSensitive,
               wholeWord: searchWholeWord,
@@ -4313,7 +4370,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setSearchError('')
           try {
             const data = await postJson(REPLACE_ENDPOINT, {
-              workspaceId,
+              ...requestScope,
               query: searchQuery.trim(),
               replacement: searchReplace,
               caseSensitive: searchCaseSensitive,
@@ -4400,7 +4457,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (workspaceId === '') return
           setPanelError('')
           try {
-            await postJson(REVEAL_ENDPOINT, { workspaceId, path: relativePath })
+            await postJson(REVEAL_ENDPOINT, { ...requestScope, path: relativePath })
           } catch (caught) {
             setPanelError(errorMessage(t, caught))
           }
@@ -4541,17 +4598,19 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 }, h(IconChevron, { size: 12 })),
                 h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(IconFolder, { size: 15 })),
                 h('span', { key: 'name', className: 'dsh-files-tree-name' }, rowLabel),
-                h('button', {
-                  key: 'new-session',
-                  type: 'button',
-                  className: 'dsh-files-tree-action',
-                  title: t('panel.newSessionHere'),
-                  'aria-label': `${t('panel.newSessionHere')}: ${rowLabel}`,
-                  onClick: (event) => {
-                    event.stopPropagation()
-                    void createSessionInDirRef.current?.(rowPath)
-                  },
-                }, h(IconSession, { size: 14 })),
+                locked
+                  ? null
+                  : h('button', {
+                    key: 'new-session',
+                    type: 'button',
+                    className: 'dsh-files-tree-action',
+                    title: t('panel.newSessionHere'),
+                    'aria-label': `${t('panel.newSessionHere')}: ${rowLabel}`,
+                    onClick: (event) => {
+                      event.stopPropagation()
+                      void createSessionInDirRef.current?.(rowPath)
+                    },
+                  }, h(IconSession, { size: 14 })),
               ]))
               if (isOpen) appendDir(rowPath, depth + 1)
             } else if (entry.type === 'file') {
@@ -4630,40 +4689,42 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         ])
 
         const controls = h('div', { key: 'controls', className: 'dsh-files-left-head' }, [
-          h('div', { key: 'label', className: 'dsh-files-field-label' }, t('panel.workspace')),
-          h('div', { key: 'workspace-row', className: 'dsh-files-workspace-row' }, [
-            workspaces.length > 0
-              ? h('div', { key: 'select', className: 'dsh-files-select-wrap' }, [
-                h('select', {
-                  key: 'control',
-                  value: workspace ? workspace.workspaceId : '',
-                  'aria-label': t('panel.workspace'),
-                  title: workspace ? workspace.path : '',
-                  onChange: event => selectWorkspace(event.target.value),
-                }, workspaces.map(item => h('option', {
-                  key: item.workspaceId,
-                  value: item.workspaceId,
-                  title: item.path,
-                }, item.title || item.path))),
-                h('span', {
-                  key: 'caret',
-                  className: 'dsh-files-select-caret',
-                  'aria-hidden': true,
-                }, h(IconChevron, { size: 12 })),
-              ])
-              : h('div', { key: 'empty', className: 'dsh-files-select-empty' }, t('panel.noWorkspacePlaceholder')),
-            h('button', {
-              key: 'add-workspace',
-              type: 'button',
-              className: 'dsh-files-icon-btn',
-              title: adding ? t('panel.addingWorkspace') : t('panel.addWorkspace'),
-              'aria-label': t('panel.addWorkspace'),
-              disabled: adding || typeof addWorkspace !== 'function',
-              onClick: () => {
-                void handleAddWorkspace()
-              },
-            }, h(adding ? IconRefresh : IconPlus, { size: 15 })),
-          ]),
+          h('div', { key: 'label', className: 'dsh-files-field-label' }, locked ? t('panel.currentDirectory') : t('panel.workspace')),
+          locked
+            ? null
+            : h('div', { key: 'workspace-row', className: 'dsh-files-workspace-row' }, [
+              workspaces.length > 0
+                ? h('div', { key: 'select', className: 'dsh-files-select-wrap' }, [
+                  h('select', {
+                    key: 'control',
+                    value: workspace ? workspace.workspaceId : '',
+                    'aria-label': t('panel.workspace'),
+                    title: workspace ? workspace.path : '',
+                    onChange: event => selectWorkspace(event.target.value),
+                  }, workspaces.map(item => h('option', {
+                    key: item.workspaceId,
+                    value: item.workspaceId,
+                    title: item.path,
+                  }, item.title || item.path))),
+                  h('span', {
+                    key: 'caret',
+                    className: 'dsh-files-select-caret',
+                    'aria-hidden': true,
+                  }, h(IconChevron, { size: 12 })),
+                ])
+                : h('div', { key: 'empty', className: 'dsh-files-select-empty' }, t('panel.noWorkspacePlaceholder')),
+              h('button', {
+                key: 'add-workspace',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: adding ? t('panel.addingWorkspace') : t('panel.addWorkspace'),
+                'aria-label': t('panel.addWorkspace'),
+                disabled: adding || typeof addWorkspace !== 'function',
+                onClick: () => {
+                  void handleAddWorkspace()
+                },
+              }, h(adding ? IconRefresh : IconPlus, { size: 15 })),
+            ]),
           workspace
             ? h('div', { key: 'meta', className: 'dsh-files-left-meta' }, [
               h('span', {
@@ -4714,16 +4775,18 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 'aria-label': t('panel.newFolder'),
                 onClick: () => openNewFolderDialog(''),
               }, h(IconFolder, { size: 15 })),
-              h('button', {
-                key: 'new-session',
-                type: 'button',
-                className: 'dsh-files-icon-btn',
-                title: t('panel.newSessionHere'),
-                'aria-label': t('panel.newSessionHere'),
-                onClick: () => {
-                  void createSessionInDir('')
-                },
-              }, h(IconSession, { size: 15 })),
+              locked
+                ? null
+                : h('button', {
+                  key: 'new-session',
+                  type: 'button',
+                  className: 'dsh-files-icon-btn',
+                  title: t('panel.newSessionHere'),
+                  'aria-label': t('panel.newSessionHere'),
+                  onClick: () => {
+                    void createSessionInDir('')
+                  },
+                }, h(IconSession, { size: 15 })),
               h('button', {
                 key: 'refresh',
                 type: 'button',
@@ -4871,13 +4934,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               className: 'dsh-files-tab-pane',
               style: { display: active ? 'flex' : 'none' },
             }, isPdf
-              ? h(PdfPreview, { workspaceId, path: tab.path, t })
+              ? h(PdfPreview, { workspaceId: draftScopeWorkspaceId, sessionId: draftScopeSessionId, path: tab.path, t })
               : isImage
                 ? h(ImageViewer, { path: tab.path, rootPath, t })
                 : isOffice
-                  ? h(OfficePreview, { workspaceId, path: tab.path, t })
+                  ? h(OfficePreview, { workspaceId: draftScopeWorkspaceId, sessionId: draftScopeSessionId, path: tab.path, t })
               : h(FileEditor, {
-                workspaceId,
+                workspaceId: draftScopeWorkspaceId,
+                sessionId: draftScopeSessionId,
                 path: tab.path,
                 wrap: true,
                 standalone: true,
@@ -4896,7 +4960,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             h('div', { key: 'panes', className: 'dsh-files-panes' }, panes),
           ])
         }
-        if (workspaceId === '' || workspaces.length === 0) return preview
+        if (locked || workspaceId === '' || workspaces.length === 0) return preview
         return h('div', { className: 'dsh-files-preview-area' }, [
           h('div', { key: 'preview-content', className: 'dsh-files-preview-content' }, preview),
           h(ChatPanel, {
@@ -4914,6 +4978,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         ])
         }, [
           workspaces.length,
+          locked,
           tabs,
           activeTabKey,
           dirtyMap,
@@ -4977,9 +5042,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           } else {
             addItem('new-file', t('panel.newFile'), () => openNewFileDialog(menu.path))
             addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(menu.path))
-            addItem('new-session', t('panel.newSessionHere'), () => {
-              void createSessionInDir(menu.path)
-            })
+            if (!locked) {
+              addItem('new-session', t('panel.newSessionHere'), () => {
+                void createSessionInDir(menu.path)
+              })
+            }
             addItem('reveal', t('panel.openInFileManager'), () => {
               void openInFileManager(menu.path)
             })
@@ -5441,4 +5508,41 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           sessionsService,
           uiConversationService,
         }))))
+
+        const SESSION_TAB_ID = 'dsh-files'
+        const SESSION_TAB_KIND = 'dsh-files'
+        function SessionFilesTab(props) {
+          const { useSessions, sessionId, useWorkspaces } = props
+          const cwd = useSessions(state => selectSessionDirectory(state, sessionId))
+          return h(EditorPanel, {
+            key: `${sessionId}:${cwd || ''}`,
+            useWorkspaces,
+            lockedSessionId: sessionId,
+            lockedRootPath: cwd || '',
+          })
+        }
+        ctx.inject(['sidebarRightTabs'], (scope) => {
+          scope.effect(() => scope.sidebarRightTabs.register({
+            id: SESSION_TAB_ID,
+            kind: SESSION_TAB_KIND,
+            priority: 'extension',
+            title: () => t('panel.sessionTabTitle'),
+            guide: [{
+              id: 'file-editor',
+              order: 20,
+              title: () => t('panel.sessionTabTitle'),
+              description: () => t('panel.sessionTabDescription'),
+              icon: IconEditor,
+            }],
+          }), 'dsh-files: session tab type')
+          scope.effect(() => scope.slots.inject('sidebar.right.pane.tab', () => scope.slots.register({
+            name: 'sidebar.right.pane.tab',
+            key: SESSION_TAB_ID,
+            locale: NS,
+          }, SessionFilesTab)), 'dsh-files: session tab body')
+          scope.effect(() => scope.slots.inject('sidebar.right.pane.tab.title', () => scope.slots.register({
+            name: 'sidebar.right.pane.tab.title',
+            key: SESSION_TAB_ID,
+          }, SessionFilesTabTitle)), 'dsh-files: session tab title')
+        })
     }

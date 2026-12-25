@@ -98,6 +98,9 @@ source.
   editors reload clean files and flag dirty ones when their file changes externally.
 - **Tree filter**: the filter field above the tree keeps files whose names contain
   the query, along with the expanded parent folders needed to show them.
+- **File type icons**: the file tree, tabs, and quick-open results use distinct
+  icons for code, config, Markdown, images, PDF, Office, archives, and other file
+  types instead of one generic file icon.
 - **Tree navigation**: files and folders are always sorted directories-first by
   natural name order; opening a file reveals its parent folders, and folder context
   menus can recursively expand or collapse a subtree.

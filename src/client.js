@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { FileTypeIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { basicSetup } from 'codemirror'
 import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
@@ -516,6 +517,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-quickopen-list { flex: 1; min-height: 0; overflow: auto; padding: 4px; }
 .dsh-files-quickopen-item { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; box-sizing: border-box; padding: 7px 10px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .dsh-files-quickopen-item[data-selected="true"], .dsh-files-quickopen-item:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-files-quickopen-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; }
 .dsh-files-quickopen-name { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-files-quickopen-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
 .dsh-files-quickopen-status { padding: 18px 16px; color: var(--dsw-alias-label-secondary); font-size: 12.5px; text-align: center; }
@@ -3969,7 +3971,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 onDragStart: event => handleDragStart(event, childPath),
                 onDragEnd: handleDragEnd,
               }, [
-                h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(IconFile, { size: 15 })),
+                h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(FileTypeIcon, { path: childPath, size: 15 })),
                 h('span', { key: 'name', className: 'dsh-files-tree-name' }, entry.name),
               ]))
             } else {
@@ -3981,7 +3983,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 style: { paddingLeft: 28 + depth * 14 },
                 title: childPath,
               }, [
-                h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(IconFile, { size: 15 })),
+                h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(FileTypeIcon, { path: childPath, size: 15 })),
                 h('span', { key: 'name', className: 'dsh-files-tree-name' }, entry.name),
               ]))
             }
@@ -4229,7 +4231,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 if (event.button === 1) closeTab(tab.key)
               },
             }, [
-              h('span', { key: 'icon', className: 'dsh-files-tab-icon' }, h(IconFile, { size: 14 })),
+              h('span', { key: 'icon', className: 'dsh-files-tab-icon' }, h(FileTypeIcon, { path: tab.path, size: 14 })),
               h('span', { key: 'name', className: 'dsh-files-tab-name' }, baseNameOf(tab.path)),
               isDirty
                 ? h('span', { key: 'dirty', className: 'dsh-files-tab-dirty', title: t('unsaved') })
@@ -4502,6 +4504,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                     openFile(filePath)
                   },
                 }, [
+                  h('span', { key: 'icon', className: 'dsh-files-quickopen-icon' }, h(FileTypeIcon, { path: filePath, size: 14 })),
                   h('span', { key: 'name', className: 'dsh-files-quickopen-name' }, baseNameOf(filePath)),
                   h('span', { key: 'dir', className: 'dsh-files-quickopen-dir' }, parentDirOf(filePath)),
                 ])))

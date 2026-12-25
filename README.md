@@ -190,7 +190,9 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   model/access controls. The chat panel height is resizable and remembered; use
   its minimize button to collapse it into a floating chat button at the lower
   right of the preview. The minimized state is remembered. The chat is hidden in
-  immersive fullscreen editing.
+  immersive fullscreen editing. The chat stays in the plugin entry and does not
+  navigate to the Session page; when a chat turn finishes, the file tree and open
+  file tabs refresh automatically.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.
 - Opening a common text or source file selects the **Editor** viewer, which shows

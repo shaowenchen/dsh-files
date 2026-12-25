@@ -63,7 +63,10 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   into a floating chat button at the lower right of the preview, with the
   minimized state also persisted; a running turn is indicated on the button. Chat
   is hidden in immersive fullscreen editing, and the Session Files view keeps chat
-  in the native Session surface.
+  in the native Session surface. The chat stays in the plugin entry without
+  navigating to the Session page, and when a turn finishes the Host reloads loaded
+  tree directories and bumps open-tab external tokens so file additions, deletions,
+  and edits are reflected.
 - **Saving** posts the full text to the Host. The Host resolves the Session workspace, checks that the target stays inside the writable workspace or an allowed extra writable root, refuses writes in a read-only Session, and replaces the file only if its version still matches the version that was read. When the Host filesystem's staged atomic write is rejected (for example an `EPERM` hardlink failure on a FUSE/rclone mount), the Host falls back to a version-checked direct write so the file can still be saved. A conflict is shown with reload and overwrite choices. The read response reports whether the file can be saved, so a read-only or outside-workspace file shows a read-only banner and cannot be edited in place. Reads use byte-level decoding: UTF-8/UTF-8 BOM, UTF-16 LE/BE, or a detected legacy encoding via `chardet`/`iconv-lite`; the editor works on LF-normalized text, and saves re-encode bytes with the selected encoding and line ending. The toolbar encoding/line-ending selectors mark the document dirty and save with the chosen format; the reload button reinterprets the file with the selected encoding. Unrepresentable text is refused instead of being silently replaced.
 - **Viewer choice** stays available: use the file header's viewer menu to switch to the built-in Code, Markdown, or Plain text preview at any time.
 

@@ -2849,6 +2849,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       sessionsService,
       uiConversationService,
       ensureSession,
+      onTurnComplete,
       renderFactorySlot,
       SessionProvider,
     }) {
@@ -2993,6 +2994,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         ? `${workspaceRoot.replace(/[/\\]+$/, '')}/${chatLabel}`
         : (chatDir === '' ? workspaceRoot : `${workspaceRoot.replace(/[/\\]+$/, '')}/${chatDir}`)
       const transcriptSignature = rows.map(row => `${row.key}:${row.text.length}`).join('|') + (running ? ':running' : '')
+      const turnWasRunningRef = useRef(false)
+
+      useEffect(() => {
+        const wasRunning = turnWasRunningRef.current
+        turnWasRunningRef.current = running
+        if (wasRunning && !running && typeof onTurnComplete === 'function') onTurnComplete()
+      }, [running, onTurnComplete])
 
       useEffect(() => {
         const element = transcriptRef.current
@@ -4079,6 +4087,24 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setTree({})
           setExpanded({})
           if (workspaceId !== '') void loadDir('')
+        }, [workspaceId, loadDir])
+
+        const refreshAfterChatTurn = useCallback(() => {
+          fileIndexStaleRef.current = true
+          const directories = Object.keys(treeRef.current)
+          if (directories.length === 0) {
+            if (workspaceId !== '') void loadDir('')
+          } else {
+            for (const dir of directories) void loadDir(dir)
+          }
+          const currentTabs = tabsRef.current
+          if (currentTabs.length === 0) return
+          const nextTabs = currentTabs.map(tab => ({
+            ...tab,
+            externalToken: (tab.externalToken || 0) + 1,
+          }))
+          tabsRef.current = nextTabs
+          setTabs(nextTabs)
         }, [workspaceId, loadDir])
 
         const toggleDir = useCallback((dir) => {
@@ -5535,6 +5561,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             sessionsService,
             uiConversationService,
             ensureSession: ensureChatSession,
+            onTurnComplete: refreshAfterChatTurn,
             renderFactorySlot,
             SessionProvider,
           }),
@@ -5552,6 +5579,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           sessionsService,
           uiConversationService,
           ensureChatSession,
+          refreshAfterChatTurn,
           renderFactorySlot,
           SessionProvider,
           rootPath,

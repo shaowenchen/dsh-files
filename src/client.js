@@ -72,6 +72,7 @@ import { go } from '@codemirror/lang-go'
         title: '编辑器',
         'panel.sessionTabTitle': '文件编辑器',
         'panel.sessionTabDescription': '浏览并预览当前会话目录中的文件',
+        'panel.sessionViewTitle': '文件',
         'panel.currentDirectory': '当前目录',
         preview: '预览',
         edit: '编辑',
@@ -218,6 +219,7 @@ import { go } from '@codemirror/lang-go'
         title: 'Editor',
         'panel.sessionTabTitle': 'File editor',
         'panel.sessionTabDescription': 'Browse and preview files in the current session directory',
+        'panel.sessionViewTitle': 'Files',
         'panel.currentDirectory': 'Current folder',
         preview: 'Preview',
         edit: 'Edit',
@@ -5545,4 +5547,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             key: SESSION_TAB_ID,
           }, SessionFilesTabTitle)), 'dsh-files: session tab title')
         })
+        ctx.effect(() => ctx.slots.inject('conversation.view', () => ctx.slots.register({
+          name: 'conversation.view',
+          id: SESSION_TAB_ID,
+          order: 20,
+          label: () => t('panel.sessionViewTitle'),
+          locale: NS,
+        }, SessionFilesTab)), 'dsh-files: session view tab')
     }

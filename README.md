@@ -109,10 +109,11 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   the left; hidden entries are listed like ordinary entries. The editor is
   independent of Sessions and remembers the last opened Workspace, expanded
   folders, open tabs, and active file, and confines writes to it.
-- **Session file editor tab**: the right sidebar's guide also offers a **File
-  editor** page for the current Session. It browses and previews files under the
-  Session's working directory with the Workspace picker, **Add workspace**, new
-  Session actions, and inline chat hidden, so the directory cannot be switched.
+- **Session file editor**: the Session view tabs include a **Files** tab, and the
+  right sidebar guide offers the same **File editor** page. It browses, previews,
+  and edits files under the Session's working directory with the Workspace
+  picker, **Add workspace**, new Session actions, and inline chat hidden, so the
+  directory cannot be switched.
 - **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close

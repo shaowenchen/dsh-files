@@ -1,0 +1,183 @@
+# dsh-files
+[English](./README.md) | 简体中文
+
+DeepSeek Harness 的文件编辑器。编辑器在右侧边栏中打开，使用内置的 Workspace
+文件树浏览目录、编辑文本文件，并预览 Markdown、PDF、图片和 Office 文档。
+
+仓库地址：<https://github.com/shaowenchen/dsh-files>
+
+## 安装
+
+直接从 GitHub 安装最新版（默认 `master` 分支）：
+
+```sh
+dsh plugin --profile web add github:shaowenchen/dsh-files
+```
+
+`dsh plugin` 会把包安装到 profile 的 `node_modules`，并自动把 `dsh-files` 加入
+profile 的 `dsh.profile.bundles`（包内声明了 `dsh.bundle.patch`）。安装后请重启
+`dsh web`。
+
+也可以通过 **Plugins** > **Add plugin** 输入以下内容安装：
+
+```text
+github:shaowenchen/dsh-files
+```
+
+固定到某个 commit 时，追加 `#<commit>`：
+
+```sh
+dsh plugin --profile web add github:shaowenchen/dsh-files#<commit>
+```
+
+### 从本地检出切换
+
+如果 profile 里已经记录了本地 `file:` 安装，先移除本地依赖，再添加 GitHub 源：
+
+```sh
+dsh plugin --profile web remove dsh-files
+dsh plugin --profile web add github:shaowenchen/dsh-files
+```
+
+请在没有任何运行中的 Session 时执行这些命令，然后重启 `dsh web`。
+
+### 升级
+
+```sh
+dsh plugin --profile web update dsh-files
+# 或者重新执行安装命令：
+dsh plugin --profile web add github:shaowenchen/dsh-files
+```
+
+### 卸载
+
+```sh
+dsh plugin --profile web remove dsh-files
+```
+
+## 环境要求
+
+- DSH `^0.3.0-rc.4`
+- Node.js `>= 22`
+
+## 配置
+
+插件不需要任何专属配置。安装 bundle 会自动添加 profile 条目，编辑器由所选
+Workspace 和浏览器保存的界面状态驱动。
+
+可选的 Host 侧能力：
+
+- ripgrep（`rg`）：用于文件索引、快速打开、项目搜索和替换。不可用时，相关操作会返回明确错误。
+- Host Office Kit：用于 Word、Excel 和 PowerPoint 预览。
+- 系统文件管理器打开命令：Linux 使用 `xdg-open` 或 `gio open`，macOS 使用 `open`，Windows 使用 `explorer.exe`。
+- Linux Trash（回收站）：可用时删除文件会先移入回收站。
+
+选中的 Workspace、打开的标签页、已展开目录和未保存草稿等浏览器状态保存在
+`localStorage` 的 `dsh.files.*` 键中。
+
+## 用法
+
+### 使用示例
+
+1. 在左侧边栏打开 **File editor**。
+2. 选择一个已有 Workspace，或点击 **Add workspace** 选择一个项目目录。
+3. 展开目录并点击文件，例如 `src/example.ts` 或 `docs/guide.md`。文本文件会在
+   **Editor** 中打开；Markdown 文件会打开渲染后的预览，并可在 **Preview** 和
+   **Edit** 之间切换。
+4. 修改文件并按 `Ctrl/Cmd+S` 保存。如果磁盘上的文件已经变化，可选择重新载入或覆盖。
+5. 使用 `Ctrl/Cmd+P` 快速跳转到文件，或用 `Ctrl/Cmd+Shift+F` 在整个 Workspace
+   中搜索。
+6. 右键单击文件夹可使用 **New session here**、**Open in file manager**、递归展开/折叠、
+   复制/剪切/粘贴、重命名和删除。工具栏的文件管理器按钮会打开当前文件所在的文件夹。
+7. 在预览区域底部的聊天面板中，可以针对当前打开的文件或选中的文件夹提问。
+
+### 功能
+
+- **文件编辑器页面**：左侧边栏会显示 **File editor** 入口。它会打开独立页面，左侧是
+  Workspace 目录树，右侧是编辑器或 Markdown 预览。Workspace 选择器、**Add workspace**
+  （通过目录选择器注册所选目录）和刷新按钮位于左侧文件树上方；隐藏项也会像普通条目
+  一样列出。编辑器独立于 Session，会记住上次打开的 Workspace、已展开目录、打开的
+  标签页和当前文件，并把写入限制在该 Workspace 范围内。
+- **CodeMirror 6 编辑器**：语法高亮、行号、括号匹配、多光标、撤销/重做、缩进、
+  自动补全，以及查找/替换（`Ctrl/Cmd+F`）。打开的文件保留在标签页中，带未保存标记
+  和关闭按钮；`Ctrl/Cmd+S` 保存当前文件。
+- **快速打开**：`Ctrl/Cmd+P`（或搜索图标）会列出 Workspace 中的文件，并按文件名或
+  路径进行模糊匹配；按 Enter 打开选中的文件。
+- **在文件中搜索**：`Ctrl/Cmd+Shift+F` 搜索整个 Workspace 的文件内容，并打开匹配
+  所在行。搜索支持区分大小写、全词匹配、正则表达式、包含/排除 glob、包含被忽略文件，
+  以及支持正则捕获组引用的全部替换。
+- **文件管理**：创建文件和文件夹，重命名或删除文件和文件夹，复制/剪切/粘贴条目，
+  刷新文件树，并从右键菜单复制绝对路径或相对路径。可将文件或文件夹拖到文件树中的
+  另一个文件夹以移动；移动优先使用重命名，在不支持重命名/硬链接的文件系统上回退为
+  复制后删除。使用工具栏按钮或右键菜单的 **Open in file manager**，可以在系统文件
+  管理器中打开当前文件所在的文件夹或选中的文件夹。新名称可以包含 `/` 以创建嵌套路径；
+  复制到已存在的名称时会生成 `name 2.ext`、`name 3.ext` 等。文件树使用自然顺序排序，
+  磁盘文件变化时自动刷新；打开的文件在外部变化时，未修改的标签页会重新加载，有未保存
+  修改的标签页会被标记。
+- **文件树筛选**：文件树上方的筛选框会保留名称包含查询内容的文件，以及显示这些文件
+  所需的已展开父目录。
+- **文件类型图标**：文件树、标签页和快速打开结果会为代码、配置、Markdown、图片、
+  PDF、Office、压缩包等不同类型显示不同图标，而不是统一使用一个通用文件图标。
+- **文件树导航**：文件和文件夹始终按目录优先、名称自然顺序排序；打开文件会自动展开
+  其父目录，文件夹右键菜单可以递归展开或折叠子树。按住 `Ctrl/Cmd` 点击可切换条目，
+  按 `Shift` 点击可选择范围，也可以通过文件夹右键菜单选择全部可见条目；复制/剪切/删除
+  和拖动都会作用于选中的根条目。
+- **编码和换行符**：文件按 UTF-8、UTF-8 BOM、UTF-16 LE/BE 读取，也会检测旧编码
+  （例如 GBK/GB18030、Big5、Shift JIS、EUC、Windows 代码页）；保存时会按检测到的
+  编码和主要换行符 CRLF/LF/CR 重新编码。编辑器工具栏可以选择保存编码和换行符，也可以
+  用选定编码重新载入文件。
+- **恢复与删除**：未保存的编辑器草稿会保存在浏览器存储中，刷新后恢复；删除时如果系统
+  可用会移动到 Linux Trash（回收站），关闭干净的标签页，并保留有未保存修改的标签页，
+  以便继续保存。破坏性操作、丢弃修改和全部替换的确认都使用插件内弹窗，而不是
+  `window.confirm`，因为浏览器或内嵌网页视图可能会拦截原生对话框。
+- **从文件夹创建 Session**：右键单击文件夹（或 Workspace 根目录）并选择
+  **New session here**，使用文件夹行上的快捷操作，或使用 Workspace 标题栏的 Session
+  按钮。Session 会以该文件夹为工作目录创建，并挂到当前打开的 Workspace 下，不会新建
+  Workspace 或 Session 目录。标题基于该目录相对于当前 Workspace 的路径：一级目录使用
+  目录名；两级目录用 `/` 连接（`a/b`）；更深的路径省略中间目录，只连接第一级和最后
+  一级（`a/b/c/d` 变成 `a...d`）；重名时追加 `(2)` 这类数字后缀。
+- **内嵌聊天**：聊天面板位于文件预览区域的底部，横跨整个预览区域的宽度。它的目标会
+  跟随当前打开的文件或文件夹（文件的父目录作为 Session 工作目录）。第一条消息会在
+  需要时于当前 Workspace 中创建 Session；最近的用户/助手文本和运行状态会内嵌显示，
+  完整 Session 仍可在 Session 列表中打开。
+- 内置 Workspace 文件树（预览标题栏中的文件夹切换按钮，或内置 Files 页面）用于浏览
+  目录。
+- 打开常见文本或源文件会选中 **Editor** 查看器，显示可编辑文件，并按 `Ctrl/Cmd+S`
+  保存。
+- `.md` / `.markdown` 文件会打开渲染后的预览；可在编辑器工具栏中在 **Preview** 和
+  **Edit** 之间切换。预览会渲染当前草稿。
+- `.pdf` 文件会在编辑器区域的嵌入式 PDF 查看器中打开，支持重新载入和在新标签页中
+  打开。
+- PNG、JPEG、GIF、WebP、BMP、ICO 和 SVG 文件会在图片查看器中打开。
+- Word、Excel 和 PowerPoint 文件会由 Host Office Kit 转换为 PDF，并在嵌入式查看器
+  中预览。
+- **保存**会通过 Host 写回文件，并以读取时的版本进行校验。发生冲突时可选择从磁盘
+  重新载入或覆盖；只读 Session 或可写 Workspace 之外的文件会显示只读横幅。
+- 文件标题栏的查看器菜单会保留内置的 Code、Markdown 和 Plain text 预览，可随时切换
+  回去。
+
+更多用法、安全规则和限制请参见 [docs/DETAIL.md](docs/DETAIL.md)。
+
+## 开发与测试
+
+浏览器客户端使用 esbuild 打包，因此可以携带 CodeMirror 及其语言包，而无需在运行时
+依赖 npm 包：
+
+```sh
+npm install
+npm run build
+```
+
+仓库根目录的 `client.js` 是构建产物；`src/client.js` 是源码。
+
+仓库目前没有自动化测试脚本。构建后可以执行基础语法检查：
+
+```sh
+node --check index.js
+node --check client.js
+node --check src/client.js
+```
+
+## 许可证
+
+MIT。请参见 [LICENSE](./LICENSE)。

@@ -1,8 +1,9 @@
 # dsh-files
+English | [简体中文](./README.zh-CN.md)
 
 File editor for DeepSeek Harness. Its editor opens in the right sidebar, uses the
 built-in workspace file tree for directories, edits text files, and previews
-Markdown.
+Markdown, PDF, images, and Office documents.
 
 Repository: <https://github.com/shaowenchen/dsh-files>
 
@@ -56,9 +57,136 @@ dsh plugin --profile web add github:shaowenchen/dsh-files
 dsh plugin --profile web remove dsh-files
 ```
 
-Requirements: DSH `^0.3.0-rc.4`, Node.js `>= 22`.
+## Requirements
 
-## Development
+- DSH `^0.3.0-rc.4`
+- Node.js `>= 22`
+
+## Configuration
+
+No plugin-specific settings are required. Installing the bundle adds the profile
+entry automatically, and the editor is driven by the selected Workspace and
+browser-stored UI state.
+
+Optional host capabilities:
+
+- ripgrep (`rg`) for file indexing, Quick open, project search, and replace.
+  When it is unavailable, those actions report a clear error.
+- The Host Office Kit for Word, Excel, and PowerPoint previews.
+- A system file manager opener: `xdg-open` or `gio open` on Linux, `open` on
+  macOS, and `explorer.exe` on Windows.
+- Linux Trash, when available, for recoverable file deletion.
+
+Browser state such as the selected Workspace, open tabs, expanded folders, and
+unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
+
+## Usage
+
+### Example workflow
+
+1. Open **File editor** from the left sidebar.
+2. Choose an existing Workspace, or click **Add workspace** and select a project
+   folder.
+3. Expand folders and click a file such as `src/example.ts` or `docs/guide.md`.
+   Text files open in the **Editor**; Markdown files open in a rendered preview
+   and can switch between **Preview** and **Edit**.
+4. Edit the file and press `Ctrl/Cmd+S` to save. If the file changed on disk,
+   choose to reload or overwrite.
+5. Use `Ctrl/Cmd+P` to jump to a file, or `Ctrl/Cmd+Shift+F` to search across the
+   Workspace.
+6. Right-click a folder for **New session here**, **Open in file manager**,
+   recursive expand/collapse, copy/cut/paste, rename, and delete. The toolbar
+   file-manager button opens the current file's folder.
+7. Use the chat panel at the bottom of the preview area to ask about the open
+   file or selected folder.
+
+### Features
+
+- **File editor page**: the left sidebar shows a **File editor** entry. It opens
+  a standalone page with a workspace directory tree on the left and the editor or
+  Markdown preview on the right. The workspace picker, **Add workspace** (folder
+  picker that registers the chosen directory), and refresh sit above the tree on
+  the left; hidden entries are listed like ordinary entries. The editor is
+  independent of Sessions and remembers the last opened Workspace, expanded
+  folders, open tabs, and active file, and confines writes to it.
+- **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
+  multiple cursors, undo/redo, indentation, autocomplete, and find/replace
+  (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
+  buttons; `Ctrl/Cmd+S` saves the active file.
+- **Quick open**: `Ctrl/Cmd+P` (or the search icon) lists workspace files and
+  fuzzy-matches by name or path; Enter opens the selected file.
+- **Search in files**: `Ctrl/Cmd+Shift+F` searches file contents across the
+  Workspace and opens a match at its line. Search supports case sensitivity,
+  whole words, regular expressions, include/exclude globs, ignored files, and
+  replace-all with regex capture references.
+- **File management**: create files and folders, rename or delete files and
+  folders, copy/cut/paste entries, refresh the tree, and copy absolute or relative
+  paths from the right-click menu. Drag a file or folder onto another folder in
+  the tree to move it; moves use rename and fall back to copy-then-delete on
+  filesystems that reject rename/hardlinks. Use the toolbar button or a context
+  menu's **Open in file manager** action to open the active file's folder or the
+  selected folder in the system file manager. New names may contain `/` to create
+  nested paths; copying into a name that already exists produces `name 2.ext`,
+  `name 3.ext`, and so on. The tree uses natural sorting and refreshes
+  automatically when files change on disk; open editors reload clean files and
+  flag dirty ones when their file changes externally.
+- **Tree filter**: the filter field above the tree keeps files whose names contain
+  the query, along with the expanded parent folders needed to show them.
+- **File type icons**: the file tree, tabs, and quick-open results use distinct
+  icons for code, config, Markdown, images, PDF, Office, archives, and other file
+  types instead of one generic file icon.
+- **Tree navigation**: files and folders are always sorted directories-first by
+  natural name order; opening a file reveals its parent folders, and folder
+  context menus can recursively expand or collapse a subtree. Click with
+  `Ctrl/Cmd` to toggle entries, `Shift` to select a range, and use the folder
+  context menu to select all visible entries; copy/cut/delete and dragging act on
+  the selected roots.
+- **Encoding and line endings**: files are read as UTF-8, UTF-8 BOM, UTF-16
+  LE/BE, or detected legacy encodings (for example GBK/GB18030, Big5, Shift JIS,
+  EUC, Windows code pages); saving re-encodes with the detected encoding and the
+  dominant CRLF/LF/CR line ending. The editor toolbar lets you choose the save
+  encoding and line ending, or reload the file with the selected encoding.
+- **Recovery and delete**: unsaved editor drafts are kept in browser storage and
+  restored after a reload; deleting moves files to the Linux Trash when
+  available, closes clean tabs, and keeps dirty tabs so their text can still be
+  saved back. Destructive, discard, and Replace all confirmations use an in-panel
+  dialog instead of `window.confirm`, which browsers or embedded webviews may
+  suppress.
+- **New session from a folder**: right-click a folder (or the Workspace root) and
+  choose **New session here**, use the folder-row quick action, or use the
+  Workspace-header session button. The session is created with that folder as its
+  working directory and attached to the currently opened Workspace; no new
+  Workspace/session directory is created. Its title is based on the directory
+  path relative to the currently opened Workspace: one level uses the name, two
+  levels join with `/` (`a/b`), and deeper paths omit the middle and join the
+  first and last with `...` (`a/b/c/d` becomes `a...d`); collisions add a numeric
+  suffix such as `(2)`.
+- **Inline chat**: the chat panel sits at the bottom of the file preview area,
+  spanning its width. Its target follows the opened file or folder (the file's
+  parent directory is the session working directory). The first message creates a
+  Session in the current Workspace if needed; recent user/assistant text and
+  running state are shown inline while the full session remains available in the
+  session list.
+- The built-in workspace file tree (the folder toggle in a preview header, or the
+  built-in Files page) browses directories.
+- Opening a common text or source file selects the **Editor** viewer, which shows
+  an editable file with `Ctrl/Cmd+S` saving.
+- `.md` / `.markdown` files open in a rendered preview; switch between **Preview**
+  and **Edit** in the editor toolbar. Preview renders the current draft.
+- `.pdf` files open in an embedded PDF viewer in the editor area, with reload and
+  open-in-new-tab actions.
+- PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer.
+- Word, Excel, and PowerPoint files open in an embedded preview converted to PDF
+  by the Host Office Kit.
+- **Save** writes the file back through the Host, guarded by the version that was
+  read. A conflict offers reloading from disk or overwriting, and read-only
+  Sessions or files outside the writable workspace show a read-only banner.
+- The file header's viewer menu keeps the built-in Code, Markdown, and Plain text
+  previews available for switching back.
+
+See [docs/DETAIL.md](docs/DETAIL.md) for usage, safety rules, and limitations.
+
+## Development and testing
 
 The browser client is bundled with esbuild so it can carry CodeMirror and its
 language packages without runtime npm dependencies:
@@ -71,85 +199,15 @@ npm run build
 `client.js` at the repository root is the built artifact; `src/client.js` is the
 source.
 
-## Usage
+There is no automated test script in this repository yet. After building, basic
+syntax checks are available:
 
-- The left sidebar shows a **File editor** entry. It opens a standalone page with a
-  workspace directory tree on the left and the editor or Markdown preview on the
-  right. The workspace picker, **Add workspace** (folder picker that registers the
-  chosen directory), and refresh sit above the tree on the left; hidden entries
-  are listed like ordinary entries. The editor is independent of Sessions,
-  remembers the last opened Workspace, expanded folders, open tabs, and active
-  file, and confines writes to it.
-- **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
-  multiple cursors, undo/redo, indentation, autocomplete, and find/replace
-  (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close buttons;
-  `Ctrl/Cmd+S` saves the active file.
-- **Quick open**: `Ctrl/Cmd+P` (or the search icon) lists workspace files and
-  fuzzy-matches by name or path; Enter opens the selected file.
-- **Search in files**: `Ctrl/Cmd+Shift+F` searches file contents across the
-  Workspace and opens a match at its line. Search supports case sensitivity, whole
-  words, regular expressions, include/exclude globs, ignored files, and replace-all
-  with regex capture references.
-- **File management**: create files and folders, rename or delete files and
-  folders, copy/cut/paste entries, refresh the tree, and copy absolute or relative
-  paths from the right-click menu. Drag a file or folder onto another folder in the
-  tree to move it; moves use rename and fall back to copy-then-delete on
-  filesystems that reject rename/hardlinks. Use the toolbar button or a context
-  menu's **Open in file manager** action to open the active file's folder or the
-  selected folder in the system file manager. New names may contain `/` to create nested paths; copying into a
-  name that already exists produces `name 2.ext`, `name 3.ext`, and so on. The tree
-  uses natural sorting and refreshes automatically when files change on disk; open
-  editors reload clean files and flag dirty ones when their file changes externally.
-- **Tree filter**: the filter field above the tree keeps files whose names contain
-  the query, along with the expanded parent folders needed to show them.
-- **File type icons**: the file tree, tabs, and quick-open results use distinct
-  icons for code, config, Markdown, images, PDF, Office, archives, and other file
-  types instead of one generic file icon.
-- **Tree navigation**: files and folders are always sorted directories-first by
-  natural name order; opening a file reveals its parent folders, and folder context
-  menus can recursively expand or collapse a subtree.
-  Click with `Ctrl/Cmd` to toggle entries, `Shift` to select a range, and use the
-  folder context menu to select all visible entries; copy/cut/delete and dragging
-  act on the selected roots.
-- **Encoding and line endings**: files are read as UTF-8, UTF-8 BOM, UTF-16 LE/BE,
-  or detected legacy encodings (for example GBK/GB18030, Big5, Shift JIS, EUC,
-  Windows code pages); saving re-encodes with the detected encoding and the
-  dominant CRLF/LF/CR line ending. The editor toolbar lets you choose the save
-  encoding and line ending, or reload the file with the selected encoding.
-- **Recovery and delete**: unsaved editor drafts are kept in browser storage and
-  restored after a reload; deleting moves files to the Linux Trash when available,
-  closes clean tabs, and keeps dirty tabs so their text can still be saved back.
-  Destructive and discard confirmations use an in-panel dialog instead of
-  `window.confirm`, which browsers or embedded webviews may suppress.
-- **New session from a folder**: right-click a folder (or the Workspace root) and
-  choose **New session here**, use the folder-row quick action, or use the
-  Workspace-header session button. The session is
-  created with that folder as its working directory and attached to the currently
-  opened Workspace; no new Workspace/session directory is created. Its title is
-  based on the directory path relative to the currently opened Workspace: one
-  level uses the name, two levels join with `/` (`a/b`), and deeper paths omit the
-  middle and join the first and last with `...` (`a/b/c/d` becomes `a...d`);
-  collisions add a numeric suffix such as `(2)`.
-- **Inline chat**: the chat panel sits at the bottom of the file preview area,
-  spanning its width. Its target follows the opened file or folder (the file's
-  parent directory is the session working directory). The first message creates the
-  matching Workspace/session if needed; recent user/assistant text and running state
-  are shown inline while the full session remains available in the session list.
-- The built-in workspace file tree (the folder toggle in a preview header, or the
-  built-in Files page) browses directories.
-- Opening a common text or source file selects the **Editor** viewer, which shows
-  an editable file with `Ctrl/Cmd+S` saving.
-- `.md` / `.markdown` files open in a rendered preview; switch between **Preview**
-  and **Edit** in the editor toolbar. Preview renders the current draft.
-- `.pdf` files open in an embedded PDF viewer in the editor area, with reload and
-  open-in-new-tab actions.
-- PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer.
-- Word, Excel, and PowerPoint files open in an embedded preview converted to PDF by
-  the Host Office Kit.
-- **Save** writes the file back through the Host, guarded by the version that was
-  read. A conflict offers reloading from disk or overwriting, and read-only
-  Sessions or files outside the writable workspace show a read-only banner.
-- The file header's viewer menu keeps the built-in Code, Markdown, and Plain text
-  previews available for switching back.
+```sh
+node --check index.js
+node --check client.js
+node --check src/client.js
+```
 
-See [docs/DETAIL.md](docs/DETAIL.md) for usage, safety rules, and limitations.
+## License
+
+MIT. See [LICENSE](./LICENSE).

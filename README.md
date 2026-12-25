@@ -78,7 +78,8 @@ source.
   right. The workspace picker, **Add workspace** (folder picker that registers the
   chosen directory), and refresh sit above the tree on the left; hidden entries
   are listed like ordinary entries. The editor is independent of Sessions,
-  remembers the last opened Workspace and its open tabs, and confines writes to it.
+  remembers the last opened Workspace, expanded folders, open tabs, and active
+  file, and confines writes to it.
 - **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close buttons;

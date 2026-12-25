@@ -2563,6 +2563,32 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       }
     }
 
+    function expandedStorageKey(workspaceId) {
+      return `dsh.files.expanded.${workspaceId}`
+    }
+
+    function loadStoredExpanded(workspaceId) {
+      try {
+        if (typeof window === 'undefined' || workspaceId === '') return {}
+        const raw = window.localStorage.getItem(expandedStorageKey(workspaceId))
+        if (!raw) return {}
+        const parsed = JSON.parse(raw)
+        const paths = Array.isArray(parsed)
+          ? parsed
+          : (parsed && Array.isArray(parsed.paths) ? parsed.paths : [])
+        const next = {}
+        for (const path of paths) {
+          if (typeof path !== 'string' || path === '' || path.length > 4096) continue
+          if (path.split(/[\\/]/).some(part => part === '' || part === '.' || part === '..')) continue
+          next[path] = true
+          if (Object.keys(next).length >= 200) break
+        }
+        return next
+      } catch {
+        return {}
+      }
+    }
+
     function draftStorageKey(workspaceId, sessionId, path) {
       if (path === '') return ''
       const scope = workspaceId !== ''
@@ -2822,7 +2848,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
           treeGenRef.current += 1
           setTree({})
-          setExpanded({})
           const stored = workspaceId !== '' ? loadStoredTabs(workspaceId) : { paths: [], active: '' }
           const restoredTabs = []
           for (const filePath of stored.paths) {
@@ -2830,6 +2855,18 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             restoredTabs.push({ key: `${workspaceId}:${tabCounterRef.current}`, path: filePath })
           }
           const restoredActive = restoredTabs.find(tab => tab.path === stored.active) || restoredTabs[0]
+          const restoredExpanded = workspaceId !== '' ? loadStoredExpanded(workspaceId) : {}
+          if (restoredActive) {
+            const parent = parentDirOf(restoredActive.path)
+            if (parent !== '') {
+              let current = ''
+              for (const part of parent.split('/')) {
+                current = current === '' ? part : current + '/' + part
+                restoredExpanded[current] = true
+              }
+            }
+          }
+          setExpanded(restoredExpanded)
           setTabs(restoredTabs)
           tabsRef.current = restoredTabs
           setActiveTabKey(restoredActive ? restoredActive.key : '')
@@ -2857,8 +2894,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setSearchError('')
           setSearchSelected(0)
           setTreeFilter('')
-          setChatDir('')
-          setChatLabel('')
+          setChatDir(restoredActive ? parentDirOf(restoredActive.path) : '')
+          setChatLabel(restoredActive ? restoredActive.path : '')
           const emptyTreeSelection = new Set()
           treeSelectionRef.current = emptyTreeSelection
           setTreeSelection(emptyTreeSelection)
@@ -2875,7 +2912,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           searchGenRef.current += 1
           dragSourceRef.current = null
           setDragTarget(null)
-          if (workspaceId !== '') void loadDir('')
+          if (workspaceId !== '') {
+            void loadDir('')
+            for (const dir of Object.keys(restoredExpanded)) void loadDir(dir)
+          }
         }, [workspaceId, loadDir])
 
         const chatTargetKey = `${workspaceId}\u0000${chatDir}`
@@ -2988,6 +3028,19 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             // Storage may be unavailable; tabs still live for this mount.
           }
         }, [workspaceId, tabsWorkspaceId, tabs, activeTabKey])
+
+        useEffect(() => {
+          if (workspaceId === '' || tabsWorkspaceId !== workspaceId) return
+          try {
+            if (typeof window === 'undefined') return
+            const paths = Object.keys(expanded)
+              .filter(path => path !== '')
+              .slice(0, 200)
+            window.localStorage.setItem(expandedStorageKey(workspaceId), JSON.stringify({ paths }))
+          } catch {
+            // Storage may be unavailable; expanded state still lives for this mount.
+          }
+        }, [workspaceId, tabsWorkspaceId, expanded])
 
         useEffect(() => () => {
           if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)

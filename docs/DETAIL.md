@@ -10,9 +10,10 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   ordinary entries. Adding one
   picks a directory through the host folder picker and registers the Workspace.
   Expand folders and click a file to open it. The page is independent of Sessions:
-  switching workspaces only changes the opened folder, and the last opened Workspace
-  and its open tabs are remembered in browser storage. Selecting another file or
-  workspace asks before discarding unsaved edits.
+  switching workspaces only changes the opened folder, and the last opened
+  Workspace, expanded folders, open tabs, active file, and chat target are
+  remembered in browser storage. Selecting another file or workspace asks before
+  discarding unsaved edits.
 - **Directory browsing** uses the existing workspace file tree. Open it with the folder toggle in a file preview header, or open the built-in Files page. Clicking a file in the tree opens it in the current pane.
 - **Editing** uses CodeMirror 6 with syntax highlighting, line numbers, bracket matching, multiple cursors, undo/redo, indentation, autocomplete, and find/replace (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close buttons; each tab preserves its editor and undo state. `Ctrl/Cmd+S` saves the active file.
 - **Quick open** — `Ctrl/Cmd+P` (or the search icon in the Workspace header) fetches and caches the Workspace file list from the Host, then fuzzy-matches it as a case-insensitive subsequence with word-boundary, filename, density, and path-length scoring; per-file folded character arrays are prepared once and query scoring is deferred so typing stays responsive. Enter opens the selected file.

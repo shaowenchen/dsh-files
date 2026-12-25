@@ -77,7 +77,9 @@ import { go } from '@codemirror/lang-go'
         loading: '正在读取文件…',
         mode: '视图模式',
         readonly: '只读：',
-        confirmDiscard: '有未保存的修改，重新载入会丢弃这些修改。继续吗？',
+        confirmDiscard: '有未保存的修改，继续操作会丢弃这些修改。继续吗？',
+        unsavedChangesTitle: '未保存的修改',
+        discardChanges: '放弃修改',
         reload: '重新载入',
         reloadFromDisk: '从磁盘重新载入',
         overwrite: '覆盖保存',
@@ -186,7 +188,8 @@ import { go } from '@codemirror/lang-go'
         'panel.refreshDir': '刷新目录',
         'panel.renamePrompt': '新文件名',
         'panel.newFilePrompt': '文件名',
-        'panel.deleteConfirm': '确定删除',
+        'panel.deleteConfirmOne': '确定删除 {name}？',
+        'panel.deleteConfirmMany': '确定删除选中的 {count} 项？',
         'panel.movedToTrash': '已移到回收站',
         'panel.deleted': '已删除',
         'panel.invalidName': '名称不能为空，也不能包含 / 或 \\',
@@ -212,7 +215,9 @@ import { go } from '@codemirror/lang-go'
         loading: 'Loading file…',
         mode: 'View mode',
         readonly: 'Read-only: ',
-        confirmDiscard: 'You have unsaved changes. Reloading discards them. Continue?',
+        confirmDiscard: 'You have unsaved changes. Continuing discards them. Continue?',
+        unsavedChangesTitle: 'Unsaved changes',
+        discardChanges: 'Discard changes',
         reload: 'Reload',
         reloadFromDisk: 'Reload from disk',
         overwrite: 'Overwrite',
@@ -321,7 +326,8 @@ import { go } from '@codemirror/lang-go'
         'panel.refreshDir': 'Refresh folder',
         'panel.renamePrompt': 'New file name',
         'panel.newFilePrompt': 'File name',
-        'panel.deleteConfirm': 'Delete',
+        'panel.deleteConfirmOne': 'Delete {name}?',
+        'panel.deleteConfirmMany': 'Delete {count} selected items?',
         'panel.movedToTrash': 'Moved to Trash',
         'panel.deleted': 'Deleted',
         'panel.invalidName': 'A name cannot be empty or contain / or \\',
@@ -478,6 +484,9 @@ a.dsh-files-btn-ghost { text-decoration: none; }
 .dsh-files-dialog-input { width: 100%; height: 34px; box-sizing: border-box; padding: 0 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; outline: none; }
 .dsh-files-dialog-input:focus-visible { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
 .dsh-files-dialog-error { color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 18px; }
+.dsh-files-confirm-message { color: var(--dsw-alias-label-secondary); font-size: 12.5px; line-height: 19px; overflow-wrap: anywhere; }
+.dsh-files-save.dsh-files-btn-danger { background: var(--dsw-alias-state-error-primary); }
+.dsh-files-save.dsh-files-btn-danger:hover:not(:disabled) { background: var(--dsw-alias-state-error-primary); opacity: .9; }
 .dsh-files-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .dsh-files-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-pane { display: flex; flex: 1; min-height: 0; min-width: 0; }
@@ -1144,6 +1153,92 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       ])
     }
 
+    function ConfirmDialog({ title, message, confirmLabel, cancelLabel, danger, onConfirm, onCancel }) {
+      return h('div', {
+        className: 'dsh-files-dialog-layer',
+        role: 'presentation',
+        onMouseDown: onCancel,
+      }, h('div', {
+        className: 'dsh-files-dialog',
+        role: 'alertdialog',
+        'aria-modal': true,
+        'aria-label': title,
+        onMouseDown: event => event.stopPropagation(),
+      }, [
+        h('div', { key: 'title', className: 'dsh-files-dialog-title' }, title),
+        h('div', { key: 'message', className: 'dsh-files-confirm-message' }, message),
+        h('div', { key: 'actions', className: 'dsh-files-dialog-actions' }, [
+          h('button', {
+            key: 'cancel',
+            type: 'button',
+            className: 'dsh-files-btn-ghost',
+            autoFocus: true,
+            onClick: onCancel,
+          }, cancelLabel),
+          h('button', {
+            key: 'confirm',
+            type: 'button',
+            className: danger ? 'dsh-files-save dsh-files-btn-danger' : 'dsh-files-save',
+            onClick: onConfirm,
+          }, confirmLabel),
+        ]),
+      ]))
+    }
+
+    function useConfirmDialog(t) {
+      const [state, setState] = useState(null)
+      const resolverRef = useRef(null)
+      const settle = useCallback((value) => {
+        const resolve = resolverRef.current
+        resolverRef.current = null
+        setState(null)
+        if (resolve) resolve(value)
+      }, [])
+      const askConfirm = useCallback((message, options = {}) => {
+        if (resolverRef.current) {
+          const previous = resolverRef.current
+          resolverRef.current = null
+          previous(false)
+        }
+        return new Promise((resolve) => {
+          resolverRef.current = resolve
+          setState({
+            title: options.title || t('confirm'),
+            message,
+            confirmLabel: options.confirmLabel || t('confirm'),
+            cancelLabel: options.cancelLabel || t('cancel'),
+            danger: options.danger === true,
+          })
+        })
+      }, [t])
+      useEffect(() => () => {
+        const resolve = resolverRef.current
+        resolverRef.current = null
+        if (resolve) resolve(false)
+      }, [])
+      useEffect(() => {
+        if (state === null) return undefined
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            settle(false)
+          }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [state, settle])
+      return {
+        askConfirm,
+        pending: state !== null,
+        dialog: state === null ? null : h(ConfirmDialog, {
+          key: 'confirm-dialog',
+          ...state,
+          onConfirm: () => settle(true),
+          onCancel: () => settle(false),
+        }),
+      }
+    }
+
     const editorHighlightStyle = HighlightStyle.define([
       { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.operatorKeyword, tags.moduleKeyword], color: 'var(--dsh-files-syntax-keyword)' },
       { tag: [tags.string, tags.regexp], color: 'var(--dsh-files-syntax-string)' },
@@ -1506,6 +1601,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           externalToken = 0,
         } = props
         const isMarkdown = /\.(md|markdown)$/i.test(path)
+        const { askConfirm, dialog: confirmDialog } = useConfirmDialog(t)
 
         const rendererRef = useRef(renderer)
         rendererRef.current = renderer
@@ -1791,20 +1887,26 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (textareaRef.current) textareaRef.current.focus()
         }, [mode])
 
-        const reloadFromDisk = useCallback(() => {
-          if (dirtyRef.current && !window.confirm(t('confirmDiscard'))) return
+        const reloadFromDisk = useCallback(async () => {
+          if (dirtyRef.current && !(await askConfirm(t('confirmDiscard'), {
+            title: t('unsavedChangesTitle'),
+            confirmLabel: t('discardChanges'),
+          }))) return
           if (rendererRef.current && typeof rendererRef.current.reload === 'function') {
             forceReloadRef.current = true
             rendererRef.current.reload()
           } else {
             loadFromDisk(true)
           }
-        }, [loadFromDisk, t])
+        }, [askConfirm, loadFromDisk, t])
 
-        const reopenWithEncoding = useCallback((nextEncoding) => {
-          if (dirtyRef.current && !window.confirm(t('confirmDiscard'))) return
+        const reopenWithEncoding = useCallback(async (nextEncoding) => {
+          if (dirtyRef.current && !(await askConfirm(t('confirmDiscard'), {
+            title: t('unsavedChangesTitle'),
+            confirmLabel: t('discardChanges'),
+          }))) return
           loadFromDisk(true, nextEncoding)
-        }, [loadFromDisk, t])
+        }, [askConfirm, loadFromDisk, t])
 
         const retry = useCallback(() => {
           if (rendererRef.current && typeof rendererRef.current.reload === 'function') {
@@ -2099,6 +2201,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           toolbar,
           ...banners,
           h('div', { key: 'body', style: { display: 'flex', flex: 1, minHeight: 0 } }, body),
+          confirmDialog,
         ])
       }
     }
@@ -2654,6 +2757,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           sessionsService,
           uiConversationService,
         } = props
+        const { askConfirm, dialog: confirmDialog } = useConfirmDialog(t)
+        const confirmDiscard = useCallback(() => askConfirm(t('confirmDiscard'), {
+          title: t('unsavedChangesTitle'),
+          confirmLabel: t('discardChanges'),
+        }), [askConfirm, t])
         const workspaceSnapshot = useWorkspaces(state => state)
         const workspaces = workspaceSnapshot.items
         const workspacesReady = workspaceSnapshot.phase === 'ready'
@@ -3180,11 +3288,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           || tab.path.startsWith(prefix + '/')
         ) && dirtyMapRef.current[tab.key] === true)
 
-        const closeTab = useCallback((key) => {
+        const closeTab = useCallback(async (key) => {
           const oldTabs = tabsRef.current
           const index = oldTabs.findIndex(tab => tab.key === key)
           if (index === -1) return
-          if (dirtyMapRef.current[key] && !window.confirm(t('confirmDiscard'))) return
+          if (dirtyMapRef.current[key] && !(await confirmDiscard())) return
           clearStoredDraft(workspaceId, '', oldTabs[index].path)
           const remaining = oldTabs.filter(tab => tab.key !== key)
           tabsRef.current = remaining
@@ -3199,7 +3307,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             const next = remaining[Math.min(index, remaining.length - 1)]
             setActiveTabKey(next ? next.key : '')
           }
-        }, [workspaceId, activeTabKey, t])
+        }, [workspaceId, activeTabKey, confirmDiscard])
 
         const remapTabs = (oldPath, newPath) => {
           const oldTabs = tabsRef.current
@@ -3251,15 +3359,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }
 
-        const selectWorkspace = (nextId) => {
+        const selectWorkspace = async (nextId) => {
           if (nextId === workspaceId) return
-          if (anyDirty() && !window.confirm(t('confirmDiscard'))) return
+          if (anyDirty() && !(await confirmDiscard())) return
           setWorkspaceId(nextId)
         }
 
         const handleAddWorkspace = async () => {
           if (adding || typeof addWorkspace !== 'function') return
-          if (anyDirty() && !window.confirm(t('confirmDiscard'))) return
+          if (anyDirty() && !(await confirmDiscard())) return
           setAdding(true)
           setPanelError('')
           try {
@@ -3274,7 +3382,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         const createSessionInDir = async (dir) => {
           if (workspaceId === '') return
-          if (typeof openSession === 'function' && anyDirty() && !window.confirm(t('confirmDiscard'))) return
+          if (typeof openSession === 'function' && anyDirty() && !(await confirmDiscard())) return
           setPanelError('')
           try {
             const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: dir })
@@ -3310,8 +3418,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           return data.sessionId
         }, [workspaceId, chatDir, t, sessionsService])
 
-        const handleBack = () => {
-          if (anyDirty() && !window.confirm(t('confirmDiscard'))) return
+        const handleBack = async () => {
+          if (anyDirty() && !(await confirmDiscard())) return
           if (typeof onBack === 'function') onBack()
         }
 
@@ -3400,7 +3508,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             return
           }
           const affected = tabsRef.current.filter(tab => tab.path === targetPath || tab.path.startsWith(targetPath + '/'))
-          if (affected.some(tab => dirtyMapRef.current[tab.key]) && !window.confirm(t('confirmDiscard'))) return
+          if (affected.some(tab => dirtyMapRef.current[tab.key]) && !(await confirmDiscard())) return
           const dir = parentDirOf(targetPath)
           const toPath = dir === '' ? nextName : dir + '/' + nextName
           setPanelError('')
@@ -3425,9 +3533,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             : [targetPath]
           if (targets.length === 0) return
           const prompt = targets.length > 1
-            ? `${t('panel.deleteConfirm')} ${targets.length} ?`
-            : `${t('panel.deleteConfirm')} ${baseNameOf(targets[0])} ?`
-          if (!window.confirm(prompt)) return
+            ? t('panel.deleteConfirmMany').replace('{count}', String(targets.length))
+            : t('panel.deleteConfirmOne').replace('{name}', baseNameOf(targets[0]))
+          if (!(await askConfirm(prompt, {
+            title: t('panel.delete'),
+            confirmLabel: t('panel.delete'),
+            danger: true,
+          }))) return
           setPanelError('')
           let trashedCount = 0
           let deletedCount = 0
@@ -3516,7 +3628,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               if (mode === 'cut' && targetPath === source) continue
               if (mode === 'cut') {
                 const affected = dirtyTabsUnder(source)
-                if (affected.length > 0 && !window.confirm(t('confirmDiscard'))) continue
+                if (affected.length > 0 && !(await confirmDiscard())) continue
                 await postJson(RENAME_ENDPOINT, { workspaceId, from: source, to: targetPath })
                 remapTabs(source, targetPath)
                 remapTreeSelection(source, targetPath)
@@ -3571,7 +3683,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               const targetPath = dir === '' ? baseNameOf(source) : dir + '/' + baseNameOf(source)
               if (targetPath === source) continue
               const affected = dirtyTabsUnder(source)
-              if (affected.length > 0 && !window.confirm(t('confirmDiscard'))) continue
+              if (affected.length > 0 && !(await confirmDiscard())) continue
               await postJson(RENAME_ENDPOINT, { workspaceId, from: source, to: targetPath })
               remapTabs(source, targetPath)
               setTree(previous => remapPathKeys(previous, source, targetPath))
@@ -4834,6 +4946,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           dialogLayer,
           quickOpenLayer,
           searchLayer,
+          confirmDialog,
         ])
       }
     }

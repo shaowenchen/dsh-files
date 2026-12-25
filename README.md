@@ -119,6 +119,8 @@ source.
 - **Recovery and delete**: unsaved editor drafts are kept in browser storage and
   restored after a reload; deleting moves files to the Linux Trash when available,
   closes clean tabs, and keeps dirty tabs so their text can still be saved back.
+  Destructive and discard confirmations use an in-panel dialog instead of
+  `window.confirm`, which browsers or embedded webviews may suppress.
 - **New session from a folder**: right-click a folder (or the Workspace root) and
   choose **New session here**, use the folder-row quick action, or use the
   Workspace-header session button. The session is

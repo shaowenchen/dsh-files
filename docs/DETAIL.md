@@ -33,11 +33,11 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   row, or use the session button in the Workspace header. The Host resolves the Workspace for that exact directory (creating and
   persisting one if none exists, and reusing the opened Workspace for its root),
   creates a session whose working directory is that folder, attaches it to that
-  Workspace, renames it, and the Client opens it. The title starts as the folder
-  name; when it collides with an existing session title, parent folder names are
-  prepended one at a time (`parent/name`, then `grandparent/parent/name`, and so on)
-  until the title is unique, with a numeric suffix only if the filesystem root is
-  reached.
+  Workspace, renames it, and the Client opens it. The title is derived from the
+  selected directory relative to the currently opened Workspace: the Workspace root
+  uses the root folder name, a single-level folder uses its name, and a multi-level
+  path uses its first and last folder names (`a/b/c` becomes `a/c`). If that title
+  is already in use, a numeric suffix such as `(2)` is appended.
 - **Inline chat** — the chat panel sits at the bottom of the file preview area and
   spans its width; it targets the opened file's parent directory or the clicked
   folder and the header shows the active path.

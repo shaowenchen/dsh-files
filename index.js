@@ -1575,22 +1575,16 @@ async function handleReplace(ctx, request) {
   })
 }
 
-function uniqueSessionTitle(directory, usedTitles, fallbackName) {
-  const base = basename(directory) || fallbackName || 'session'
-  let candidate = base
-  let current = directory
-  while (usedTitles.has(candidate)) {
-    const parent = dirname(current)
-    if (parent === current) break
-    const parentName = basename(parent)
-    if (parentName !== '') {
-      const next = `${parentName}/${candidate}`
-      if (Buffer.byteLength(next, 'utf8') > 160) break
-      candidate = next
-    }
-    current = parent
-  }
-  if (!usedTitles.has(candidate)) return candidate
+function uniqueSessionTitle(relativeDirectory, usedTitles, fallbackName) {
+  const parts = typeof relativeDirectory === 'string'
+    ? relativeDirectory.split(/[\\/]/).filter(Boolean)
+    : []
+  const base = parts.length === 0
+    ? (fallbackName || 'session')
+    : parts.length === 1
+      ? parts[0]
+      : `${parts[0]}/${parts[parts.length - 1]}`
+  if (!usedTitles.has(base)) return base
   let index = 2
   let numbered = `${base} (${index})`
   while (usedTitles.has(numbered)) {
@@ -1663,7 +1657,8 @@ async function handleCreateSession(ctx, request) {
     return failure(500, 'session-list-failed', error instanceof Error ? error.message : String(error))
   }
 
-  const title = uniqueSessionTitle(directory, usedTitles, basename(targetWorkspace.path))
+  const relativeDirectory = relative(root, directory).split(sep).join('/')
+  const title = uniqueSessionTitle(relativeDirectory, usedTitles, basename(root))
   let sessionId
   try {
     const created = await ctx.sessionController.create({ cwd: directory })

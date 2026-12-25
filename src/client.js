@@ -188,6 +188,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatFileContext': '当前打开的文件',
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
+        'panel.openSession': '打开会话',
         'panel.openInFileManager': '在文件管理器中打开',
         'panel.sessionCreated': '已创建会话',
         'panel.sessionReused': '已复用已有会话',
@@ -339,6 +340,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatFileContext': 'Open file',
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
+        'panel.openSession': 'Open session',
         'panel.openInFileManager': 'Open in file manager',
         'panel.sessionCreated': 'Session created',
         'panel.sessionReused': 'Reused existing session',
@@ -3198,8 +3200,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           openSession,
           sessionsService,
           uiConversationService,
-          renderFactorySlot,
-          SessionProvider,
           lockedSessionId = '',
           lockedRootPath = '',
           composerOverlay = false,
@@ -4732,6 +4732,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           t,
         ])
 
+        const sessionTargetDir = activePath !== '' ? parentDirOf(activePath) : chatDir
         const header = h('header', { key: 'header', className: 'dsh-files-panel-header' }, [
           onBack
             ? h('button', {
@@ -4845,7 +4846,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   title: t('panel.newSessionHere'),
                   'aria-label': t('panel.newSessionHere'),
                   onClick: () => {
-                    void createSessionInDir('')
+                    void createSessionInDir(sessionTargetDir)
                   },
                 }, h(IconSession, { size: 15 })),
               h('button', {
@@ -4967,7 +4968,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 event.preventDefault()
                 event.stopPropagation()
                 const width = 220
-                const height = 232
+                const height = 270
                 const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
                 const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
                 setMenu(null)
@@ -5036,24 +5037,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             h('div', { key: 'panes', className: 'dsh-files-panes' }, panes),
           ])
         }
-        if (locked || workspaceId === '' || workspaces.length === 0) return preview
-        return h('div', { className: 'dsh-files-preview-area' }, [
-          h('div', { key: 'preview-content', className: 'dsh-files-preview-content' }, preview),
-          h(ChatPanel, {
-            key: 'chat',
-            t,
-            workspaceId,
-            workspaceRoot: rootPath,
-            chatDir,
-            chatLabel,
-            sessionId: chatSessionId,
-            sessionsService,
-            uiConversationService,
-            ensureSession: ensureChatSession,
-            renderFactorySlot,
-            SessionProvider,
-          }),
-        ])
+        return preview
         }, [
           workspaces.length,
           locked,
@@ -5067,14 +5051,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           stableOpenProjectSearch,
           setTabDirty,
           closeTab,
-          chatDir,
-          chatLabel,
-          chatSessionId,
-          sessionsService,
-          uiConversationService,
-          ensureChatSession,
-          renderFactorySlot,
-          SessionProvider,
         ])
 
         const content = h('div', { key: 'content', className: 'dsh-files-panel-body' }, [
@@ -5229,6 +5205,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               style: { left: tabMenu.x, top: tabMenu.y },
               onMouseDown: event => event.stopPropagation(),
             }, [
+              addTabItem('open-session', t('panel.openSession'), () => {
+                void createSessionInDir(parentDirOf(tab.path))
+              }),
               addTabItem('reload', t('panel.reloadTab'), reloadTab),
               h('div', { key: 'sep-close', className: 'dsh-files-menu-sep' }),
               addTabItem('close', t('panel.closeTab'), () => {
@@ -5645,9 +5624,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           name: 'main',
           key: PLUGIN_ID,
           locale: NS,
-          children: {
-            'dsh-files.chat-session': { kind: 'single', scope: 'session' },
-          },
         }, props => h(EditorPanel, {
           ...props,
           onBack: canGoBack ? goBack : undefined,

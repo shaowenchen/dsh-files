@@ -15,7 +15,7 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   remembered in browser storage. Selecting another file or workspace asks before
   discarding unsaved edits.
 - **Directory browsing** uses the existing workspace file tree. Open it with the folder toggle in a file preview header, or open the built-in Files page. Clicking a file in the tree opens it in the current pane.
-- **Session file editor** — the Session view tabs include a **Files** tab, and the right sidebar guide offers the same **File editor** page scoped to the current Session. It reuses the tree, editor, previews, search, and file operations with the Session's working directory as the fixed root; the Workspace picker, Add workspace, new-Session actions, and inline chat are hidden, so the directory cannot be switched. Tab, expanded-folder, and draft state is stored per Session.
+- **Session file editor** — the Session view tabs include a **Files** tab, and the right sidebar guide offers the same **File editor** page scoped to the current Session. It reuses the tree, editor, previews, search, and file operations with the Session's working directory as the fixed root; the Workspace picker, Add workspace, and new-Session actions are hidden, so the directory cannot be switched. Tab, expanded-folder, and draft state is stored per Session; chat stays in the native Session view.
 - **Editing** uses CodeMirror 6 with syntax highlighting, line numbers, bracket matching, multiple cursors, undo/redo, indentation, autocomplete, and find/replace (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close buttons; each tab preserves its editor and undo state. `Ctrl/Cmd+S` saves the active file; content edits also auto-save once per second while dirty.
 - **Minimap** — text previews and the code editor render a compact minimap on the right side of the file pane. Clicking or dragging it, or using the mouse wheel, arrow keys, Page Up/Page Down, Home, or End, scrolls the active viewport quickly.
 - **Tab actions** — right-click an open file tab for **Reload tab**, **Close tab**, **Close other tabs**, **Close tabs to the right**, and **Close all tabs**; closing dirty tabs uses the in-panel confirmation.
@@ -47,16 +47,12 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   its name, two levels join with `/` (`a/b`), and deeper paths omit the middle and
   join the first and last with `...` (`a/b/c/d` becomes `a...d`). No numeric
   collision suffix is appended.
-- **Inline chat** — the chat panel sits at the bottom of the file preview area and
-  spans its width; drag its top edge to resize it, with the height remembered in
-  browser storage. It targets the opened file's parent directory or the clicked
-  folder and the header shows the active path. The panel embeds the native DSH
-  `conversation.content` view and composer through the shared session provider,
-  retaining the target Session with the conversation facet. The matching directory
-  Session is reused or created automatically through `/api/dsh-files/session`, so
-  the native transcript, running state, attachments, model/access controls, and
-  composer are available inline; the full Session remains available in the
-  Workspace tree.
+- **Open session** — the Session button above the tree targets the active file's
+  parent directory, the clicked folder, or the Workspace root, resolves the
+  matching directory Session through `/api/dsh-files/session` (reusing or creating
+  it), and navigates to that Session. A file tab's context menu also offers
+  **Open session** for that file's folder. The plugin does not embed chat; chat
+  happens in the native Session view.
 - **Saving** posts the full text to the Host. The Host resolves the Session workspace, checks that the target stays inside the writable workspace or an allowed extra writable root, refuses writes in a read-only Session, and replaces the file only if its version still matches the version that was read. A conflict is shown with reload and overwrite choices. The read response reports whether the file can be saved, so a read-only or outside-workspace file shows a read-only banner and cannot be edited in place. Reads use byte-level decoding: UTF-8/UTF-8 BOM, UTF-16 LE/BE, or a detected legacy encoding via `chardet`/`iconv-lite`; the editor works on LF-normalized text, and saves re-encode bytes with the selected encoding and line ending. The toolbar encoding/line-ending selectors mark the document dirty and save with the chosen format; the reload button reinterprets the file with the selected encoding. Unrepresentable text is refused instead of being silently replaced.
 - **Viewer choice** stays available: use the file header's viewer menu to switch to the built-in Code, Markdown, or Plain text preview at any time.
 

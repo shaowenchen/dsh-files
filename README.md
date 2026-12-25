@@ -97,8 +97,9 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
 6. Right-click a folder for **New session here**, **Open in file manager**,
    recursive expand/collapse, copy/cut/paste, rename, and delete. The toolbar
    file-manager button opens the current file's folder.
-7. Use the chat panel at the bottom of the preview area to ask about the open
-   file or selected folder.
+7. Use the Session button above the file tree or a file tab's **Open session**
+   action to create or reuse the directory Session and jump to it; chat continues
+   in the native Session view.
 
 ### Features
 
@@ -112,8 +113,8 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
 - **Session file editor**: the Session view tabs include a **Files** tab, and the
   right sidebar guide offers the same **File editor** page. It browses, previews,
   and edits files under the Session's working directory with the Workspace
-  picker, **Add workspace**, new Session actions, and inline chat hidden, so the
-  directory cannot be switched.
+  picker, **Add workspace**, and new Session actions hidden, so the directory
+  cannot be switched; chat stays in the native Session view.
 - **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
@@ -178,13 +179,11 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   opened Workspace: one level uses the name, two levels join with `/` (`a/b`), and
   deeper paths omit the middle and join the first and last with `...` (`a/b/c/d`
   becomes `a...d`); no numeric collision suffix is added.
-- **Inline chat**: the chat panel sits at the bottom of the file preview area,
-  spanning its width. Drag its top edge to resize it; the height is remembered in
-  browser storage. It embeds the native DSH Conversation view and composer for the
-  target Session. Its target follows the opened file or folder (the file's parent
-  directory is the session working directory); the matching directory Session is
-  reused or created automatically. The full Session remains available in the
-  session list.
+- **Open session**: the Session button above the tree targets the active file's
+  parent folder, the clicked folder, or the Workspace root, creates or reuses the
+  matching directory Session, and navigates to it. Each file tab's context menu
+  also offers **Open session** for that file's folder; chat happens in the native
+  Session view, not inline in the plugin.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.
 - Opening a common text or source file selects the **Editor** viewer, which shows

@@ -56,6 +56,7 @@ import { go } from '@codemirror/lang-go'
     ]
     const WORKSPACE_STORAGE_KEY = 'dsh.files.workspaceId'
     const CHAT_HEIGHT_STORAGE_KEY = 'dsh.files.chatHeight'
+    const OUTLINE_HEIGHT_STORAGE_KEY = 'dsh.files.outlineHeight'
 
     const EDITOR_EXTENSIONS = [
       'md', 'markdown', 'txt', 'text', 'log',
@@ -189,6 +190,9 @@ import { go } from '@codemirror/lang-go'
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
         'panel.outline': '标题',
+        'panel.fullscreen': '全屏编辑',
+        'panel.exitFullscreen': '退出全屏',
+        'panel.outlineResize': '调整大纲高度',
         'panel.openSession': '打开会话',
         'panel.openInFileManager': '在文件管理器中打开',
         'panel.sessionCreated': '已创建会话',
@@ -342,6 +346,9 @@ import { go } from '@codemirror/lang-go'
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
         'panel.outline': 'Outline',
+        'panel.fullscreen': 'Fullscreen editor',
+        'panel.exitFullscreen': 'Exit fullscreen',
+        'panel.outlineResize': 'Resize outline',
         'panel.openSession': 'Open session',
         'panel.openInFileManager': 'Open in file manager',
         'panel.sessionCreated': 'Session created',
@@ -451,6 +458,13 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-status-panel button:hover { background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-panel { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font-family: var(--dsw-font-family, inherit); font-size: 13px; }
 .dsh-files-conversation-view { isolation: isolate; padding-bottom: calc(var(--dsh-composer-height, 152px) + 8px); }
+.dsh-files-panel[data-immersive="true"] { position: relative; }
+.dsh-files-panel[data-immersive="true"] .dsh-files-left,
+.dsh-files-panel[data-immersive="true"] .dsh-files-panel-header { display: none; }
+.dsh-files-panel[data-immersive="true"].dsh-files-conversation-view { padding-bottom: 0; }
+.dsh-files-panel[data-immersive="true"] .dsh-files-tabs { padding-right: 42px; }
+.dsh-files-immersive-exit { position: absolute; top: 6px; right: 8px; z-index: 40; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
+.dsh-files-immersive-exit:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-files-panel-header { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; height: 44px; padding: 0 12px; border-bottom: .5px solid var(--dsw-alias-border-l2); }
 .dsh-files-panel-heading { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dsw-alias-label-primary); }
 .dsh-files-panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
@@ -485,7 +499,11 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-left-meta { display: flex; align-items: center; gap: 4px; min-width: 0; height: 26px; }
 .dsh-files-left-path { flex: 1; min-width: 0; padding-left: 2px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dsh-files-tree { flex: 1; min-height: 0; overflow: auto; box-sizing: border-box; padding: 4px; }
-.dsh-files-outline { display: flex; flex-direction: column; flex: 0 0 auto; max-height: 38%; min-height: 0; box-sizing: border-box; border-top: .5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-outline { position: relative; display: flex; flex-direction: column; flex: 0 0 auto; max-height: 38%; min-height: 0; box-sizing: border-box; border-top: .5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-outline-resizer { position: absolute; z-index: 2; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; }
+.dsh-files-outline-resizer::after { content: ''; position: absolute; left: 50%; top: 2px; width: 36px; height: 2px; border-radius: 999px; transform: translateX(-50%); background: var(--dsw-alias-border-l2); opacity: .85; transition: background .12s ease, opacity .12s ease; }
+.dsh-files-outline-resizer:hover::after, .dsh-files-outline-resizer:focus-visible::after { background: var(--dsw-alias-state-business-primary); opacity: 1; }
+.dsh-files-outline-resizer:focus-visible { outline: none; }
 .dsh-files-outline-head { display: flex; align-items: center; gap: 6px; flex: none; padding: 8px 12px 4px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
 .dsh-files-outline-mark { color: var(--dsw-alias-label-tertiary); font-weight: 600; }
 .dsh-files-outline-list { flex: 1; min-height: 0; overflow: auto; padding: 0 4px 6px; scrollbar-width: thin; }
@@ -1149,6 +1167,38 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           strokeLinecap: 'round',
         }),
       ])
+    }
+
+    function IconFullscreen({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconExitFullscreen({ size = 16 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }))
     }
 
     function IconChevron({ size = 12 }) {
@@ -3390,7 +3440,19 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [chatLabel, setChatLabel] = useState('')
         const [chatSessionId, setChatSessionId] = useState('')
         const [outlineByTab, setOutlineByTab] = useState({})
+        const [outlineHeight, setOutlineHeight] = useState(() => {
+          try {
+            if (typeof window === 'undefined') return null
+            const raw = window.localStorage.getItem(OUTLINE_HEIGHT_STORAGE_KEY)
+            if (raw === null) return null
+            const parsed = Number(raw)
+            return Number.isFinite(parsed) && parsed >= 80 ? Math.round(parsed) : null
+          } catch {
+            return null
+          }
+        })
         const [headingTarget, setHeadingTarget] = useState(null)
+        const [immersive, setImmersive] = useState(false)
         const [dragTarget, setDragTarget] = useState(null)
         const tabsRef = useRef([])
         tabsRef.current = tabs
@@ -3401,10 +3463,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const treeSelectionRef = useRef(treeSelection)
         treeSelectionRef.current = treeSelection
         const treeAnchorRef = useRef(null)
+        const outlinePanelRef = useRef(null)
+        const outlineResizeDragRef = useRef(null)
         const visiblePathsRef = useRef([])
         const chatSessionsRef = useRef(new Map())
         const chatTargetKeyRef = useRef('')
         const headingTokenRef = useRef(0)
+        const panelRef = useRef(null)
         const expandedRef = useRef(expanded)
         expandedRef.current = expanded
         const dragTargetRef = useRef(dragTarget)
@@ -3427,6 +3492,87 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             return { ...previous, [tabKey]: outline }
           })
         }, [])
+        useEffect(() => {
+          if (outlineHeight === null) return
+          try {
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(OUTLINE_HEIGHT_STORAGE_KEY, String(outlineHeight))
+            }
+          } catch {
+            // Storage may be unavailable; the height still applies for this mount.
+          }
+        }, [outlineHeight])
+        const toggleImmersive = useCallback(async () => {
+          const panel = panelRef.current
+          if (immersive) {
+            setImmersive(false)
+            if (
+              typeof document !== 'undefined'
+              && document.fullscreenElement
+              && typeof document.exitFullscreen === 'function'
+            ) {
+              try {
+                await document.exitFullscreen()
+              } catch {
+                // Fullscreen state is best effort.
+              }
+            }
+            return
+          }
+          setImmersive(true)
+          if (
+            typeof document !== 'undefined'
+            && panel
+            && !document.fullscreenElement
+            && typeof panel.requestFullscreen === 'function'
+          ) {
+            try {
+              await panel.requestFullscreen()
+            } catch {
+              // Keep the in-panel immersive layout when native fullscreen is unavailable.
+            }
+          }
+        }, [immersive])
+        useEffect(() => {
+          if (typeof document === 'undefined') return undefined
+          const onFullscreenChange = () => {
+            if (!document.fullscreenElement) setImmersive(false)
+          }
+          document.addEventListener('fullscreenchange', onFullscreenChange)
+          return () => {
+            document.removeEventListener('fullscreenchange', onFullscreenChange)
+            const panel = panelRef.current
+            if (
+              panel
+              && document.fullscreenElement === panel
+              && typeof document.exitFullscreen === 'function'
+            ) {
+              try {
+                void document.exitFullscreen().catch(() => {})
+              } catch {
+                // Best effort cleanup.
+              }
+            }
+          }
+        }, [])
+        useEffect(() => {
+          if (!immersive || typeof document === 'undefined') return undefined
+          const onKeyDown = (event) => {
+            if (
+              event.key !== 'Escape'
+              || document.fullscreenElement
+              || confirmPending
+              || dialog !== null
+              || menu !== null
+              || quickOpen
+              || searchOpen
+            ) return
+            event.preventDefault()
+            void toggleImmersive()
+          }
+          document.addEventListener('keydown', onKeyDown)
+          return () => document.removeEventListener('keydown', onKeyDown)
+        }, [immersive, toggleImmersive, confirmPending, dialog, menu, quickOpen, searchOpen])
         const treeGenRef = useRef(0)
         const tabCounterRef = useRef(0)
         const noticeTimerRef = useRef(null)
@@ -4861,6 +5007,19 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             h(IconEditor, { key: 'icon', size: 17 }),
             h('h2', { key: 'title', className: 'dsh-files-panel-title' }, t('panel.title')),
           ]),
+          activeTab ? h('span', { key: 'spacer', className: 'dsh-files-spacer' }) : null,
+          activeTab
+            ? h('button', {
+              key: 'fullscreen',
+              type: 'button',
+              className: 'dsh-files-icon-btn',
+              title: t('panel.fullscreen'),
+              'aria-label': t('panel.fullscreen'),
+              onClick: () => {
+                void toggleImmersive()
+              },
+            }, h(IconFullscreen, { size: 15 }))
+            : null,
         ])
 
         const controls = h('div', { key: 'controls', className: 'dsh-files-left-head' }, [
@@ -5025,12 +5184,90 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             token: headingTokenRef.current,
           })
         }
+        const maxOutlineHeight = () => {
+          const panel = outlinePanelRef.current
+          const parent = panel ? panel.parentElement : null
+          const parentHeight = parent
+            ? parent.getBoundingClientRect().height
+            : (typeof window !== 'undefined' ? window.innerHeight : 0)
+          return Math.max(80, Math.floor(parentHeight * 0.8))
+        }
+        const applyOutlineHeight = (height) => {
+          setOutlineHeight(Math.round(Math.min(maxOutlineHeight(), Math.max(80, height))))
+        }
+        const onOutlineResizeStart = (event) => {
+          if (event.button !== undefined && event.button !== 0) return
+          const panel = outlinePanelRef.current
+          if (!panel) return
+          event.preventDefault()
+          outlineResizeDragRef.current = {
+            pointerId: event.pointerId,
+            startY: event.clientY,
+            startHeight: panel.getBoundingClientRect().height,
+          }
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId)
+          } catch {
+            // Pointer capture is best effort.
+          }
+        }
+        const onOutlineResizeMove = (event) => {
+          const drag = outlineResizeDragRef.current
+          if (!drag || drag.pointerId !== event.pointerId) return
+          applyOutlineHeight(drag.startHeight + (drag.startY - event.clientY))
+        }
+        const onOutlineResizeEnd = (event) => {
+          const drag = outlineResizeDragRef.current
+          if (!drag || drag.pointerId !== event.pointerId) return
+          outlineResizeDragRef.current = null
+          try {
+            event.currentTarget.releasePointerCapture(event.pointerId)
+          } catch {
+            // Pointer capture may already be released.
+          }
+        }
+        const onOutlineResizeKeyDown = (event) => {
+          const panel = outlinePanelRef.current
+          if (!panel) return
+          const current = panel.getBoundingClientRect().height
+          const step = event.shiftKey ? 40 : 16
+          let next
+          if (event.key === 'ArrowUp') next = current + step
+          else if (event.key === 'ArrowDown') next = current - step
+          else if (event.key === 'Home') next = 80
+          else if (event.key === 'End') next = maxOutlineHeight()
+          else return
+          event.preventDefault()
+          applyOutlineHeight(next)
+        }
         const outlinePanel = markdownOutline.length > 0
           ? h('section', {
             key: 'outline',
             className: 'dsh-files-outline',
+            ref: outlinePanelRef,
+            'data-resized': outlineHeight !== null ? 'true' : undefined,
             'aria-label': t('panel.outline'),
+            style: outlineHeight !== null
+              ? { height: `${outlineHeight}px`, maxHeight: '80%' }
+              : undefined,
           }, [
+            h('div', {
+              key: 'resizer',
+              className: 'dsh-files-outline-resizer',
+              role: 'separator',
+              'aria-orientation': 'horizontal',
+              'aria-label': t('panel.outlineResize'),
+              'aria-valuemin': 80,
+              'aria-valuemax': Math.round(maxOutlineHeight()),
+              'aria-valuenow': outlineHeight !== null ? Math.round(outlineHeight) : undefined,
+              tabIndex: 0,
+              title: t('panel.outlineResize'),
+              onPointerDown: onOutlineResizeStart,
+              onPointerMove: onOutlineResizeMove,
+              onPointerUp: onOutlineResizeEnd,
+              onPointerCancel: onOutlineResizeEnd,
+              onKeyDown: onOutlineResizeKeyDown,
+            }),
             h('div', { key: 'head', className: 'dsh-files-outline-head' }, [
               h('span', { key: 'mark', className: 'dsh-files-outline-mark' }, '#'),
               h('span', { key: 'label' }, t('panel.outline')),
@@ -5671,16 +5908,30 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }
 
         return h('div', {
+          ref: panelRef,
           className: locked && composerOverlay
             ? 'dsh-files-panel dsh-files-conversation-view'
             : 'dsh-files-panel',
           'data-dsh-files-panel': true,
+          'data-immersive': immersive ? 'true' : undefined,
           'data-conversation-composer-overlay': locked && composerOverlay ? '' : undefined,
           onKeyDown: handlePanelKeyDown,
         }, [
           h('style', { key: 'styles' }, STYLES),
           header,
           content,
+          immersive
+            ? h('button', {
+              key: 'immersive-exit',
+              type: 'button',
+              className: 'dsh-files-immersive-exit',
+              title: t('panel.exitFullscreen'),
+              'aria-label': t('panel.exitFullscreen'),
+              onClick: () => {
+                void toggleImmersive()
+              },
+            }, h(IconExitFullscreen, { size: 16 }))
+            : null,
           menuLayer,
           tabMenuLayer,
           dialogLayer,

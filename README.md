@@ -190,8 +190,14 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   an editable file with `Ctrl/Cmd+S` saving.
 - `.md` / `.markdown` files open in a rendered preview; switch between **Preview**
   and **Edit** in the editor toolbar. Preview renders the current draft. When a
-  Markdown file is active, a heading outline appears below the file tree;
-  clicking a heading scrolls Preview or Edit to that line.
+  Markdown file is active, a heading outline is docked to the bottom of the file
+  tree and grows upward; drag its top edge (or use the arrow keys) to adjust its
+  height, which is remembered in the browser. Clicking a heading scrolls Preview
+  or Edit to that line.
+- **Fullscreen editing**: with a file open, use the header's fullscreen button to
+  enter an immersive view. It hides the file tree, outline, and panel header and
+  requests native browser fullscreen when available; exit with the floating
+  button or `Esc`.
 - `.pdf` files open in an embedded PDF viewer in the editor area, with reload and
   open-in-new-tab actions.
 - PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer.

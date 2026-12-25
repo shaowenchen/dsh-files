@@ -56,6 +56,7 @@ import { go } from '@codemirror/lang-go'
     ]
     const WORKSPACE_STORAGE_KEY = 'dsh.files.workspaceId'
     const CHAT_HEIGHT_STORAGE_KEY = 'dsh.files.chatHeight'
+    const CHAT_MINIMIZED_STORAGE_KEY = 'dsh.files.chatMinimized'
     const OUTLINE_HEIGHT_STORAGE_KEY = 'dsh.files.outlineHeight'
 
     const EDITOR_EXTENSIONS = [
@@ -177,6 +178,8 @@ import { go } from '@codemirror/lang-go'
         'panel.lineEnding': '换行符',
         'panel.reopenWithEncoding': '以当前编码重新读取',
         'panel.chatTitle': '对话',
+        'panel.chatMinimize': '收起为悬浮图标',
+        'panel.chatRestore': '展开对话',
         'panel.chatResize': '拖动调整对话高度',
         'panel.chatWorkspaceRoot': '工作区根目录',
         'panel.chatPlaceholder': '在当前目录开始对话…',
@@ -333,6 +336,8 @@ import { go } from '@codemirror/lang-go'
         'panel.lineEnding': 'Line ending',
         'panel.reopenWithEncoding': 'Reload using this encoding',
         'panel.chatTitle': 'Chat',
+        'panel.chatMinimize': 'Minimize to floating icon',
+        'panel.chatRestore': 'Open chat',
         'panel.chatResize': 'Drag to resize chat height',
         'panel.chatWorkspaceRoot': 'Workspace root',
         'panel.chatPlaceholder': 'Start a conversation in this folder…',
@@ -400,6 +405,13 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-chat-resizer:hover::after, .dsh-files-chat-resizer:focus-visible::after { background: var(--dsw-alias-state-business-primary); opacity: 1; }
 .dsh-files-chat-resizer:focus-visible { outline: none; }
 .dsh-files-chat-header { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; min-height: 20px; }
+.dsh-files-chat-minimize { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-tertiary); cursor: pointer; }
+.dsh-files-chat-minimize:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-chat-fab { position: absolute; right: 16px; bottom: 16px; z-index: 20; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: 50%; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
+.dsh-files-chat-fab:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-files-chat-fab-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
+.dsh-files-panel[data-immersive="true"] .dsh-files-chat,
+.dsh-files-panel[data-immersive="true"] .dsh-files-chat-fab { display: none; }
 .dsh-files-chat-native { display: flex; flex: 1; width: 100%; min-width: 0; min-height: 0; }
 .dsh-files-chat-native > * { flex: 1; min-width: 0; min-height: 0; }
 .dsh-files-chat-title { flex: none; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
@@ -588,7 +600,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .dsh-files-cm .cm-foldGutter span { color: var(--dsw-alias-label-tertiary); }
 .dsh-files-editor-stack { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
-.dsh-files-preview-area { display: flex; flex: 1; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.dsh-files-preview-area { position: relative; display: flex; flex: 1; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; }
 .dsh-files-preview-content { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .dsh-files-tabs { display: flex; align-items: stretch; flex: none; height: 34px; overflow-x: auto; overflow-y: hidden; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); scrollbar-width: thin; }
 .dsh-files-tab-item { display: flex; align-items: center; gap: 6px; flex: none; max-width: 220px; padding: 0 6px 0 10px; border-right: .5px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font-size: 12px; cursor: pointer; user-select: none; }
@@ -1182,6 +1194,46 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         strokeWidth: 1.7,
         strokeLinecap: 'round',
         strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconChat({ size = 18 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'bubble',
+          d: 'M4 5.5h16v10.5H9l-5 3.5V5.5Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.7,
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'lines',
+          d: 'M8 9h8M8 12h5',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+        }),
+      ])
+    }
+
+    function IconMinimize({ size = 14 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M5 12h14',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
       }))
     }
 
@@ -2821,6 +2873,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           return null
         }
       })
+      const [minimized, setMinimized] = useState(() => {
+        try {
+          if (typeof window === 'undefined') return false
+          return window.localStorage.getItem(CHAT_MINIMIZED_STORAGE_KEY) === 'true'
+        } catch {
+          return false
+        }
+      })
 
       useEffect(() => {
         if (chatHeight === null) return
@@ -2832,6 +2892,16 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           // Storage may be unavailable; the height still applies for this mount.
         }
       }, [chatHeight])
+
+      useEffect(() => {
+        try {
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem(CHAT_MINIMIZED_STORAGE_KEY, minimized ? 'true' : 'false')
+          }
+        } catch {
+          // Storage may be unavailable; the state still applies for this mount.
+        }
+      }, [minimized])
 
       useEffect(() => {
         setInput('')
@@ -2893,6 +2963,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       useEffect(() => {
         if (
           sessionId !== ''
+          || minimized
           || workspaceId === ''
           || typeof ensureSession !== 'function'
           || typeof renderFactorySlot !== 'function'
@@ -2909,7 +2980,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           cancelled = true
           clearTimeout(timer)
         }
-      }, [sessionId, workspaceId, chatDir, chatLabel, ensureSession, renderFactorySlot, SessionProvider])
+      }, [sessionId, minimized, workspaceId, chatDir, chatLabel, ensureSession, renderFactorySlot, SessionProvider])
 
       const rows = useMemo(
         () => buildChatRows(chatSnapshot, sessionSnapshot),
@@ -3022,6 +3093,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         event.preventDefault()
         applyChatHeight(next)
       }
+      if (minimized) {
+        return h('button', {
+          key: 'chat-fab',
+          type: 'button',
+          className: 'dsh-files-chat-fab',
+          title: running ? `${t('panel.chatRestore')} · ${t('panel.chatRunning')}` : t('panel.chatRestore'),
+          'aria-label': t('panel.chatRestore'),
+          'data-running': running ? 'true' : undefined,
+          onClick: () => setMinimized(false),
+        }, [
+          h(IconChat, { key: 'icon', size: 18 }),
+          running ? h('span', { key: 'dot', className: 'dsh-files-chat-fab-dot' }) : null,
+        ])
+      }
       return h('section', {
         className: 'dsh-files-chat',
         ref: chatPanelRef,
@@ -3055,6 +3140,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             title: targetPath,
           }, chatLabel !== '' ? chatLabel : (chatDir === '' ? t('panel.chatWorkspaceRoot') : chatDir)),
           running ? h('span', { key: 'running', className: 'dsh-files-chat-status' }, t('panel.chatRunning')) : null,
+          h('button', {
+            key: 'minimize',
+            type: 'button',
+            className: 'dsh-files-chat-minimize',
+            title: t('panel.chatMinimize'),
+            'aria-label': t('panel.chatMinimize'),
+            onClick: () => setMinimized(true),
+          }, h(IconMinimize, { size: 14 })),
         ]),
         chatReference
           && chatReference.sessionId === sessionId
@@ -3345,6 +3438,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           openSession,
           sessionsService,
           uiConversationService,
+          renderFactorySlot,
+          SessionProvider,
           lockedSessionId = '',
           lockedRootPath = '',
           composerOverlay = false,
@@ -5426,7 +5521,24 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             h('div', { key: 'panes', className: 'dsh-files-panes' }, panes),
           ])
         }
-        return preview
+        if (locked || workspaceId === '' || workspaces.length === 0) return preview
+        return h('div', { className: 'dsh-files-preview-area' }, [
+          h('div', { key: 'preview-content', className: 'dsh-files-preview-content' }, preview),
+          h(ChatPanel, {
+            key: 'chat',
+            t,
+            workspaceId,
+            workspaceRoot: rootPath,
+            chatDir,
+            chatLabel,
+            sessionId: chatSessionId,
+            sessionsService,
+            uiConversationService,
+            ensureSession: ensureChatSession,
+            renderFactorySlot,
+            SessionProvider,
+          }),
+        ])
         }, [
           workspaces.length,
           locked,
@@ -5434,6 +5546,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           activeTabKey,
           dirtyMap,
           workspaceId,
+          chatDir,
+          chatLabel,
+          chatSessionId,
+          sessionsService,
+          uiConversationService,
+          ensureChatSession,
+          renderFactorySlot,
+          SessionProvider,
           rootPath,
           t,
           openQuickOpen,
@@ -6029,6 +6149,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           name: 'main',
           key: PLUGIN_ID,
           locale: NS,
+          children: {
+            'dsh-files.chat-session': { kind: 'single', scope: 'session' },
+          },
         }, props => h(EditorPanel, {
           ...props,
           onBack: canGoBack ? goBack : undefined,

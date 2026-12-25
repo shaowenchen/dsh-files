@@ -98,8 +98,8 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
    recursive expand/collapse, copy/cut/paste, rename, and delete. The toolbar
    file-manager button opens the current file's folder.
 7. Use the Session button above the file tree or a file tab's **Open session**
-   action to create or reuse the directory Session and jump to it; chat continues
-   in the native Session view.
+   action to create or reuse the directory Session and jump to it, or use the
+   bottom chat entry to send a message while staying in the file preview.
 
 ### Features
 
@@ -182,8 +182,15 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
 - **Open session**: the Session button above the tree targets the active file's
   parent folder, the clicked folder, or the Workspace root, creates or reuses the
   matching directory Session, and navigates to it. Each file tab's context menu
-  also offers **Open session** for that file's folder; chat happens in the native
-  Session view, not inline in the plugin.
+  also offers **Open session** for that file's folder.
+- **Inline chat entry**: the plugin file preview area has a bottom chat panel
+  embedding the native DSH Conversation view and composer for the target Session
+  (the opened file's parent folder or the selected folder). It supports native
+  turn-by-turn sending, stop while the model is running, attachments, and
+  model/access controls. The chat panel height is resizable and remembered; use
+  its minimize button to collapse it into a floating chat button at the lower
+  right of the preview. The minimized state is remembered. The chat is hidden in
+  immersive fullscreen editing.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.
 - Opening a common text or source file selects the **Editor** viewer, which shows

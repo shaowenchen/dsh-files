@@ -22,7 +22,7 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 - **Quick open** — `Ctrl/Cmd+P` (or the search icon in the Workspace header) fetches and caches the Workspace file list from the Host, then fuzzy-matches it as a case-insensitive subsequence with word-boundary, filename, density, and path-length scoring; per-file folded character arrays are prepared once and query scoring is deferred so typing stays responsive. Enter opens the selected file.
 - **Search in files** — `Ctrl/Cmd+Shift+F` (or the search icon) runs a content search across the Workspace with `rg`, lists matching lines, and opens a result at its line. Options include case sensitivity, whole-word matching, regular expressions, comma-separated include/exclude globs, and searching ignored files. **Replace all** rewrites the matched files while preserving UTF-8/UTF-8 BOM/UTF-16 BOM and detected legacy encodings plus the file's CRLF/LF/CR line endings; regex replacements support `$1`, `${name}`, `\1`, `\n`, and `\t`, while literal replacements are taken verbatim.
 - **Markdown preview** is the default for `.md` and `.markdown` files. Switch between Preview and Edit in the editor toolbar; Preview renders the current draft. The left panel shows a scrollable heading outline docked to the bottom of the file tree and growing upward for the active Markdown file; its top edge is a drag handle (also keyboard-adjustable) whose height persists in browser storage. Clicking an outline entry scrolls Preview to that heading or moves the CodeMirror editor to the heading line.
-- **Fullscreen editing** — when a file is open, the panel header's fullscreen button switches to an immersive layout that hides the file tree, outline, and panel header, and requests native browser fullscreen when supported. A floating exit button and `Esc` leave the mode.
+- **Fullscreen editing** — when a file is open, the panel header's fullscreen button switches to an immersive layout that hides the file tree, outline, chat entry, and panel header, and requests native browser fullscreen when supported. A floating exit button and `Esc` leave the mode.
 - **PDF preview** — `.pdf` files open in an embedded viewer in the editor area with reload and open-in-new-tab actions; the Host serves PDF bytes from the opened Workspace.
 - **Image preview** — PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer with reload and open-in-new-tab actions.
 - **Office preview** — Word, Excel, and PowerPoint files (`.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`) are converted to PDF by the Host Office Kit and shown in an embedded viewer; conversion errors and an unavailable converter are reported in the preview.
@@ -52,8 +52,18 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   parent directory, the clicked folder, or the Workspace root, resolves the
   matching directory Session through `/api/dsh-files/session` (reusing or creating
   it), and navigates to that Session. A file tab's context menu also offers
-  **Open session** for that file's folder. The plugin does not embed chat; chat
-  happens in the native Session view.
+  **Open session** for that file's folder.
+- **Inline chat entry** — the plugin entry's file preview area has a bottom chat
+  panel that embeds the native DSH `conversation.content` view and composer through
+  the shared session provider, retaining the target directory Session with the
+  conversation facet. It supports the native turn lifecycle (send, wait for the
+  model, stop the running turn), attachments, and model/access controls, and
+  reuses or creates the directory Session through `/api/dsh-files/session`. The
+  panel height is resizable and persisted; its header minimize button collapses it
+  into a floating chat button at the lower right of the preview, with the
+  minimized state also persisted; a running turn is indicated on the button. Chat
+  is hidden in immersive fullscreen editing, and the Session Files view keeps chat
+  in the native Session surface.
 - **Saving** posts the full text to the Host. The Host resolves the Session workspace, checks that the target stays inside the writable workspace or an allowed extra writable root, refuses writes in a read-only Session, and replaces the file only if its version still matches the version that was read. When the Host filesystem's staged atomic write is rejected (for example an `EPERM` hardlink failure on a FUSE/rclone mount), the Host falls back to a version-checked direct write so the file can still be saved. A conflict is shown with reload and overwrite choices. The read response reports whether the file can be saved, so a read-only or outside-workspace file shows a read-only banner and cannot be edited in place. Reads use byte-level decoding: UTF-8/UTF-8 BOM, UTF-16 LE/BE, or a detected legacy encoding via `chardet`/`iconv-lite`; the editor works on LF-normalized text, and saves re-encode bytes with the selected encoding and line ending. The toolbar encoding/line-ending selectors mark the document dirty and save with the chosen format; the reload button reinterprets the file with the selected encoding. Unrepresentable text is refused instead of being silently replaced.
 - **Viewer choice** stays available: use the file header's viewer menu to switch to the built-in Code, Markdown, or Plain text preview at any time.
 

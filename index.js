@@ -1701,7 +1701,10 @@ async function handleCreateSession(ctx, request) {
     return nodeFailure(error)
   }
   const relativeDirectory = relative(root, directory).split(sep).join('/')
-  const title = sessionTitleForDirectory(relativeDirectory, basename(root))
+  const workspaceName = typeof workspace.title === 'string' && workspace.title.trim() !== ''
+    ? workspace.title.trim()
+    : basename(root)
+  const title = sessionTitleForDirectory(relativeDirectory, `.${workspaceName}`)
   let existingSession = null
   try {
     const listed = await ctx.sessionController.list({}, request.signal)
@@ -1725,19 +1728,12 @@ async function handleCreateSession(ctx, request) {
       candidates.push({
         sessionId: item.sessionId,
         title: typeof title === 'string' ? title.trim() : '',
-        score: 0,
         updatedAt: Number.isFinite(parsedUpdatedAt) ? parsedUpdatedAt : 0,
       })
     }
-    for (const candidate of candidates) {
-      if (candidate.title === '') candidate.score = 0
-      else if (candidate.title === title) candidate.score = 2
-      else candidate.score = 1
-    }
-    candidates.sort((left, right) => (
-      right.score - left.score || right.updatedAt - left.updatedAt
-    ))
-    existingSession = candidates[0] || null
+    existingSession = candidates
+      .filter(candidate => candidate.title === title)
+      .sort((left, right) => right.updatedAt - left.updatedAt)[0] || null
   } catch (error) {
     return failure(500, 'session-list-failed', error instanceof Error ? error.message : String(error))
   }

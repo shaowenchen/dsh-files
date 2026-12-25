@@ -133,6 +133,10 @@ import { go } from '@codemirror/lang-go'
         'panel.cut': '剪切',
         'panel.paste': '粘贴',
         'panel.closeTab': '关闭标签页',
+        'panel.reloadTab': '重新载入标签页',
+        'panel.closeOthers': '关闭其他标签页',
+        'panel.closeRight': '关闭右侧标签页',
+        'panel.closeAll': '关闭全部标签页',
         'panel.newFolderPrompt': '文件夹名称',
         'panel.invalidPaste': '不能粘贴到自身或其子目录中',
         'panel.quickOpen': '快速打开文件',
@@ -280,6 +284,10 @@ import { go } from '@codemirror/lang-go'
         'panel.cut': 'Cut',
         'panel.paste': 'Paste',
         'panel.closeTab': 'Close tab',
+        'panel.reloadTab': 'Reload tab',
+        'panel.closeOthers': 'Close other tabs',
+        'panel.closeRight': 'Close tabs to the right',
+        'panel.closeAll': 'Close all tabs',
         'panel.newFolderPrompt': 'Folder name',
         'panel.invalidPaste': 'Cannot paste a folder into itself or a subfolder',
         'panel.quickOpen': 'Quick open',
@@ -505,6 +513,8 @@ body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--d
 .dsh-files-menu-item:hover, .dsh-files-menu-item:focus-visible { background: var(--dsw-alias-interactive-bg-hover); outline: none; }
 .dsh-files-menu-item[data-danger="true"] { color: var(--dsw-alias-state-error-primary); }
 .dsh-files-menu-item[data-danger="true"]:hover, .dsh-files-menu-item[data-danger="true"]:focus-visible { background: var(--dsw-alias-interactive-bg-hover-danger); }
+.dsh-files-menu-item:disabled { opacity: .42; cursor: default; }
+.dsh-files-menu-item:disabled:hover, .dsh-files-menu-item:disabled:focus-visible { background: transparent; }
 .dsh-files-menu-sep { height: .5px; margin: 4px 6px; background: var(--dsw-alias-border-l2); }
 .dsh-files-dialog-layer { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dsw-alias-bg-mask-1, color-mix(in srgb, #000 38%, transparent)); backdrop-filter: var(--dsw-mask-blur, none); -webkit-backdrop-filter: var(--dsw-mask-blur, none); }
 .dsh-files-dialog { display: flex; flex-direction: column; gap: 12px; width: min(360px, calc(100vw - 32px)); padding: 16px; box-sizing: border-box; border: 0; border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, .25)); }
@@ -1616,8 +1626,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return h('div', { className: 'dsh-files-cm', ref: hostRef })
     }
 
-    function PdfPreview({ workspaceId, sessionId = '', path, t }) {
+    function PdfPreview({ workspaceId, sessionId = '', reloadToken = 0, path, t }) {
       const [nonce, setNonce] = useState(0)
+      const reloadTokenRef = useRef(reloadToken)
+      useEffect(() => {
+        if (reloadToken === reloadTokenRef.current) return
+        reloadTokenRef.current = reloadToken
+        setNonce(value => value + 1)
+      }, [reloadToken])
       const url = useMemo(() => {
         const params = new URLSearchParams({ path, v: String(nonce) })
         if (workspaceId !== '') params.set('workspaceId', workspaceId)
@@ -1656,8 +1672,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       ])
     }
 
-    function OfficePreview({ workspaceId, sessionId = '', path, t }) {
+    function OfficePreview({ workspaceId, sessionId = '', reloadToken = 0, path, t }) {
       const [nonce, setNonce] = useState(0)
+      const reloadTokenRef = useRef(reloadToken)
+      useEffect(() => {
+        if (reloadToken === reloadTokenRef.current) return
+        reloadTokenRef.current = reloadToken
+        setNonce(value => value + 1)
+      }, [reloadToken])
       const [status, setStatus] = useState('loading')
       const [pdfUrl, setPdfUrl] = useState('')
       const [error, setError] = useState('')
@@ -1757,8 +1779,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       ])
     }
 
-    function ImageViewer({ path, rootPath, t }) {
+    function ImageViewer({ path, rootPath, reloadToken = 0, t }) {
       const [nonce, setNonce] = useState(0)
+      const reloadTokenRef = useRef(reloadToken)
+      useEffect(() => {
+        if (reloadToken === reloadTokenRef.current) return
+        reloadTokenRef.current = reloadToken
+        setNonce(value => value + 1)
+      }, [reloadToken])
       const absolutePath = joinWorkspacePath(rootPath, path)
       const url = useMemo(() => {
         try {
@@ -1813,6 +1841,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           revealToken,
           externalToken = 0,
           active = true,
+          reloadToken = 0,
         } = props
         const isMarkdown = /\.(md|markdown)$/i.test(path)
         const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
@@ -1855,6 +1884,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const staleRef = useRef(stale)
         staleRef.current = stale
         const saveRef = useRef(null)
+        const reloadTokenRef = useRef(reloadToken)
 
         const bindScroll = useCallback((element) => {
           setPreviewScrollElement(element)
@@ -2163,6 +2193,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }))) return
           loadFromDisk(true, nextEncoding)
         }, [askConfirm, loadFromDisk, t])
+
+        useEffect(() => {
+          if (reloadToken === reloadTokenRef.current) return
+          reloadTokenRef.current = reloadToken
+          void reloadFromDisk()
+        }, [reloadToken, reloadFromDisk])
 
         const retry = useCallback(() => {
           if (rendererRef.current && typeof rendererRef.current.reload === 'function') {
@@ -3232,6 +3268,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [panelError, setPanelError] = useState('')
         const [panelNotice, setPanelNotice] = useState('')
         const [menu, setMenu] = useState(null)
+        const [tabMenu, setTabMenu] = useState(null)
         const [dialog, setDialog] = useState(null)
         const [quickOpen, setQuickOpen] = useState(false)
         const [quickQuery, setQuickQuery] = useState('')
@@ -3453,6 +3490,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           dirtyMapRef.current = {}
           setFileClipboard(null)
           setMenu(null)
+          setTabMenu(null)
           setDialog(null)
           setQuickOpen(false)
           setQuickQuery('')
@@ -3648,6 +3686,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }, [menu])
 
         useEffect(() => {
+          if (tabMenu === null) return undefined
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') setTabMenu(null)
+          }
+          window.addEventListener('keydown', onKeyDown)
+          return () => window.removeEventListener('keydown', onKeyDown)
+        }, [tabMenu])
+
+        useEffect(() => {
           if (dialog === null) return undefined
           const onKeyDown = (event) => {
             if (event.key === 'Escape') setDialog(null)
@@ -3737,26 +3784,34 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           || tab.path.startsWith(prefix + '/')
         ) && dirtyMapRef.current[tab.key] === true)
 
-        const closeTab = useCallback(async (key) => {
+        const closeTabKeys = useCallback(async (keys) => {
+          const targetKeys = new Set(keys)
           const oldTabs = tabsRef.current
-          const index = oldTabs.findIndex(tab => tab.key === key)
-          if (index === -1) return
-          if (dirtyMapRef.current[key] && !(await confirmDiscard())) return
-          clearStoredDraft(draftScopeWorkspaceId, draftScopeSessionId, oldTabs[index].path)
-          const remaining = oldTabs.filter(tab => tab.key !== key)
+          const targets = oldTabs.filter(tab => targetKeys.has(tab.key))
+          if (targets.length === 0) return
+          if (
+            targets.some(tab => dirtyMapRef.current[tab.key] === true)
+            && !(await confirmDiscard())
+          ) return
+          for (const tab of targets) {
+            clearStoredDraft(draftScopeWorkspaceId, draftScopeSessionId, tab.path)
+          }
+          const removedKeys = new Set(targets.map(tab => tab.key))
+          const remaining = oldTabs.filter(tab => !removedKeys.has(tab.key))
+          const activeIndex = oldTabs.findIndex(tab => tab.key === activeTabKey)
           tabsRef.current = remaining
           setTabs(remaining)
-          if (dirtyMapRef.current[key] !== undefined) {
-            const nextDirty = { ...dirtyMapRef.current }
-            delete nextDirty[key]
-            dirtyMapRef.current = nextDirty
-            setDirtyMap(nextDirty)
-          }
-          if (activeTabKey === key) {
-            const next = remaining[Math.min(index, remaining.length - 1)]
+          const nextDirty = { ...dirtyMapRef.current }
+          for (const key of removedKeys) delete nextDirty[key]
+          dirtyMapRef.current = nextDirty
+          setDirtyMap(nextDirty)
+          if (removedKeys.has(activeTabKey)) {
+            const nextIndex = activeIndex === -1 ? 0 : activeIndex
+            const next = remaining[Math.min(nextIndex, remaining.length - 1)]
             setActiveTabKey(next ? next.key : '')
           }
-        }, [workspaceId, activeTabKey, confirmDiscard])
+        }, [activeTabKey, confirmDiscard, draftScopeWorkspaceId, draftScopeSessionId])
+        const closeTab = useCallback((key) => closeTabKeys([key]), [closeTabKeys])
 
         const remapTabs = (oldPath, newPath) => {
           const oldTabs = tabsRef.current
@@ -4904,6 +4959,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'data-active': isActive ? 'true' : 'false',
               title: tab.path,
               onClick: () => setActiveTabKey(tab.key),
+              onContextMenu: (event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                const width = 220
+                const height = 232
+                const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+                const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
+                setMenu(null)
+                setTabMenu({
+                  x: Math.min(event.clientX, Math.max(8, viewWidth - width - 8)),
+                  y: Math.min(event.clientY, Math.max(8, viewHeight - height - 8)),
+                  key: tab.key,
+                })
+              },
               onAuxClick: (event) => {
                 if (event.button === 1) closeTab(tab.key)
               },
@@ -4936,11 +5005,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               className: 'dsh-files-tab-pane',
               style: { display: active ? 'flex' : 'none' },
             }, isPdf
-              ? h(PdfPreview, { workspaceId: draftScopeWorkspaceId, sessionId: draftScopeSessionId, path: tab.path, t })
+              ? h(PdfPreview, { workspaceId: draftScopeWorkspaceId, sessionId: draftScopeSessionId, reloadToken: tab.reloadToken || 0, path: tab.path, t })
               : isImage
-                ? h(ImageViewer, { path: tab.path, rootPath, t })
+                ? h(ImageViewer, { path: tab.path, rootPath, reloadToken: tab.reloadToken || 0, t })
                 : isOffice
-                  ? h(OfficePreview, { workspaceId: draftScopeWorkspaceId, sessionId: draftScopeSessionId, path: tab.path, t })
+                  ? h(OfficePreview, { workspaceId: draftScopeWorkspaceId, sessionId: draftScopeSessionId, reloadToken: tab.reloadToken || 0, path: tab.path, t })
               : h(FileEditor, {
                 workspaceId: draftScopeWorkspaceId,
                 sessionId: draftScopeSessionId,
@@ -4954,6 +5023,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 revealLine: tab.line || 0,
                 revealToken: tab.lineToken || 0,
                 externalToken: tab.externalToken || 0,
+                reloadToken: tab.reloadToken || 0,
                 active,
               }))
           })
@@ -5106,6 +5176,67 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             style: { left: menu.x, top: menu.y },
             onMouseDown: event => event.stopPropagation(),
           }, items))
+        }
+
+        let tabMenuLayer = null
+        if (tabMenu !== null) {
+          const index = tabs.findIndex(tab => tab.key === tabMenu.key)
+          if (index !== -1) {
+            const tab = tabs[index]
+            const allKeys = tabs.map(item => item.key)
+            const otherKeys = tabs.filter(item => item.key !== tab.key).map(item => item.key)
+            const rightKeys = tabs.slice(index + 1).map(item => item.key)
+            const addTabItem = (key, label, onSelect, disabled = false) => h('button', {
+              key,
+              type: 'button',
+              className: 'dsh-files-menu-item',
+              role: 'menuitem',
+              disabled,
+              onClick: () => {
+                setTabMenu(null)
+                onSelect()
+              },
+            }, label)
+            const reloadTab = () => {
+              if (activeTabKey !== tab.key) setActiveTabKey(tab.key)
+              const nextTabs = tabsRef.current.map(item => (
+                item.key === tab.key
+                  ? { ...item, reloadToken: (item.reloadToken || 0) + 1 }
+                  : item
+              ))
+              tabsRef.current = nextTabs
+              setTabs(nextTabs)
+            }
+            tabMenuLayer = h('div', {
+              key: 'tab-menu-layer',
+              className: 'dsh-files-menu-layer',
+              onMouseDown: () => setTabMenu(null),
+              onContextMenu: (event) => {
+                event.preventDefault()
+                setTabMenu(null)
+              },
+            }, h('div', {
+              className: 'dsh-files-menu',
+              role: 'menu',
+              style: { left: tabMenu.x, top: tabMenu.y },
+              onMouseDown: event => event.stopPropagation(),
+            }, [
+              addTabItem('reload', t('panel.reloadTab'), reloadTab),
+              h('div', { key: 'sep-close', className: 'dsh-files-menu-sep' }),
+              addTabItem('close', t('panel.closeTab'), () => {
+                void closeTab(tab.key)
+              }),
+              addTabItem('close-others', t('panel.closeOthers'), () => {
+                void closeTabKeys(otherKeys)
+              }, otherKeys.length === 0),
+              addTabItem('close-right', t('panel.closeRight'), () => {
+                void closeTabKeys(rightKeys)
+              }, rightKeys.length === 0),
+              addTabItem('close-all', t('panel.closeAll'), () => {
+                void closeTabKeys(allKeys)
+              }),
+            ]))
+          }
         }
 
         let dialogLayer = null
@@ -5407,6 +5538,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           header,
           content,
           menuLayer,
+          tabMenuLayer,
           dialogLayer,
           quickOpenLayer,
           searchLayer,

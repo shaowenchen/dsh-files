@@ -3,7 +3,7 @@
 import { cp, lstat, mkdir, readFile, realpath, rename as nodeRename, rm, stat as nodeStat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { watch as fsWatch } from 'node:fs'
 import * as chardet from 'chardet'
@@ -103,6 +103,12 @@ export function apply(ctx) {
     requestBody: 'buffered',
     fetch: request => handleCreateSession(ctx, request),
   }), 'dsh-files: session route')
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: `${ROUTE_PREFIX}/reveal`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: request => handleReveal(ctx, request),
+  }), 'dsh-files: reveal route')
   ctx.effect(() => ctx.connection.fetch.register({
     path: `${ROUTE_PREFIX}/office`,
     methods: ['GET', 'HEAD'],
@@ -619,6 +625,52 @@ async function moveNodePath(sourceReal, destinationReal, type) {
     }
     throw error
   }
+}
+
+function openSystemFileManager(directory) {
+  const commands = process.platform === 'darwin'
+    ? [['open', [directory]]]
+    : process.platform === 'win32'
+      ? [['explorer.exe', [directory]]]
+      : [['xdg-open', [directory]], ['gio', ['open', directory]]]
+  return new Promise((resolve, reject) => {
+    let index = 0
+    const attempt = () => {
+      if (index >= commands.length) {
+        reject(Object.assign(new Error('No system file manager opener is available.'), { code: 'FILE_MANAGER_UNAVAILABLE' }))
+        return
+      }
+      const [command, args] = commands[index++]
+      let settled = false
+      let child
+      try {
+        child = spawn(command, args, { detached: true, stdio: 'ignore' })
+      } catch {
+        attempt()
+        return
+      }
+      child.once('error', (error) => {
+        if (settled) return
+        settled = true
+        if (error?.code === 'ENOENT') {
+          if (index < commands.length) {
+            attempt()
+            return
+          }
+          reject(Object.assign(new Error('No system file manager opener is available.'), { code: 'FILE_MANAGER_UNAVAILABLE' }))
+          return
+        }
+        reject(error)
+      })
+      child.once('spawn', () => {
+        if (settled) return
+        settled = true
+        child.unref()
+        resolve()
+      })
+    }
+    attempt()
+  })
 }
 
 function normalizeNewPath(value) {
@@ -1648,6 +1700,34 @@ async function handleCreateSession(ctx, request) {
     workspaceId: workspace.id,
     cwd: directory,
   })
+}
+
+async function handleReveal(ctx, request) {
+  const body = await readBody(request)
+  if (body === null) return failure(400, 'bad-request', 'The request body must be a JSON object.')
+  const requestedPath = typeof body.path === 'string' && body.path.length <= MAX_PATH_LENGTH && !body.path.includes('\0')
+    ? body.path
+    : null
+  if (requestedPath === null) return failure(400, 'bad-request', 'path must be a string.')
+  const auth = await resolveAccessContext(ctx, body, request.signal, {})
+  if (auth.error !== undefined) return auth.error
+  try {
+    const root = await realpath(auth.rootPath)
+    const target = await nodeExistingPath(root, requestedPath === '' || requestedPath === '.' ? '.' : requestedPath)
+    const info = await nodeStat(target)
+    const directory = info.isDirectory() ? target : dirname(target)
+    const directoryInfo = await nodeStat(directory)
+    if (!directoryInfo.isDirectory()) {
+      return failure(400, 'not-directory', 'The containing path is not a directory.')
+    }
+    await openSystemFileManager(directory)
+    return json(200, { directory })
+  } catch (error) {
+    if (error?.code === 'FILE_MANAGER_UNAVAILABLE') {
+      return failure(503, 'file-manager-unavailable', error instanceof Error ? error.message : String(error))
+    }
+    return nodeFailure(error)
+  }
 }
 
 async function handleOffice(ctx, request) {

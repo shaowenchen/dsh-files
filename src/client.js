@@ -34,6 +34,7 @@ import { go } from '@codemirror/lang-go'
     const MKDIR_ENDPOINT = '/api/dsh-files/mkdir'
     const COPY_ENDPOINT = '/api/dsh-files/copy'
     const FILES_ENDPOINT = '/api/dsh-files/files'
+    const REVEAL_ENDPOINT = '/api/dsh-files/reveal'
     const SEARCH_ENDPOINT = '/api/dsh-files/search'
     const REPLACE_ENDPOINT = '/api/dsh-files/replace'
     const SESSION_ENDPOINT = '/api/dsh-files/session'
@@ -95,6 +96,7 @@ import { go } from '@codemirror/lang-go'
         'error.network': '无法连接到 DSH Host。',
         'error.badAddress': '无法解析这个文件地址。',
         'error.unknown': '操作失败。',
+        'error.fileManagerUnavailable': '无法打开系统文件管理器。',
         'panel.title': '文件',
         'panel.workspace': '工作区',
         'panel.selectFile': '从左侧目录选择文件',
@@ -170,6 +172,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatFileContext': '当前打开的文件',
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
+        'panel.openInFileManager': '在文件管理器中打开',
         'panel.sessionCreated': '已创建会话',
         'panel.officeLoading': '正在转换 Office 文档…',
         'error.officeUnavailable': 'Office 预览服务不可用。',
@@ -228,6 +231,7 @@ import { go } from '@codemirror/lang-go'
         'error.network': 'Could not reach the DSH Host.',
         'error.badAddress': 'The editor could not resolve this file address.',
         'error.unknown': 'The operation failed.',
+        'error.fileManagerUnavailable': 'Unable to open the system file manager.',
         'panel.title': 'Files',
         'panel.workspace': 'Workspace',
         'panel.selectFile': 'Select a file from the tree on the left',
@@ -303,6 +307,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatFileContext': 'Open file',
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
+        'panel.openInFileManager': 'Open in file manager',
         'panel.sessionCreated': 'Session created',
         'panel.officeLoading': 'Converting Office document…',
         'error.officeUnavailable': 'Office preview service is unavailable.',
@@ -620,6 +625,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         case 'office-timeout': return t('error.officeTimeout')
         case 'office-busy': return t('error.officeBusy')
         case 'office-failed': return t('error.officeFailed')
+        case 'file-manager-unavailable': return t('error.fileManagerUnavailable')
         case 'invalid-query': return t('error.searchInvalid')
         case 'bad-encoding':
         case 'encoding-unrepresentable': return t('error.badEncoding')
@@ -1081,6 +1087,33 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           d: 'M13.5 3.5V8H18',
           stroke: 'currentColor',
           strokeWidth: 1.6,
+          strokeLinejoin: 'round',
+        }),
+      ])
+    }
+
+    function IconOpenExternal({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'box',
+          d: 'M13 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V11',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'arrow',
+          d: 'M14 4h6v6M20 4l-9 9',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
           strokeLinejoin: 'round',
         }),
       ])
@@ -3306,7 +3339,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }
           }
           const width = 220
-          const height = kind === 'file' ? 260 : 320
+          const height = kind === 'file' ? 300 : 350
           const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
           const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
           setMenu({
@@ -3857,6 +3890,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         const activeTab = tabs.find(tab => tab.key === activeTabKey) || null
         const activePath = activeTab ? activeTab.path : ''
+        const openInFileManager = async (relativePath) => {
+          if (workspaceId === '') return
+          setPanelError('')
+          try {
+            await postJson(REVEAL_ENDPOINT, { workspaceId, path: relativePath })
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
         const rows = useMemo(() => {
         const filterText = treeFilter.trim().toLowerCase()
         const filterActive = filterText !== ''
@@ -4123,6 +4165,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 className: 'dsh-files-left-path',
                 title: rootPath,
               }, rootPath),
+              h('button', {
+                key: 'open-in-file-manager',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.openInFileManager'),
+                'aria-label': t('panel.openInFileManager'),
+                disabled: workspaceId === '',
+                onClick: () => {
+                  void openInFileManager(activePath !== '' ? parentDirOf(activePath) : chatDir)
+                },
+              }, h(IconOpenExternal, { size: 15 })),
               h('button', {
                 key: 'quick-open',
                 type: 'button',
@@ -4398,6 +4451,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const multiSelection = menu.path !== '' && treeSelection.has(menu.path) && treeSelection.size > 1
           if (menu.kind === 'file') {
             addItem('open', t('panel.open'), () => openFile(menu.path))
+            addItem('reveal', t('panel.openInFileManager'), () => {
+              void openInFileManager(parentDirOf(menu.path))
+            })
             if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
             addItem('copy', t('panel.copy'), () => setClipboard('copy', menu.path))
             addItem('cut', t('panel.cut'), () => setClipboard('cut', menu.path))
@@ -4416,6 +4472,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(menu.path))
             addItem('new-session', t('panel.newSessionHere'), () => {
               void createSessionInDir(menu.path)
+            })
+            addItem('reveal', t('panel.openInFileManager'), () => {
+              void openInFileManager(menu.path)
             })
             if (clipboardMatches) {
               addItem('paste', t('panel.paste'), () => {

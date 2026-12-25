@@ -94,7 +94,9 @@ source.
   folders, copy/cut/paste entries, refresh the tree, and copy absolute or relative
   paths from the right-click menu. Drag a file or folder onto another folder in the
   tree to move it; moves use rename and fall back to copy-then-delete on
-  filesystems that reject rename/hardlinks. New names may contain `/` to create nested paths; copying into a
+  filesystems that reject rename/hardlinks. Use the toolbar button or a context
+  menu's **Open in file manager** action to open the active file's folder or the
+  selected folder in the system file manager. New names may contain `/` to create nested paths; copying into a
   name that already exists produces `name 2.ext`, `name 3.ext`, and so on. The tree
   uses natural sorting and refreshes automatically when files change on disk; open
   editors reload clean files and flag dirty ones when their file changes externally.

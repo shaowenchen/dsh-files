@@ -157,13 +157,14 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   suppress.
 - **New session from a folder**: right-click a folder (or the Workspace root) and
   choose **New session here**, use the folder-row quick action, or use the
-  Workspace-header session button. The session is created with that folder as its
-  working directory and attached to the currently opened Workspace; no new
-  Workspace/session directory is created. Its title is based on the directory
-  path relative to the currently opened Workspace: one level uses the name, two
-  levels join with `/` (`a/b`), and deeper paths omit the middle and join the
-  first and last with `...` (`a/b/c/d` becomes `a...d`); collisions add a numeric
-  suffix such as `(2)`.
+  Workspace-header session button. If a Session already exists for that folder,
+  it is reused and opened instead of creating a duplicate; otherwise a Session is
+  created with that folder as its working directory and attached to the currently
+  opened Workspace. No new Workspace/session directory is created. New Session
+  titles are based on the directory path relative to the currently opened
+  Workspace: one level uses the name, two levels join with `/` (`a/b`), and deeper
+  paths omit the middle and join the first and last with `...` (`a/b/c/d` becomes
+  `a...d`); no numeric collision suffix is added.
 - **Inline chat**: the chat panel sits at the bottom of the file preview area,
   spanning its width. Its target follows the opened file or folder (the file's
   parent directory is the session working directory). The first message creates a

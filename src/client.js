@@ -179,6 +179,7 @@ import { go } from '@codemirror/lang-go'
         'panel.newSessionHere': '在此新建会话',
         'panel.openInFileManager': '在文件管理器中打开',
         'panel.sessionCreated': '已创建会话',
+        'panel.sessionReused': '已复用已有会话',
         'panel.officeLoading': '正在转换 Office 文档…',
         'error.officeUnavailable': 'Office 预览服务不可用。',
         'error.officeTooLarge': 'Office 文件过大，无法预览。',
@@ -320,6 +321,7 @@ import { go } from '@codemirror/lang-go'
         'panel.newSessionHere': 'New session here',
         'panel.openInFileManager': 'Open in file manager',
         'panel.sessionCreated': 'Session created',
+        'panel.sessionReused': 'Reused existing session',
         'panel.officeLoading': 'Converting Office document…',
         'error.officeUnavailable': 'Office preview service is unavailable.',
         'error.officeTooLarge': 'The Office file is too large to preview.',
@@ -3598,7 +3600,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setPanelError('')
           try {
             const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: dir })
-            showNotice(`${t('panel.sessionCreated')}: ${data.title}`)
+            showNotice(`${t(data.reused ? 'panel.sessionReused' : 'panel.sessionCreated')}: ${data.title}`)
             if (typeof openSession === 'function') {
               try {
                 openSession(data.sessionId)

@@ -1631,25 +1631,17 @@ async function handleReplace(ctx, request) {
   })
 }
 
-function uniqueSessionTitle(relativeDirectory, usedTitles, fallbackName) {
+function sessionTitleForDirectory(relativeDirectory, fallbackName) {
   const parts = typeof relativeDirectory === 'string'
     ? relativeDirectory.split(/[\\/]/).filter(Boolean)
     : []
-  const base = parts.length === 0
+  return parts.length === 0
     ? (fallbackName || 'session')
     : parts.length === 1
       ? parts[0]
       : parts.length === 2
         ? `${parts[0]}/${parts[1]}`
         : `${parts[0]}...${parts[parts.length - 1]}`
-  if (!usedTitles.has(base)) return base
-  let index = 2
-  let numbered = `${base} (${index})`
-  while (usedTitles.has(numbered)) {
-    index += 1
-    numbered = `${base} (${index})`
-  }
-  return numbered
 }
 
 async function handleCreateSession(ctx, request) {
@@ -1677,27 +1669,65 @@ async function handleCreateSession(ctx, request) {
   } catch (error) {
     return nodeFailure(error)
   }
-  let usedTitles
+  const relativeDirectory = relative(root, directory).split(sep).join('/')
+  const title = sessionTitleForDirectory(relativeDirectory, basename(root))
+  let existingSession = null
   try {
     const listed = await ctx.sessionController.list({}, request.signal)
-    usedTitles = new Set()
+    const candidates = []
     for (const item of listed.items || []) {
+      if (!item || typeof item.sessionId !== 'string' || item.sessionId === '') continue
+      if (typeof item.cwd !== 'string' || item.cwd === '') continue
+      let itemCwd
+      try {
+        itemCwd = resolve(item.cwd)
+      } catch {
+        continue
+      }
+      if (itemCwd !== directory) continue
       const title = item.projections && item.projections.values
         ? item.projections.values.title
         : undefined
-      if (typeof title === 'string' && title.trim() !== '') {
-        usedTitles.add(title.trim())
-      } else if (typeof item.cwd === 'string' && item.cwd !== '') {
-        const fallback = basename(item.cwd)
-        if (fallback !== '') usedTitles.add(fallback)
-      }
+      const parsedUpdatedAt = typeof item.updatedAt === 'number'
+        ? item.updatedAt
+        : Date.parse(typeof item.updatedAt === 'string' ? item.updatedAt : '')
+      candidates.push({
+        sessionId: item.sessionId,
+        title: typeof title === 'string' ? title.trim() : '',
+        score: 0,
+        updatedAt: Number.isFinite(parsedUpdatedAt) ? parsedUpdatedAt : 0,
+      })
     }
+    for (const candidate of candidates) {
+      if (candidate.title === '') candidate.score = 0
+      else if (candidate.title === title) candidate.score = 2
+      else candidate.score = 1
+    }
+    candidates.sort((left, right) => (
+      right.score - left.score || right.updatedAt - left.updatedAt
+    ))
+    existingSession = candidates[0] || null
   } catch (error) {
     return failure(500, 'session-list-failed', error instanceof Error ? error.message : String(error))
   }
 
-  const relativeDirectory = relative(root, directory).split(sep).join('/')
-  const title = uniqueSessionTitle(relativeDirectory, usedTitles, basename(root))
+  if (existingSession !== null) {
+    try {
+      const alreadyAttached = Array.isArray(workspace.sessionIds)
+        && workspace.sessionIds.includes(existingSession.sessionId)
+      if (!alreadyAttached) await workspace.attachSession(existingSession.sessionId)
+    } catch (error) {
+      return failure(500, 'session-attach-failed', error instanceof Error ? error.message : String(error))
+    }
+    return json(200, {
+      sessionId: existingSession.sessionId,
+      title: existingSession.title || title,
+      workspaceId: workspace.id,
+      cwd: directory,
+      reused: true,
+    })
+  }
+
   let sessionId
   try {
     const created = await ctx.sessionController.create({ cwd: directory })
@@ -1720,6 +1750,7 @@ async function handleCreateSession(ctx, request) {
     title,
     workspaceId: workspace.id,
     cwd: directory,
+    reused: false,
   })
 }
 

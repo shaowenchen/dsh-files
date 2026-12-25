@@ -188,6 +188,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatFileContext': '当前打开的文件',
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
+        'panel.outline': '标题',
         'panel.openSession': '打开会话',
         'panel.openInFileManager': '在文件管理器中打开',
         'panel.sessionCreated': '已创建会话',
@@ -340,6 +341,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatFileContext': 'Open file',
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
+        'panel.outline': 'Outline',
         'panel.openSession': 'Open session',
         'panel.openInFileManager': 'Open in file manager',
         'panel.sessionCreated': 'Session created',
@@ -483,6 +485,13 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-left-meta { display: flex; align-items: center; gap: 4px; min-width: 0; height: 26px; }
 .dsh-files-left-path { flex: 1; min-width: 0; padding-left: 2px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dsh-files-tree { flex: 1; min-height: 0; overflow: auto; box-sizing: border-box; padding: 4px; }
+.dsh-files-outline { display: flex; flex-direction: column; flex: 0 0 auto; max-height: 38%; min-height: 0; box-sizing: border-box; border-top: .5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-outline-head { display: flex; align-items: center; gap: 6px; flex: none; padding: 8px 12px 4px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
+.dsh-files-outline-mark { color: var(--dsw-alias-label-tertiary); font-weight: 600; }
+.dsh-files-outline-list { flex: 1; min-height: 0; overflow: auto; padding: 0 4px 6px; scrollbar-width: thin; }
+.dsh-files-outline-item { display: flex; align-items: center; width: 100%; min-width: 0; box-sizing: border-box; height: 26px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; text-align: left; cursor: pointer; }
+.dsh-files-outline-item:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-outline-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-files-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; box-sizing: border-box; height: 28px; padding: 0 8px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; line-height: 18px; text-align: left; cursor: pointer; }
 .dsh-files-tree-row:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-files-tree-row[aria-current="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
@@ -858,7 +867,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         || /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)
     }
 
-    function renderBlocks(lines, options) {
+    function renderBlocks(lines, options, lineNumbers = null) {
       const blocks = []
       let i = 0
       let key = 0
@@ -896,7 +905,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
         if (heading) {
-          blocks.push(h('h' + heading[1].length, { key: nextKey() }, inlineMarkdown(heading[2], options)))
+          const sourceLine = Array.isArray(lineNumbers) ? lineNumbers[i] : 0
+          const headingProps = { key: nextKey() }
+          if (sourceLine > 0) headingProps['data-md-heading-line'] = sourceLine
+          blocks.push(h('h' + heading[1].length, headingProps, inlineMarkdown(heading[2], options)))
           i++
           continue
         }
@@ -909,11 +921,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         if (/^\s{0,3}>/.test(line)) {
           const quote = []
+          const quoteLines = []
           while (i < lines.length && /^\s{0,3}>/.test(lines[i])) {
             quote.push(lines[i].replace(/^\s{0,3}>\s?/, ''))
+            quoteLines.push(Array.isArray(lineNumbers) ? lineNumbers[i] : 0)
             i++
           }
-          blocks.push(h('blockquote', { key: nextKey() }, renderBlocks(quote, options)))
+          blocks.push(h('blockquote', { key: nextKey() }, renderBlocks(quote, options, quoteLines)))
           continue
         }
 
@@ -972,7 +986,49 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
     }
 
     function renderMarkdown(text, options) {
-      return renderBlocks(text.replace(/\r\n?/g, '\n').split('\n'), options)
+      const lines = text.replace(/\r\n?/g, '\n').split('\n')
+      return renderBlocks(lines, options, lines.map((_, index) => index + 1))
+    }
+
+    function markdownHeadingLabel(value) {
+      return String(value)
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/<[^>]+>/g, '')
+        .replace(/[*_`~]/g, '')
+        .trim()
+    }
+
+    function extractMarkdownOutline(text) {
+      const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n')
+      const outline = []
+      let fence = null
+      for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index]
+        const fenceMatch = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)\s*$/.exec(line)
+        if (fenceMatch) {
+          const marker = fenceMatch[1][0]
+          const length = fenceMatch[1].length
+          if (fence === null) {
+            fence = { marker, length }
+            continue
+          }
+          if (fence.marker === marker && length >= fence.length) {
+            fence = null
+            continue
+          }
+        }
+        if (fence !== null) continue
+        const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
+        if (heading) {
+          outline.push({
+            level: heading[1].length,
+            line: index + 1,
+            text: markdownHeadingLabel(heading[2]) || heading[2].trim(),
+          })
+        }
+      }
+      return outline
     }
 
     function IconEditor({ size = 16 }) {
@@ -1497,6 +1553,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       onProjectSearch,
       revealLine,
       revealToken,
+      revealHeadingLine,
+      revealHeadingToken,
       onScrollElement,
     }) {
       const hostRef = useRef(null)
@@ -1627,6 +1685,21 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         })
         view.focus()
       }, [revealToken, revealLine])
+
+      useEffect(() => {
+        if (!visible) return
+        const view = viewRef.current
+        if (!view) return
+        const lineNumber = Number(revealHeadingLine)
+        if (!Number.isFinite(lineNumber) || lineNumber < 1) return
+        const clamped = Math.min(Math.max(1, Math.floor(lineNumber)), view.state.doc.lines)
+        const line = view.state.doc.line(clamped)
+        view.dispatch({
+          selection: { anchor: line.from },
+          effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
+        })
+        view.focus()
+      }, [revealHeadingToken, revealHeadingLine, visible])
 
       return h('div', { className: 'dsh-files-cm', ref: hostRef })
     }
@@ -1842,8 +1915,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           onDirtyChange,
           onQuickOpen,
           onProjectSearch,
+          onOutlineChange,
           revealLine,
           revealToken,
+          headingTarget,
           externalToken = 0,
           active = true,
           reloadToken = 0,
@@ -1860,6 +1935,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const draftTimerRef = useRef(null)
         const onDirtyChangeRef = useRef(onDirtyChange)
         onDirtyChangeRef.current = onDirtyChange
+        const onOutlineChangeRef = useRef(onOutlineChange)
+        onOutlineChangeRef.current = onOutlineChange
 
         const [status, setStatus] = useState('loading')
         const [error, setError] = useState(null)
@@ -1904,6 +1981,22 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         dirtyRef.current = dirty
         const textRef = useRef(text)
         textRef.current = text
+        const outline = useMemo(
+          () => (isMarkdown ? extractMarkdownOutline(text) : []),
+          [isMarkdown, text],
+        )
+        useEffect(() => {
+          if (typeof onOutlineChangeRef.current === 'function') onOutlineChangeRef.current(outline)
+        }, [outline])
+        useEffect(() => {
+          if (!headingTarget || headingTarget.path !== path || mode !== 'preview' || !isMarkdown) return
+          const container = previewScrollElement
+          if (!container) return
+          const target = container.querySelector(`[data-md-heading-line="${headingTarget.line}"]`)
+          if (!target) return
+          const top = target.getBoundingClientRect().top - container.getBoundingClientRect().top
+          container.scrollTop += top - 8
+        }, [headingTarget, mode, isMarkdown, path, previewScrollElement])
         const savedRef = useRef(saved)
         savedRef.current = saved
         const writableRef = useRef(writable)
@@ -2480,6 +2573,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             onProjectSearch,
             revealLine,
             revealToken,
+            revealHeadingLine: headingTarget && headingTarget.path === path ? headingTarget.line : 0,
+            revealHeadingToken: headingTarget && headingTarget.path === path ? headingTarget.token : 0,
             onScrollElement: setEditorScrollElement,
           }))
           const previewPane = mode === 'edit'
@@ -3294,6 +3389,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [chatDir, setChatDir] = useState('')
         const [chatLabel, setChatLabel] = useState('')
         const [chatSessionId, setChatSessionId] = useState('')
+        const [outlineByTab, setOutlineByTab] = useState({})
+        const [headingTarget, setHeadingTarget] = useState(null)
         const [dragTarget, setDragTarget] = useState(null)
         const tabsRef = useRef([])
         tabsRef.current = tabs
@@ -3307,6 +3404,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const visiblePathsRef = useRef([])
         const chatSessionsRef = useRef(new Map())
         const chatTargetKeyRef = useRef('')
+        const headingTokenRef = useRef(0)
         const expandedRef = useRef(expanded)
         expandedRef.current = expanded
         const dragTargetRef = useRef(dragTarget)
@@ -3314,6 +3412,21 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const performMoveRef = useRef(null)
         const openProjectSearchRef = useRef(null)
         const createSessionInDirRef = useRef(null)
+        const handleOutlineChange = useCallback((tabKey, outline) => {
+          setOutlineByTab((previous) => {
+            const existing = previous[tabKey]
+            if (
+              existing
+              && existing.length === outline.length
+              && existing.every((item, index) => (
+                item.line === outline[index].line
+                && item.level === outline[index].level
+                && item.text === outline[index].text
+              ))
+            ) return previous
+            return { ...previous, [tabKey]: outline }
+          })
+        }, [])
         const treeGenRef = useRef(0)
         const tabCounterRef = useRef(0)
         const noticeTimerRef = useRef(null)
@@ -4899,6 +5012,42 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               : [h('div', { key: 'tree-loading', className: 'dsh-files-tree-status' }, t('panel.loadingDir'))]
         }
 
+        const markdownOutline = activeTab && /\.(md|markdown)$/i.test(activeTab.path)
+          ? (outlineByTab[activeTab.key] || [])
+          : []
+        const navigateMarkdownHeading = (item) => {
+          if (!activeTab) return
+          headingTokenRef.current += 1
+          setHeadingTarget({
+            tabKey: activeTab.key,
+            path: activeTab.path,
+            line: item.line,
+            token: headingTokenRef.current,
+          })
+        }
+        const outlinePanel = markdownOutline.length > 0
+          ? h('section', {
+            key: 'outline',
+            className: 'dsh-files-outline',
+            'aria-label': t('panel.outline'),
+          }, [
+            h('div', { key: 'head', className: 'dsh-files-outline-head' }, [
+              h('span', { key: 'mark', className: 'dsh-files-outline-mark' }, '#'),
+              h('span', { key: 'label' }, t('panel.outline')),
+            ]),
+            h('div', { key: 'list', className: 'dsh-files-outline-list' }, markdownOutline.map(item => h('button', {
+              key: item.line,
+              type: 'button',
+              className: 'dsh-files-outline-item',
+              style: { paddingLeft: `${8 + (item.level - 1) * 12}px` },
+              title: item.text,
+              'aria-label': item.text,
+              'data-level': item.level,
+              onClick: () => navigateMarkdownHeading(item),
+            }, h('span', { className: 'dsh-files-outline-text' }, item.text)))),
+          ])
+          : null
+
         const left = h('aside', { key: 'left', className: 'dsh-files-left' }, [
           controls,
           panelError !== ''
@@ -4934,6 +5083,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               handleDrop(event, '')
             },
           }, treeContent),
+          outlinePanel,
         ])
 
         const emptyState = (text, hint) => h('div', { className: 'dsh-files-panel-empty' }, [
@@ -5025,8 +5175,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 onDirtyChange: (dirty) => setTabDirty(tab.key, dirty),
                 onQuickOpen: openQuickOpen,
                 onProjectSearch: stableOpenProjectSearch,
+                onOutlineChange: outline => handleOutlineChange(tab.key, outline),
                 revealLine: tab.line || 0,
                 revealToken: tab.lineToken || 0,
+                headingTarget: headingTarget && headingTarget.tabKey === tab.key ? headingTarget : null,
                 externalToken: tab.externalToken || 0,
                 reloadToken: tab.reloadToken || 0,
                 active,
@@ -5049,6 +5201,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           t,
           openQuickOpen,
           stableOpenProjectSearch,
+          handleOutlineChange,
+          headingTarget,
           setTabDirty,
           closeTab,
         ])

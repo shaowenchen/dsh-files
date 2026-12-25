@@ -189,7 +189,9 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
 - Opening a common text or source file selects the **Editor** viewer, which shows
   an editable file with `Ctrl/Cmd+S` saving.
 - `.md` / `.markdown` files open in a rendered preview; switch between **Preview**
-  and **Edit** in the editor toolbar. Preview renders the current draft.
+  and **Edit** in the editor toolbar. Preview renders the current draft. When a
+  Markdown file is active, a heading outline appears below the file tree;
+  clicking a heading scrolls Preview or Edit to that line.
 - `.pdf` files open in an embedded PDF viewer in the editor area, with reload and
   open-in-new-tab actions.
 - PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer.

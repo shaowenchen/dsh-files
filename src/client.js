@@ -130,6 +130,8 @@ import { go } from '@codemirror/lang-go'
         'panel.newFolderPrompt': '文件夹名称',
         'panel.invalidPaste': '不能粘贴到自身或其子目录中',
         'panel.quickOpen': '快速打开文件',
+        'panel.minimap': '缩略图',
+        'panel.minimapHint': '点击或拖动缩略图快速滚动',
         'panel.quickOpenPlaceholder': '输入文件名或路径…',
         'panel.quickOpenLoading': '正在读取文件列表…',
         'panel.quickOpenEmpty': '没有匹配的文件',
@@ -269,6 +271,8 @@ import { go } from '@codemirror/lang-go'
         'panel.newFolderPrompt': 'Folder name',
         'panel.invalidPaste': 'Cannot paste a folder into itself or a subfolder',
         'panel.quickOpen': 'Quick open',
+        'panel.minimap': 'Minimap',
+        'panel.minimapHint': 'Click or drag the minimap to scroll',
         'panel.quickOpenPlaceholder': 'Type a file name or path…',
         'panel.quickOpenLoading': 'Loading files…',
         'panel.quickOpenEmpty': 'No matching files',
@@ -493,6 +497,13 @@ body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--d
 .dsh-files-save.dsh-files-btn-danger:hover:not(:disabled) { background: var(--dsw-alias-state-error-primary); opacity: .9; }
 .dsh-files-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .dsh-files-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
+.dsh-files-minimap { position: relative; display: flex; flex-direction: column; flex: none; width: 72px; min-width: 56px; padding: 8px; box-sizing: border-box; overflow: hidden; border-left: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); cursor: pointer; user-select: none; touch-action: none; }
+.dsh-files-minimap:hover { background: var(--dsw-alias-bg-layer-2); }
+.dsh-files-minimap:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
+.dsh-files-minimap-view { position: relative; flex: 1; width: 100%; min-height: 0; }
+.dsh-files-minimap-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dsh-files-minimap-bar { fill: var(--dsw-alias-label-tertiary); opacity: .55; }
+.dsh-files-minimap-viewport { position: absolute; left: -4px; right: -4px; border-radius: 3px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent); pointer-events: none; }
 .dsh-files-pane { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-root { --dsh-files-syntax-keyword: #a626a4; --dsh-files-syntax-string: #50a14f; --dsh-files-syntax-number: #986801; --dsh-files-syntax-comment: #a0a1a7; --dsh-files-syntax-function: #4078f2; --dsh-files-syntax-type: #c18401; --dsh-files-syntax-property: #e45649; --dsh-files-syntax-operator: #0184bc; --dsh-files-syntax-tag: #e45649; }
 body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; --dsh-files-syntax-string: #98c379; --dsh-files-syntax-number: #d19a66; --dsh-files-syntax-comment: #7f848e; --dsh-files-syntax-function: #61afef; --dsh-files-syntax-type: #e5c07b; --dsh-files-syntax-property: #e06c75; --dsh-files-syntax-operator: #56b6c2; --dsh-files-syntax-tag: #e06c75; }
@@ -1243,6 +1254,169 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       }
     }
 
+    function buildMinimapChunks(text) {
+      if (typeof text !== 'string' || text === '') return { chunks: [], lineCount: 0 }
+      const lines = text.split('\n')
+      const step = Math.max(1, Math.ceil(lines.length / 160))
+      const raw = []
+      let maxLength = 0
+      for (let index = 0; index < lines.length; index += step) {
+        let longest = 0
+        const end = Math.min(index + step, lines.length)
+        for (let line = index; line < end; line += 1) {
+          const length = lines[line].trimEnd().length
+          if (length > longest) longest = length
+        }
+        raw.push(longest)
+        if (longest > maxLength) maxLength = longest
+      }
+      return {
+        lineCount: lines.length,
+        chunks: raw.map(length => ({
+          width: length === 0 || maxLength === 0
+            ? 0
+            : Math.min(100, Math.max(8, Math.round(100 * Math.sqrt(length / maxLength)))),
+        })),
+      }
+    }
+
+    function Minimap({ text, scrollElement, t }) {
+      const viewRef = useRef(null)
+      const dragRef = useRef(null)
+      const [viewport, setViewport] = useState({ top: 0, height: 100, overflow: false })
+      const { chunks, lineCount } = useMemo(() => buildMinimapChunks(text), [text])
+
+      useEffect(() => {
+        if (!scrollElement) {
+          setViewport({ top: 0, height: 100, overflow: false })
+          return undefined
+        }
+        const update = () => {
+          const scrollHeight = scrollElement.scrollHeight
+          const clientHeight = scrollElement.clientHeight
+          const height = scrollHeight > 0
+            ? Math.min(100, Math.max(4, (clientHeight / scrollHeight) * 100))
+            : 100
+          const top = scrollHeight > clientHeight && scrollHeight > 0
+            ? Math.min(100 - height, Math.max(0, (scrollElement.scrollTop / scrollHeight) * 100))
+            : 0
+          setViewport({
+            top,
+            height,
+            overflow: scrollHeight > clientHeight + 1,
+          })
+        }
+        update()
+        scrollElement.addEventListener('scroll', update, { passive: true })
+        let observer = null
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(update)
+          observer.observe(scrollElement)
+          if (scrollElement.firstElementChild) observer.observe(scrollElement.firstElementChild)
+        }
+        return () => {
+          scrollElement.removeEventListener('scroll', update)
+          if (observer) observer.disconnect()
+        }
+      }, [scrollElement, text])
+
+      if (!scrollElement || chunks.length === 0) return null
+      if (!viewport.overflow && lineCount <= 20) return null
+
+      const jumpTo = (clientY) => {
+        const view = viewRef.current
+        if (!view || !scrollElement) return
+        const rect = view.getBoundingClientRect()
+        if (rect.height <= 0) return
+        const ratio = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height))
+        scrollElement.scrollTop = ratio * Math.max(0, scrollElement.scrollHeight - scrollElement.clientHeight)
+      }
+      const onPointerDown = (event) => {
+        if (event.button !== undefined && event.button !== 0) return
+        event.preventDefault()
+        dragRef.current = event.pointerId
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId)
+        } catch {
+          // Pointer capture is best effort.
+        }
+        jumpTo(event.clientY)
+      }
+      const onPointerMove = (event) => {
+        if (dragRef.current !== event.pointerId) return
+        jumpTo(event.clientY)
+      }
+      const onPointerEnd = (event) => {
+        if (dragRef.current !== event.pointerId) return
+        dragRef.current = null
+        try {
+          event.currentTarget.releasePointerCapture(event.pointerId)
+        } catch {
+          // Pointer capture may already be released.
+        }
+      }
+      const onKeyDown = (event) => {
+        const page = Math.max(40, scrollElement.clientHeight * 0.9)
+        if (event.key === 'ArrowDown') scrollElement.scrollTop += 40
+        else if (event.key === 'ArrowUp') scrollElement.scrollTop -= 40
+        else if (event.key === 'PageDown') scrollElement.scrollTop += page
+        else if (event.key === 'PageUp') scrollElement.scrollTop -= page
+        else if (event.key === 'Home') scrollElement.scrollTop = 0
+        else if (event.key === 'End') scrollElement.scrollTop = scrollElement.scrollHeight
+        else return
+        event.preventDefault()
+      }
+      return h('aside', {
+        className: 'dsh-files-minimap',
+        role: 'slider',
+        tabIndex: 0,
+        'aria-orientation': 'vertical',
+        'aria-label': t('panel.minimap'),
+        'aria-valuemin': 0,
+        'aria-valuemax': 100,
+        'aria-valuenow': Math.round(viewport.top),
+        title: t('panel.minimapHint'),
+        onPointerDown,
+        onPointerMove,
+        onPointerUp: onPointerEnd,
+        onPointerCancel: onPointerEnd,
+        onWheel: (event) => {
+          event.preventDefault()
+          scrollElement.scrollTop += event.deltaY
+        },
+        onKeyDown,
+      }, h('div', {
+        className: 'dsh-files-minimap-view',
+        ref: viewRef,
+      }, [
+        h('svg', {
+          key: 'svg',
+          className: 'dsh-files-minimap-svg',
+          viewBox: `0 0 100 ${chunks.length}`,
+          preserveAspectRatio: 'none',
+          'aria-hidden': true,
+        }, chunks.map((chunk, index) => h('rect', {
+          key: index,
+          className: 'dsh-files-minimap-bar',
+          x: 0,
+          y: index + 0.15,
+          width: chunk.width,
+          height: 0.7,
+          rx: 0.35,
+          opacity: chunk.width === 0 ? 0 : 1,
+        }))),
+        h('div', {
+          key: 'viewport',
+          className: 'dsh-files-minimap-viewport',
+          style: {
+            top: `${viewport.top}%`,
+            height: `${viewport.height}%`,
+          },
+          'aria-hidden': true,
+        }),
+      ]))
+    }
+
     const editorHighlightStyle = HighlightStyle.define([
       { tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.operatorKeyword, tags.moduleKeyword], color: 'var(--dsh-files-syntax-keyword)' },
       { tag: [tags.string, tags.regexp], color: 'var(--dsh-files-syntax-string)' },
@@ -1288,9 +1462,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       onProjectSearch,
       revealLine,
       revealToken,
+      onScrollElement,
     }) {
       const hostRef = useRef(null)
       const viewRef = useRef(null)
+      const onScrollElementRef = useRef(onScrollElement)
+      onScrollElementRef.current = onScrollElement
       const onChangeRef = useRef(onChange)
       const onSaveRef = useRef(onSave)
       onChangeRef.current = onChange
@@ -1348,7 +1525,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }),
         })
         viewRef.current = view
+        if (typeof onScrollElementRef.current === 'function') {
+          onScrollElementRef.current(view.scrollDOM)
+        }
         return () => {
+          if (typeof onScrollElementRef.current === 'function') {
+            onScrollElementRef.current(null)
+          }
           view.destroy()
           viewRef.current = null
         }
@@ -1635,10 +1818,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [writable, setWritable] = useState(true)
         const [writeReason, setWriteReason] = useState('')
         const [draftRecovered, setDraftRecovered] = useState(false)
+        const [editorScrollElement, setEditorScrollElement] = useState(null)
+        const [previewScrollElement, setPreviewScrollElement] = useState(null)
         const versionRef = useRef(version)
         versionRef.current = version
 
         const bindScroll = useCallback((element) => {
+          setPreviewScrollElement(element)
           if (typeof scrollportRef === 'function') scrollportRef(element)
         }, [scrollportRef])
         const bindTextarea = useCallback((element) => {
@@ -2184,6 +2370,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             onProjectSearch,
             revealLine,
             revealToken,
+            onScrollElement: setEditorScrollElement,
           }))
           const previewPane = mode === 'edit'
             ? null
@@ -2192,7 +2379,16 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 h('div', { className: 'dsh-files-md', ref: bindScroll }, markdown))
               : h('div', { key: 'pre-pane', className: 'dsh-files-pane' },
                 h('pre', { className: 'dsh-files-pre', ref: bindScroll }, text))
-          body = h('div', { className: 'dsh-files-body' }, [editorPane, previewPane])
+          body = h('div', { className: 'dsh-files-body' }, [
+            editorPane,
+            previewPane,
+            h(Minimap, {
+              key: 'minimap',
+              text,
+              scrollElement: mode === 'edit' ? editorScrollElement : previewScrollElement,
+              t,
+            }),
+          ])
         }
 
         return h('div', {

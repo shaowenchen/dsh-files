@@ -113,6 +113,9 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
   buttons; `Ctrl/Cmd+S` saves the active file.
+- **Minimap**: text previews and the code editor show a compact minimap on the
+  right side of the file pane. Click or drag it, or use the mouse wheel, arrow
+  keys, Page Up/Page Down, Home, and End to scroll quickly.
 - **Quick open**: `Ctrl/Cmd+P` (or the search icon) lists workspace files and
   fuzzy-matches by name or path; Enter opens the selected file.
 - **Search in files**: `Ctrl/Cmd+Shift+F` searches file contents across the

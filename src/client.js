@@ -3901,8 +3901,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (typeof openSession === 'function' && anyDirty() && !(await confirmDiscard())) return
           setPanelError('')
           try {
-            const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: dir })
-            showNotice(`${t(data.reused ? 'panel.sessionReused' : 'panel.sessionCreated')}: ${data.title}`)
+            const data = await postJson(SESSION_ENDPOINT, {
+              workspaceId,
+              path: dir,
+              fresh: dir === '',
+            })
+            const notice = t(data.reused ? 'panel.sessionReused' : 'panel.sessionCreated')
+            showNotice(data.title !== '' ? `${notice}: ${data.title}` : notice)
             if (typeof openSession === 'function') {
               try {
                 openSession(data.sessionId)

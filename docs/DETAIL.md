@@ -35,18 +35,18 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 - **Delete and trash** — deleting moves the file or folder to the freedesktop Trash on Linux (`XDG_DATA_HOME/Trash` with a `.trashinfo` record) and falls back to permanent removal where Trash is unavailable. Clean tabs under the deleted path close; dirty tabs stay open, and saving one recreates the missing file.
 - **New session from a folder** — right-click a folder (including the Workspace
   root) and choose **New session here**, use the hover quick action on the folder
-  row, or use the session button in the Workspace header. If a Session already
-  exists whose working directory is that folder and whose title matches its
-  directory-derived title, the Host reuses and opens it instead of creating
-  another one; otherwise it creates a session with that working directory,
-  attaches it to the currently opened Workspace (without creating a new
-  Workspace/session directory), renames it, and the Client opens it. Titles for
-  newly created Sessions are derived from the selected directory relative to the
-  currently opened Workspace: the Workspace root uses the Workspace name prefixed
-  with `.` (for example `.code`), a single-level folder uses its name, two levels
-  join with `/` (`a/b`), and deeper paths omit the middle and join the first and
-  last with `...` (`a/b/c/d` becomes `a...d`). No numeric collision suffix is
-  appended.
+  row, or use the session button in the Workspace header. At the Workspace root,
+  the button creates a new untitled Session without reusing a same-directory
+  Session or assigning a title. For a subfolder, if a Session already exists whose
+  working directory is that folder and whose title matches its directory-derived
+  title, the Host reuses and opens it instead of creating another one; otherwise
+  it creates a session with that working directory, attaches it to the currently
+  opened Workspace (without creating a new Workspace/session directory), renames
+  it, and the Client opens it. Subfolder titles are derived from the selected
+  directory relative to the currently opened Workspace: a single-level folder uses
+  its name, two levels join with `/` (`a/b`), and deeper paths omit the middle and
+  join the first and last with `...` (`a/b/c/d` becomes `a...d`). No numeric
+  collision suffix is appended.
 - **Inline chat** — the chat panel sits at the bottom of the file preview area and
   spans its width; drag its top edge to resize it, with the height remembered in
   browser storage. It targets the opened file's parent directory or the clicked

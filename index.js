@@ -583,6 +583,44 @@ async function freeCopyPath(destination) {
   throw Object.assign(new Error('No free copy name is available.'), { code: 'EEXIST' })
 }
 
+async function moveNodePath(sourceReal, destinationReal, type) {
+  try {
+    await nodeRename(sourceReal, destinationReal)
+    return
+  } catch (error) {
+    if (!['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EACCES'].includes(error?.code)) {
+      throw error
+    }
+  }
+  const recursive = type === 'directory'
+  try {
+    await cp(sourceReal, destinationReal, {
+      recursive,
+      force: false,
+      errorOnExist: true,
+      preserveTimestamps: false,
+      dereference: false,
+    })
+  } catch (error) {
+    try {
+      await rm(destinationReal, { recursive, force: true })
+    } catch {
+      // Best-effort cleanup of a partial copy.
+    }
+    throw error
+  }
+  try {
+    await rm(sourceReal, { recursive, force: false })
+  } catch (error) {
+    try {
+      await rm(destinationReal, { recursive, force: true })
+    } catch {
+      // Best-effort cleanup; the source remains authoritative.
+    }
+    throw error
+  }
+}
+
 function normalizeNewPath(value) {
   if (typeof value !== 'string') return null
   const trimmed = value.trim().replace(/^\/+|\/+$/g, '')
@@ -664,6 +702,7 @@ function nodeFailure(error) {
       return failure(409, 'already-exists', message)
     case 'EACCES':
     case 'EPERM':
+    case 'EROFS':
       return failure(403, 'permission-denied', message)
     case 'ENOTDIR':
       return failure(400, 'not-directory', message)
@@ -853,89 +892,33 @@ async function handleRename(ctx, request) {
   if (existing.info !== undefined) {
     return failure(409, 'already-exists', 'A file or folder with that name already exists.')
   }
-  if (stat.info.type === 'directory') {
-    try {
-      const root = await realpath(auth.rootPath)
-      const sourceReal = await nodeExistingPath(root, fromPath)
-      const destinationReal = await nodeNewPath(root, toPath)
-      if (isNodeInside(sourceReal, destinationReal)) {
-        return failure(400, 'unsupported', 'A folder cannot be moved into itself.')
-      }
-      await nodeRename(sourceReal, destinationReal)
-      return json(200, { from: fromPath, to: toPath, operation: 'move', type: 'directory' })
-    } catch (error) {
-      return nodeFailure(error)
-    }
-  }
-  if (stat.info.type !== 'file') {
+  if (stat.info.type !== 'file' && stat.info.type !== 'directory') {
     return failure(400, 'unsupported', 'Only regular files and folders can be renamed by the editor.')
   }
 
   try {
-    const outcome = await fs.moveFile(
-      source,
-      destination,
-      {
-        expectedSource: { version: stat.info.version },
-        expectedDestination: { kind: 'createIfAbsent' },
-      },
-      request.signal,
-      auth.policy,
-    )
-    if (!outcome.sourceDeleted) {
-      try {
-        await fs.deleteFile(destination, { version: outcome.destination.version }, request.signal, auth.policy)
-      } catch {
-        // Best-effort cleanup; report the incomplete move either way.
-      }
-      return failure(409, 'move-incomplete', 'The file was copied but the source could not be removed; the copy was cleaned up.')
+    const root = await realpath(auth.rootPath)
+    const sourceReal = await nodeNewPath(root, fromPath)
+    const destinationReal = await nodeNewPath(root, toPath)
+    if (!isNodeInside(root, sourceReal) || !isNodeInside(root, destinationReal)) {
+      throw workspacePathError()
     }
+    if (stat.info.type === 'directory' && isNodeInside(sourceReal, destinationReal)) {
+      return failure(400, 'unsupported', 'A folder cannot be moved into itself.')
+    }
+    if (await nodeOccupied(destinationReal)) {
+      return failure(409, 'already-exists', 'A file or folder with that name already exists.')
+    }
+    await moveNodePath(sourceReal, destinationReal, stat.info.type)
     return json(200, {
       from: fromPath,
       to: toPath,
-      version: outcome.destination.version,
-      operation: outcome.destination.operation,
+      operation: 'move',
+      type: stat.info.type,
     })
   } catch (error) {
-    if (error?.code !== 'FS_NOT_TEXT' && error?.code !== 'FS_TOO_LARGE') {
-      return fsFailure(error)
-    }
+    return nodeFailure(error)
   }
-
-  let bytes
-  try {
-    bytes = await fs.readBytes(source, request.signal, MAX_TRANSFER_BYTES)
-  } catch (error) {
-    return fsFailure(error)
-  }
-  let written
-  try {
-    written = await fs.writeBytes(
-      destination,
-      bytes,
-      { kind: 'createIfAbsent' },
-      request.signal,
-      auth.policy,
-    )
-  } catch (error) {
-    return fsFailure(error)
-  }
-  try {
-    await fs.deleteFile(source, { version: stat.info.version }, request.signal, auth.policy)
-  } catch (error) {
-    try {
-      await fs.deleteFile(destination, { version: written.version }, request.signal, auth.policy)
-    } catch {
-      // Best-effort cleanup.
-    }
-    return fsFailure(error)
-  }
-  return json(200, {
-    from: fromPath,
-    to: toPath,
-    version: written.version,
-    operation: written.operation,
-  })
 }
 
 async function handleMkdir(ctx, request) {

@@ -1619,25 +1619,6 @@ async function handleCreateSession(ctx, request) {
   } catch (error) {
     return nodeFailure(error)
   }
-  let targetWorkspace
-  let workspaceCreated = false
-  try {
-    targetWorkspace = typeof ctx.workspaceRegistry.resolveByPath === 'function'
-      ? await ctx.workspaceRegistry.resolveByPath(directory)
-      : undefined
-    if (targetWorkspace === undefined && directory === root) targetWorkspace = workspace
-    if (targetWorkspace === undefined) {
-      targetWorkspace = await ctx.workspaceRegistry.create(directory)
-      workspaceCreated = true
-    }
-  } catch (error) {
-    return failure(
-      500,
-      'workspace-create-failed',
-      error instanceof Error ? error.message : String(error),
-    )
-  }
-
   let usedTitles
   try {
     const listed = await ctx.sessionController.list({}, request.signal)
@@ -1664,17 +1645,10 @@ async function handleCreateSession(ctx, request) {
     const created = await ctx.sessionController.create({ cwd: directory })
     sessionId = created.sessionId
   } catch (error) {
-    if (workspaceCreated) {
-      try {
-        await ctx.workspaceRegistry.delete(targetWorkspace.id)
-      } catch {
-        // Best-effort cleanup of the Workspace created for this Session.
-      }
-    }
     return failure(500, 'session-create-failed', error instanceof Error ? error.message : String(error))
   }
   try {
-    await targetWorkspace.attachSession(sessionId)
+    await workspace.attachSession(sessionId)
   } catch (error) {
     return failure(500, 'session-attach-failed', error instanceof Error ? error.message : String(error))
   }
@@ -1686,9 +1660,7 @@ async function handleCreateSession(ctx, request) {
   return json(200, {
     sessionId,
     title,
-    workspaceId: targetWorkspace.id,
-    workspaceTitle: targetWorkspace.title,
-    workspaceCreated,
+    workspaceId: workspace.id,
     cwd: directory,
   })
 }

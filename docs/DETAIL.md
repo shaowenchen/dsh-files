@@ -30,19 +30,19 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 - **Delete and trash** — deleting moves the file or folder to the freedesktop Trash on Linux (`XDG_DATA_HOME/Trash` with a `.trashinfo` record) and falls back to permanent removal where Trash is unavailable. Clean tabs under the deleted path close; dirty tabs stay open, and saving one recreates the missing file.
 - **New session from a folder** — right-click a folder (including the Workspace
   root) and choose **New session here**, use the hover quick action on the folder
-  row, or use the session button in the Workspace header. The Host resolves the Workspace for that exact directory (creating and
-  persisting one if none exists, and reusing the opened Workspace for its root),
-  creates a session whose working directory is that folder, attaches it to that
-  Workspace, renames it, and the Client opens it. The title is derived from the
-  selected directory relative to the currently opened Workspace: the Workspace root
-  uses the root folder name, a single-level folder uses its name, and a multi-level
-  path uses its first and last folder names (`a/b/c` becomes `a/c`). If that title
-  is already in use, a numeric suffix such as `(2)` is appended.
+  row, or use the session button in the Workspace header. The Host creates a
+  session whose working directory is that folder, attaches it to the currently
+  opened Workspace (without creating a new Workspace/session directory), renames
+  it, and the Client opens it. The title is derived from the selected directory
+  relative to the currently opened Workspace: the Workspace root uses the root
+  folder name, a single-level folder uses its name, and a multi-level path uses its
+  first and last folder names (`a/b/c` becomes `a/c`). If that title is already in
+  use, a numeric suffix such as `(2)` is appended.
 - **Inline chat** — the chat panel sits at the bottom of the file preview area and
   spans its width; it targets the opened file's parent directory or the clicked
   folder and the header shows the active path.
-  Sending the first message lazily creates the directory Workspace and a session
-  through `/api/dsh-files/session`, refreshes the client session catalog, and sends
+  Sending the first message lazily creates a session in the currently opened
+  Workspace through `/api/dsh-files/session`, refreshes the client session catalog, and sends
   the prompt through the client session service, prefixing the absolute path of the
   open file when the target is a file's directory. The panel retains the session with
   the conversation facet, subscribes to the Chat target, renders recent user and

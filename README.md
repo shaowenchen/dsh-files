@@ -115,12 +115,11 @@ source.
 - **New session from a folder**: right-click a folder (or the Workspace root) and
   choose **New session here**, use the folder-row quick action, or use the
   Workspace-header session button. The session is
-  created in that folder and placed in the Workspace for that directory (created on
-  demand), so the Workspace tree/session list shows it under the related session
-  folder. Its title is based on the directory path relative to the currently opened
-  Workspace: a top-level folder uses its name, and a nested path uses the first and
-  last folder names (`a/b/c` becomes `a/c`); collisions add a numeric suffix such as
-  `(2)`.
+  created with that folder as its working directory and attached to the currently
+  opened Workspace; no new Workspace/session directory is created. Its title is
+  based on the directory path relative to the currently opened Workspace: a
+  top-level folder uses its name, and a nested path uses the first and last folder
+  names (`a/b/c` becomes `a/c`); collisions add a numeric suffix such as `(2)`.
 - **Inline chat**: the chat panel sits at the bottom of the file preview area,
   spanning its width. Its target follows the opened file or folder (the file's
   parent directory is the session working directory). The first message creates the

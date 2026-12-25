@@ -170,7 +170,6 @@ import { go } from '@codemirror/lang-go'
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
         'panel.sessionCreated': '已创建会话',
-        'panel.sessionDirectoryCreated': '新建会话目录',
         'panel.officeLoading': '正在转换 Office 文档…',
         'error.officeUnavailable': 'Office 预览服务不可用。',
         'error.officeTooLarge': 'Office 文件过大，无法预览。',
@@ -304,7 +303,6 @@ import { go } from '@codemirror/lang-go'
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
         'panel.sessionCreated': 'Session created',
-        'panel.sessionDirectoryCreated': 'Created session folder',
         'panel.officeLoading': 'Converting Office document…',
         'error.officeUnavailable': 'Office preview service is unavailable.',
         'error.officeTooLarge': 'The Office file is too large to preview.',
@@ -3192,9 +3190,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setPanelError('')
           try {
             const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: dir })
-            showNotice(data.workspaceCreated
-              ? `${t('panel.sessionCreated')}: ${data.title} · ${t('panel.sessionDirectoryCreated')}: ${data.workspaceTitle || baseNameOf(dir)}`
-              : `${t('panel.sessionCreated')}: ${data.title}`)
+            showNotice(`${t('panel.sessionCreated')}: ${data.title}`)
             if (typeof openSession === 'function') {
               try {
                 openSession(data.sessionId)

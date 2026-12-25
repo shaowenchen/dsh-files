@@ -50,15 +50,13 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 - **Inline chat** — the chat panel sits at the bottom of the file preview area and
   spans its width; drag its top edge to resize it, with the height remembered in
   browser storage. It targets the opened file's parent directory or the clicked
-  folder and the header shows the active path.
-  Sending the first message lazily creates a session in the currently opened
-  Workspace through `/api/dsh-files/session`, refreshes the client session catalog, and sends
-  the prompt through the client session service, prefixing the absolute path of the
-  open file when the target is a file's directory. The panel retains the session with
-  the conversation facet, subscribes to the Chat target, renders recent user and
-  assistant text (including streaming partials and pending submissions), and shows
-  the running indicator. The full session remains available in the Workspace tree;
-  the inline transcript intentionally omits tool/detail rows.
+  folder and the header shows the active path. The panel embeds the native DSH
+  `conversation.content` view and composer through the shared session provider,
+  retaining the target Session with the conversation facet. The matching directory
+  Session is reused or created automatically through `/api/dsh-files/session`, so
+  the native transcript, running state, attachments, model/access controls, and
+  composer are available inline; the full Session remains available in the
+  Workspace tree.
 - **Saving** posts the full text to the Host. The Host resolves the Session workspace, checks that the target stays inside the writable workspace or an allowed extra writable root, refuses writes in a read-only Session, and replaces the file only if its version still matches the version that was read. A conflict is shown with reload and overwrite choices. The read response reports whether the file can be saved, so a read-only or outside-workspace file shows a read-only banner and cannot be edited in place. Reads use byte-level decoding: UTF-8/UTF-8 BOM, UTF-16 LE/BE, or a detected legacy encoding via `chardet`/`iconv-lite`; the editor works on LF-normalized text, and saves re-encode bytes with the selected encoding and line ending. The toolbar encoding/line-ending selectors mark the document dirty and save with the chosen format; the reload button reinterprets the file with the selected encoding. Unrepresentable text is refused instead of being silently replaced.
 - **Viewer choice** stays available: use the file header's viewer menu to switch to the built-in Code, Markdown, or Plain text preview at any time.
 

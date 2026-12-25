@@ -180,10 +180,10 @@ unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
   collision suffix is added.
 - **Inline chat**: the chat panel sits at the bottom of the file preview area,
   spanning its width. Drag its top edge to resize it; the height is remembered in
-  browser storage. Its target follows the opened file or folder (the file's
-  parent directory is the session working directory). The first message creates a
-  Session in the current Workspace if needed; recent user/assistant text and
-  running state are shown inline while the full session remains available in the
+  browser storage. It embeds the native DSH Conversation view and composer for the
+  target Session. Its target follows the opened file or folder (the file's parent
+  directory is the session working directory); the matching directory Session is
+  reused or created automatically. The full Session remains available in the
   session list.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.

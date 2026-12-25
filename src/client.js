@@ -389,6 +389,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-chat-resizer:hover::after, .dsh-files-chat-resizer:focus-visible::after { background: var(--dsw-alias-state-business-primary); opacity: 1; }
 .dsh-files-chat-resizer:focus-visible { outline: none; }
 .dsh-files-chat-header { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; min-height: 20px; }
+.dsh-files-chat-native { display: flex; flex: 1; width: 100%; min-width: 0; min-height: 0; }
+.dsh-files-chat-native > * { flex: 1; min-width: 0; min-height: 0; }
 .dsh-files-chat-title { flex: none; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .dsh-files-chat-target { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
 .dsh-files-chat-status { flex: none; font-size: 11.5px; color: var(--dsw-alias-brand-primary); }
@@ -2644,6 +2646,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return rows.slice(-80)
     }
 
+    function FixedChatConversationView({ renderSlot }) {
+      return renderSlot('conversation.session', { view: 'chat' })
+    }
+
+    const CHAT_CONVERSATION_SLOTS = { views: FixedChatConversationView }
+
+    async function handleChatWorkspaceSelected() {}
+
     function ChatPanel({
       t,
       workspaceId,
@@ -2654,6 +2664,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       sessionsService,
       uiConversationService,
       ensureSession,
+      renderFactorySlot,
+      SessionProvider,
     }) {
       const [input, setInput] = useState('')
       const [sending, setSending] = useState(false)
@@ -2661,6 +2673,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const [sessionSnapshot, setSessionSnapshot] = useState(null)
       const [chatSnapshot, setChatSnapshot] = useState(null)
       const [retainError, setRetainError] = useState('')
+      const [chatReference, setChatReference] = useState(null)
       const transcriptRef = useRef(null)
       const chatPanelRef = useRef(null)
       const resizeDragRef = useRef(null)
@@ -2693,6 +2706,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       }, [workspaceId, chatDir])
 
       useEffect(() => {
+        setChatReference(null)
         setSessionSnapshot(null)
         setChatSnapshot(null)
         setRetainError('')
@@ -2706,6 +2720,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             source: 'dshFilesChat',
             facets: { conversation: true },
           })
+          setChatReference({ sessionId, reference })
           const sessionFace = reference.binding.session
           const updateSession = () => {
             if (!disposed) setSessionSnapshot(sessionFace.getSnapshot())
@@ -2741,6 +2756,27 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (reference && typeof reference.release === 'function') reference.release()
         }
       }, [sessionId, sessionsService, uiConversationService])
+
+      useEffect(() => {
+        if (
+          sessionId !== ''
+          || workspaceId === ''
+          || typeof ensureSession !== 'function'
+          || typeof renderFactorySlot !== 'function'
+          || typeof SessionProvider !== 'function'
+        ) return undefined
+        let cancelled = false
+        setRetainError('')
+        const timer = setTimeout(() => {
+          ensureSession().catch((caught) => {
+            if (!cancelled) setRetainError(caught instanceof Error ? caught.message : String(caught))
+          })
+        }, 300)
+        return () => {
+          cancelled = true
+          clearTimeout(timer)
+        }
+      }, [sessionId, workspaceId, chatDir, chatLabel, ensureSession, renderFactorySlot, SessionProvider])
 
       const rows = useMemo(
         () => buildChatRows(chatSnapshot, sessionSnapshot),
@@ -2887,48 +2923,22 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }, chatLabel !== '' ? chatLabel : (chatDir === '' ? t('panel.chatWorkspaceRoot') : chatDir)),
           running ? h('span', { key: 'running', className: 'dsh-files-chat-status' }, t('panel.chatRunning')) : null,
         ]),
-        showTranscript
-          ? h('div', { key: 'transcript', ref: transcriptRef, className: 'dsh-files-chat-transcript' }, [
-            loadingConversation && rows.length === 0
-              ? h('div', { key: 'loading', className: 'dsh-files-chat-placeholder' }, t('panel.chatLoading'))
-              : null,
-            ...rows.map(row => h('div', {
-              key: row.key,
-              className: 'dsh-files-chat-message',
-              'data-role': row.role,
-            }, h('div', { key: 'text', className: 'dsh-files-chat-text' }, row.text))),
-          ])
-          : null,
-        h('div', { key: 'composer', className: 'dsh-files-chat-composer' }, [
-          h('textarea', {
-            key: 'input',
-            className: 'dsh-files-chat-input',
-            value: input,
-            rows: 1,
-            placeholder: t('panel.chatPlaceholder'),
-            'aria-label': t('panel.chatPlaceholder'),
-            onChange: event => setInput(event.target.value),
-            onKeyDown: (event) => {
-              if (
-                event.key === 'Enter'
-                && !event.shiftKey
-                && !(event.nativeEvent && event.nativeEvent.isComposing)
-              ) {
-                event.preventDefault()
-                void send()
-              }
-            },
-          }),
-          h('button', {
-            key: 'send',
-            type: 'button',
-            className: 'dsh-files-chat-send',
-            disabled: sending || input.trim() === '' || workspaceId === '' || !sessionsService,
-            onClick: () => {
-              void send()
-            },
-          }, sending ? t('panel.chatSending') : t('panel.chatSend')),
-        ]),
+        chatReference
+          && chatReference.sessionId === sessionId
+          && typeof renderFactorySlot === 'function'
+          && typeof SessionProvider === 'function'
+          ? h('div', { key: 'native', className: 'dsh-files-chat-native' },
+            h(SessionProvider, { session: chatReference.reference },
+              renderFactorySlot('conversation.content', {
+                variant: 'embedded',
+                phase: 'active',
+                hero: false,
+                onWorkspaceSelected: handleChatWorkspaceSelected,
+              }, { slots: CHAT_CONVERSATION_SLOTS })))
+          : h('div', { key: 'placeholder', className: 'dsh-files-chat-placeholder' },
+            typeof renderFactorySlot !== 'function' || typeof SessionProvider !== 'function'
+              ? t('panel.chatUnavailable')
+              : (retainError !== '' ? retainError : t('panel.chatLoading'))),
         error !== '' || retainError !== ''
           ? h('div', { key: 'error', className: 'dsh-files-chat-error', role: 'alert' }, error || retainError)
           : null,
@@ -3202,6 +3212,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           openSession,
           sessionsService,
           uiConversationService,
+          renderFactorySlot,
+          SessionProvider,
           lockedSessionId = '',
           lockedRootPath = '',
         } = props
@@ -5046,6 +5058,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             sessionsService,
             uiConversationService,
             ensureSession: ensureChatSession,
+            renderFactorySlot,
+            SessionProvider,
           }),
         ])
         }, [
@@ -5067,6 +5081,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           sessionsService,
           uiConversationService,
           ensureChatSession,
+          renderFactorySlot,
+          SessionProvider,
         ])
 
         const content = h('div', { key: 'content', className: 'dsh-files-panel-body' }, [
@@ -5634,6 +5650,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           name: 'main',
           key: PLUGIN_ID,
           locale: NS,
+          children: {
+            'dsh-files.chat-session': { kind: 'single', scope: 'session' },
+          },
         }, props => h(EditorPanel, {
           ...props,
           onBack: canGoBack ? goBack : undefined,

@@ -566,7 +566,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-tab-item[data-active="true"] { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); box-shadow: inset 0 -2px 0 var(--dsw-alias-brand-primary); }
 .dsh-files-tab-icon { display: inline-flex; flex: none; color: var(--dsw-alias-label-tertiary); }
 .dsh-files-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsh-files-tab-dirty { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-secondary); }
+.dsh-files-tab-dirty { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-label-primary); }
 .dsh-files-tab-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .dsh-files-tab-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-panes { display: flex; flex: 1; min-width: 0; min-height: 0; }
@@ -1872,7 +1872,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [saving, setSaving] = useState(false)
         const [saveError, setSaveError] = useState('')
         const [stale, setStale] = useState(null)
-        const [savedFlash, setSavedFlash] = useState(false)
         const [writable, setWritable] = useState(true)
         const [writeReason, setWriteReason] = useState('')
         const [draftRecovered, setDraftRecovered] = useState(false)
@@ -2013,7 +2012,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 setAbsolutePath(data.absolutePath || '')
                 setStale(diskChanged ? { version: data.version, reason: 'external' } : null)
                 setSaveError('')
-                setSavedFlash(false)
                 setDraftRecovered(true)
                 setUserEdited(false)
                 setStatus('ready')
@@ -2040,7 +2038,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             setAbsolutePath(data.absolutePath || '')
             setStale(null)
             setSaveError('')
-            setSavedFlash(false)
             setDraftRecovered(false)
             setUserEdited(false)
             setStatus('ready')
@@ -2078,7 +2075,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setAbsolutePath('')
           setStale(null)
           setSaveError('')
-          setSavedFlash(false)
           setDraftRecovered(false)
           setUserEdited(false)
           setWritable(true)
@@ -2240,7 +2236,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             setSavedEncoding(encoding)
             setSavedLineEnding(lineEnding)
             setStale(null)
-            setSavedFlash(true)
             setDraftRecovered(false)
             draftStateRef.current = { ...draftStateRef.current, dirty: false }
             clearStoredDraft(workspaceId, sessionId, path)
@@ -2265,7 +2260,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         const changeText = useCallback((value) => {
           setText(value)
-          setSavedFlash(false)
           setSaveError('')
           setUserEdited(true)
         }, [])
@@ -2307,7 +2301,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             const start = element.selectionStart
             const end = element.selectionEnd
             setText(text.slice(0, start) + '  ' + text.slice(end))
-            setSavedFlash(false)
             setSaveError('')
             requestAnimationFrame(() => {
               if (element.isConnected) {
@@ -2322,13 +2315,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           [isMarkdown, mode, text, absolutePath],
         )
 
-        const statusLabel = saving
-          ? t('saving')
-          : dirty
-            ? t('unsaved')
-            : savedFlash
-              ? t('saved')
-              : ''
         const encodingOptions = ENCODING_CHOICES.some(choice => choice.value === encoding)
           ? ENCODING_CHOICES
           : [...ENCODING_CHOICES, { value: encoding, label: encodingDisplayName(encoding) }]
@@ -2384,7 +2370,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             title: t('panel.reopenWithEncoding'),
             onClick: () => reopenWithEncoding(encoding),
           }, '↻'),
-          statusLabel !== '' ? h('span', { key: 'status', className: 'dsh-files-status', role: 'status' }, statusLabel) : null,
           standalone
             ? h('button', {
               key: 'reload',

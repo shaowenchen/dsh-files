@@ -200,7 +200,12 @@ import { go } from '@codemirror/lang-go'
         'panel.chatSend': '发送',
         'panel.chatSending': '发送中…',
         'panel.chatRunning': '运行中…',
+        'panel.chatReady': '就绪',
+        'panel.chatIdle': '空闲',
+        'panel.chatStatusError': '连接异常',
         'panel.chatLoading': '正在加载对话…',
+        'panel.chatExpand': '展开完整对话',
+        'panel.chatYou': '你',
         'panel.chatUnavailable': '会话服务不可用',
         'panel.chatSendFailed': '发送失败',
         'panel.chatFileContext': '当前打开的文件',
@@ -376,7 +381,12 @@ import { go } from '@codemirror/lang-go'
         'panel.chatSend': 'Send',
         'panel.chatSending': 'Sending…',
         'panel.chatRunning': 'Running…',
+        'panel.chatReady': 'Ready',
+        'panel.chatIdle': 'Idle',
+        'panel.chatStatusError': 'Connection error',
         'panel.chatLoading': 'Loading conversation…',
+        'panel.chatExpand': 'Open full chat',
+        'panel.chatYou': 'You',
         'panel.chatUnavailable': 'Session service unavailable',
         'panel.chatSendFailed': 'Failed to send',
         'panel.chatFileContext': 'Open file',
@@ -449,6 +459,30 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
 .dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-chat { position: relative; flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; box-sizing: border-box; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
+.dsh-files-chat-compact { height: 132px; max-height: none; padding: 0; gap: 0; overflow: hidden; }
+.dsh-files-chat-full { flex: 1; width: 100%; height: 100%; max-height: none; padding: 0; gap: 0; border-top: 0; background: var(--dsw-alias-bg-base); }
+.dsh-files-chat-status-row { display: flex; align-items: center; gap: 8px; flex: none; height: 30px; padding: 0 10px; border-bottom: .5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); box-sizing: border-box; }
+.dsh-files-chat-status-left { display: inline-flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
+.dsh-files-chat-status-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-tertiary); }
+.dsh-files-chat-status-dot[data-running="true"] { background: var(--dsw-alias-brand-primary); animation: dsh-files-chat-pulse 1.6s ease-in-out infinite; }
+.dsh-files-chat-status-dot[data-loading="true"] { background: var(--dsw-alias-state-warn-primary); }
+.dsh-files-chat-status-dot[data-error="true"] { background: var(--dsw-alias-state-error-primary); }
+.dsh-files-chat-status-label { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.dsh-files-chat-ticker { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; scroll-behavior: smooth; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; }
+.dsh-files-chat-ticker::-webkit-scrollbar { display: none; }
+.dsh-files-chat-expand { appearance: none; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.dsh-files-chat-expand:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-chat-compact-body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; padding: 6px 12px 8px; box-sizing: border-box; }
+.dsh-files-chat-compact-message { display: flex; align-items: flex-start; gap: 6px; flex: none; min-width: 0; font-size: 12px; line-height: 18px; }
+.dsh-files-chat-compact-message[data-role="user"] { color: var(--dsw-alias-label-secondary); }
+.dsh-files-chat-compact-message[data-role="assistant"] { color: var(--dsw-alias-label-primary); }
+.dsh-files-chat-compact-message[data-role="error"] { color: var(--dsw-alias-state-error-primary); }
+.dsh-files-chat-compact-label { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 18px; }
+.dsh-files-chat-compact-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dsh-files-chat-compact-empty { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; }
+.dsh-files-chat-tab-pane { flex-direction: column; }
+.dsh-files-tab-item[data-kind="chat"] .dsh-files-tab-icon { color: var(--dsw-alias-brand-primary); }
+@keyframes dsh-files-chat-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .dsh-files-chat-resizer { position: absolute; z-index: 2; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; }
 .dsh-files-chat-resizer::after { content: ''; position: absolute; left: 50%; top: 2px; width: 36px; height: 2px; border-radius: 999px; transform: translateX(-50%); background: var(--dsw-alias-border-l2); opacity: .85; transition: background .12s ease, opacity .12s ease; }
 .dsh-files-chat-resizer:hover::after, .dsh-files-chat-resizer:focus-visible::after { background: var(--dsw-alias-state-business-primary); opacity: 1; }
@@ -547,6 +581,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-btn-ghost { height: 36px; font-size: 14px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-save { padding: 0 16px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-chat { padding: 8px; max-height: 55%; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-chat-compact { height: 112px; max-height: none; padding: 0; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-chat-full { max-height: none; padding: 0; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-chat-fab { right: 12px; bottom: 12px; width: 44px; height: 44px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-chat-minimize { width: 32px; height: 32px; }
 .dsh-files-panel[data-mobile="true"] button,
@@ -3287,67 +3323,16 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       renderFactorySlot,
       SessionProvider,
       mobile = false,
+      mode = 'compact',
+      onExpand,
     }) {
-      const [input, setInput] = useState('')
-      const [sending, setSending] = useState(false)
-      const [error, setError] = useState('')
       const [sessionSnapshot, setSessionSnapshot] = useState(null)
       const [chatSnapshot, setChatSnapshot] = useState(null)
       const [retainError, setRetainError] = useState('')
       const [chatReference, setChatReference] = useState(null)
       const transcriptRef = useRef(null)
-      const chatPanelRef = useRef(null)
-      const resizeDragRef = useRef(null)
-      const [chatHeight, setChatHeight] = useState(() => {
-        try {
-          if (typeof window === 'undefined') return null
-          const raw = window.localStorage.getItem(CHAT_HEIGHT_STORAGE_KEY)
-          if (raw === null) return null
-          const parsed = Number(raw)
-          return Number.isFinite(parsed) && parsed >= 96 ? Math.round(parsed) : null
-        } catch {
-          return null
-        }
-      })
-      const chatMinimizedKey = mobile === true
-        ? `${CHAT_MINIMIZED_STORAGE_KEY}.mobile`
-        : CHAT_MINIMIZED_STORAGE_KEY
-      const [minimized, setMinimized] = useState(() => {
-        try {
-          if (typeof window === 'undefined') return mobile === true
-          const raw = window.localStorage.getItem(chatMinimizedKey)
-          if (raw === null) return mobile === true
-          return raw === 'true'
-        } catch {
-          return mobile === true
-        }
-      })
-
-      useEffect(() => {
-        if (chatHeight === null) return
-        try {
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem(CHAT_HEIGHT_STORAGE_KEY, String(chatHeight))
-          }
-        } catch {
-          // Storage may be unavailable; the height still applies for this mount.
-        }
-      }, [chatHeight])
-
-      useEffect(() => {
-        try {
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem(chatMinimizedKey, minimized ? 'true' : 'false')
-          }
-        } catch {
-          // Storage may be unavailable; the state still applies for this mount.
-        }
-      }, [minimized, chatMinimizedKey])
-
-      useEffect(() => {
-        setInput('')
-        setError('')
-      }, [workspaceId, chatDir])
+      const tickerRef = useRef(null)
+      const turnWasRunningRef = useRef(false)
 
       useEffect(() => {
         setChatReference(null)
@@ -3404,11 +3389,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       useEffect(() => {
         if (
           sessionId !== ''
-          || minimized
           || workspaceId === ''
           || typeof ensureSession !== 'function'
-          || typeof renderFactorySlot !== 'function'
-          || typeof SessionProvider !== 'function'
         ) return undefined
         let cancelled = false
         setRetainError('')
@@ -3421,7 +3403,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           cancelled = true
           clearTimeout(timer)
         }
-      }, [sessionId, minimized, workspaceId, chatDir, chatLabel, ensureSession, renderFactorySlot, SessionProvider])
+      }, [sessionId, workspaceId, chatDir, chatLabel, ensureSession])
 
       const rows = useMemo(
         () => buildChatRows(chatSnapshot, sessionSnapshot),
@@ -3433,8 +3415,26 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const targetPath = chatLabel !== ''
         ? `${workspaceRoot.replace(/[/\\]+$/, '')}/${chatLabel}`
         : (chatDir === '' ? workspaceRoot : `${workspaceRoot.replace(/[/\\]+$/, '')}/${chatDir}`)
-      const transcriptSignature = rows.map(row => `${row.key}:${row.text.length}`).join('|') + (running ? ':running' : '')
-      const turnWasRunningRef = useRef(false)
+      const latestRound = useMemo(() => {
+        if (rows.length === 0) return []
+        let start = rows.length - 1
+        while (start > 0 && rows[start].role !== 'user') start -= 1
+        if (rows[start].role === 'user') return rows.slice(start)
+        return rows.slice(-1)
+      }, [rows])
+      const tickerText = useMemo(() => {
+        for (let index = latestRound.length - 1; index >= 0; index -= 1) {
+          const text = String(latestRound[index].text || '').trim()
+          if (text === '') continue
+          const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+          if (lines.length > 0) return lines[lines.length - 1]
+        }
+        if (retainError !== '') return retainError
+        if (running) return t('panel.chatRunning')
+        if (loadingConversation) return t('panel.chatLoading')
+        return t('panel.chatPlaceholder')
+      }, [latestRound, retainError, running, loadingConversation, t])
+      const latestSignature = latestRound.map(row => `${row.key}:${row.text.length}`).join('|') + (running ? ':running' : '')
 
       useEffect(() => {
         const wasRunning = turnWasRunningRef.current
@@ -3445,183 +3445,108 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       useEffect(() => {
         const element = transcriptRef.current
         if (element) element.scrollTop = element.scrollHeight
-      }, [transcriptSignature])
+      }, [latestSignature])
 
-      const send = async () => {
-        const text = input.trim()
-        if (text === '' || sending || workspaceId === '') return
-        if (!sessionsService) {
-          setError(t('panel.chatUnavailable'))
-          return
-        }
-        setSending(true)
-        setError('')
-        try {
-          const chatFile = chatLabel !== '' && chatLabel !== chatDir ? chatLabel : ''
-          const promptText = chatFile !== ''
-            ? `${t('panel.chatFileContext')}: ${workspaceRoot.replace(/[/\\]+$/, '')}/${chatFile}\n\n${text}`
-            : text
-          let targetSessionId = sessionId
-          if (targetSessionId === '') {
-            if (typeof ensureSession !== 'function') throw new Error(t('panel.chatUnavailable'))
-            targetSessionId = await ensureSession()
-          }
-          await sessionsService.using(targetSessionId, { source: 'dshFilesChat' }, async (reference) => {
-            await reference.ready
-            const result = await reference.binding.session.prompt([{ type: 'text', text: promptText }], 'queue')
-            if (!result || result.ok !== true) {
-              const message = result && result.error && typeof result.error.message === 'string'
-                ? result.error.message
-                : t('panel.chatSendFailed')
-              throw new Error(message)
-            }
-          })
-          setInput('')
-        } catch (caught) {
-          setError(caught instanceof Error ? caught.message : String(caught))
-        } finally {
-          setSending(false)
-        }
-      }
+      useEffect(() => {
+        const element = tickerRef.current
+        if (element) element.scrollLeft = element.scrollWidth
+      }, [tickerText])
 
-      const showTranscript = rows.length > 0 || running || loadingConversation
-      const maxChatHeight = () => {
-        const panel = chatPanelRef.current
-        const parent = panel ? panel.parentElement : null
-        const parentHeight = parent
-          ? parent.getBoundingClientRect().height
-          : (typeof window !== 'undefined' ? window.innerHeight : 0)
-        return Math.max(96, Math.floor(parentHeight * 0.8))
-      }
-      const applyChatHeight = (height) => {
-        setChatHeight(Math.round(Math.min(maxChatHeight(), Math.max(96, height))))
-      }
-      const onResizeStart = (event) => {
-        if (event.button !== undefined && event.button !== 0) return
-        const panel = chatPanelRef.current
-        if (!panel) return
-        event.preventDefault()
-        resizeDragRef.current = {
-          pointerId: event.pointerId,
-          startY: event.clientY,
-          startHeight: panel.getBoundingClientRect().height,
-        }
-        try {
-          event.currentTarget.setPointerCapture(event.pointerId)
-        } catch {
-          // Pointer capture is best effort.
-        }
-      }
-      const onResizeMove = (event) => {
-        const drag = resizeDragRef.current
-        if (!drag || drag.pointerId !== event.pointerId) return
-        applyChatHeight(drag.startHeight - (event.clientY - drag.startY))
-      }
-      const onResizeEnd = (event) => {
-        const drag = resizeDragRef.current
-        if (!drag || drag.pointerId !== event.pointerId) return
-        resizeDragRef.current = null
-        try {
-          event.currentTarget.releasePointerCapture(event.pointerId)
-        } catch {
-          // Pointer capture may already be released.
-        }
-      }
-      const onResizeKeyDown = (event) => {
-        const panel = chatPanelRef.current
-        if (!panel) return
-        const current = panel.getBoundingClientRect().height
-        const step = event.shiftKey ? 40 : 16
-        let next
-        if (event.key === 'ArrowUp') next = current + step
-        else if (event.key === 'ArrowDown') next = current - step
-        else if (event.key === 'Home') next = 96
-        else if (event.key === 'End') next = maxChatHeight()
-        else return
-        event.preventDefault()
-        applyChatHeight(next)
-      }
-      const chatFab = minimized
-        ? h('button', {
-          key: 'chat-fab',
-          type: 'button',
-          className: 'dsh-files-chat-fab',
-          title: running ? `${t('panel.chatRestore')} · ${t('panel.chatRunning')}` : t('panel.chatRestore'),
-          'aria-label': t('panel.chatRestore'),
-          'data-running': running ? 'true' : undefined,
-          onClick: () => setMinimized(false),
-        }, [
-          h(IconChat, { key: 'icon', size: 18 }),
-          running ? h('span', { key: 'dot', className: 'dsh-files-chat-fab-dot' }) : null,
-        ])
-        : null
-      return h(React.Fragment, null, [
-        chatFab,
-        h('section', {
-        key: 'chat-panel',
-        className: 'dsh-files-chat',
-        ref: chatPanelRef,
-        'data-resized': chatHeight !== null ? 'true' : undefined,
-        style: minimized
-          ? { display: 'none' }
-          : (chatHeight !== null
-            ? { height: `${chatHeight}px`, maxHeight: '80%' }
-            : undefined),
-      }, [
-        h('div', {
-          key: 'resizer',
-          className: 'dsh-files-chat-resizer',
-          role: 'separator',
-          'aria-orientation': 'horizontal',
-          'aria-label': t('panel.chatResize'),
-          'aria-valuemin': 96,
-          'aria-valuemax': Math.round(maxChatHeight()),
-          'aria-valuenow': chatHeight !== null ? Math.round(chatHeight) : undefined,
-          tabIndex: 0,
-          title: t('panel.chatResize'),
-          onPointerDown: onResizeStart,
-          onPointerMove: onResizeMove,
-          onPointerUp: onResizeEnd,
-          onPointerCancel: onResizeEnd,
-          onKeyDown: onResizeKeyDown,
-        }),
-        h('div', { key: 'header', className: 'dsh-files-chat-header' }, [
-          h('span', { key: 'title', className: 'dsh-files-chat-title' }, t('panel.chatTitle')),
-          h('span', {
-            key: 'target',
-            className: 'dsh-files-chat-target',
-            title: targetPath,
-          }, chatLabel !== '' ? chatLabel : (chatDir === '' ? t('panel.chatWorkspaceRoot') : chatDir)),
-          running ? h('span', { key: 'running', className: 'dsh-files-chat-status' }, t('panel.chatRunning')) : null,
-          h('button', {
-            key: 'minimize',
-            type: 'button',
-            className: 'dsh-files-chat-minimize',
-            title: t('panel.chatMinimize'),
-            'aria-label': t('panel.chatMinimize'),
-            onClick: () => setMinimized(true),
-          }, h(IconMinimize, { size: 14 })),
-        ]),
+      const canRenderNative = Boolean(
         chatReference
-          && chatReference.sessionId === sessionId
-          && typeof renderFactorySlot === 'function'
-          && typeof SessionProvider === 'function'
-          ? h('div', { key: 'native', className: 'dsh-files-chat-native' },
-            h(SessionProvider, { session: chatReference.reference },
-              renderFactorySlot('conversation.content', {
-                variant: 'embedded',
-                phase: 'active',
-                hero: false,
-                onWorkspaceSelected: handleChatWorkspaceSelected,
-              }, { slots: CHAT_CONVERSATION_SLOTS })))
-          : h('div', { key: 'placeholder', className: 'dsh-files-chat-placeholder' },
-            typeof renderFactorySlot !== 'function' || typeof SessionProvider !== 'function'
-              ? t('panel.chatUnavailable')
-              : (retainError !== '' ? retainError : t('panel.chatLoading'))),
-        error !== '' || retainError !== ''
-          ? h('div', { key: 'error', className: 'dsh-files-chat-error', role: 'alert' }, error || retainError)
-          : null,
-      ]),
+        && chatReference.sessionId === sessionId
+        && typeof renderFactorySlot === 'function'
+        && typeof SessionProvider === 'function',
+      )
+
+      if (mode === 'full') {
+        return h('section', {
+          key: 'chat-panel',
+          className: 'dsh-files-chat dsh-files-chat-full',
+          'aria-label': t('panel.chatTitle'),
+        }, [
+          canRenderNative
+            ? h('div', { key: 'native', className: 'dsh-files-chat-native' },
+              h(SessionProvider, { session: chatReference.reference },
+                renderFactorySlot('conversation.content', {
+                  variant: 'embedded',
+                  phase: 'active',
+                  hero: false,
+                  onWorkspaceSelected: handleChatWorkspaceSelected,
+                }, { slots: CHAT_CONVERSATION_SLOTS })))
+            : h('div', { key: 'placeholder', className: 'dsh-files-chat-placeholder' },
+              typeof renderFactorySlot !== 'function' || typeof SessionProvider !== 'function'
+                ? t('panel.chatUnavailable')
+                : (retainError !== '' ? retainError : t('panel.chatLoading'))),
+          canRenderNative && retainError !== ''
+            ? h('div', { key: 'error', className: 'dsh-files-chat-error', role: 'alert' }, retainError)
+            : null,
+        ])
+      }
+
+      const statusText = retainError !== ''
+        ? t('panel.chatStatusError')
+        : running
+          ? t('panel.chatRunning')
+          : loadingConversation
+            ? t('panel.chatLoading')
+            : (rows.length > 0 ? t('panel.chatReady') : t('panel.chatIdle'))
+
+      return h('section', {
+        key: 'chat-panel',
+        className: 'dsh-files-chat dsh-files-chat-compact',
+        'data-running': running ? 'true' : undefined,
+        'aria-label': t('panel.chatTitle'),
+      }, [
+        h('div', { key: 'status-row', className: 'dsh-files-chat-status-row' }, [
+          h('span', { key: 'status', className: 'dsh-files-chat-status-left' }, [
+            h('span', {
+              key: 'dot',
+              className: 'dsh-files-chat-status-dot',
+              'data-running': running ? 'true' : undefined,
+              'data-loading': loadingConversation ? 'true' : undefined,
+              'data-error': retainError !== '' ? 'true' : undefined,
+            }),
+            h('span', { key: 'label', className: 'dsh-files-chat-status-label' }, statusText),
+          ]),
+          h('div', {
+            key: 'ticker',
+            className: 'dsh-files-chat-ticker',
+            ref: tickerRef,
+            title: tickerText,
+          }, tickerText),
+          h('button', {
+            key: 'expand',
+            type: 'button',
+            className: 'dsh-files-chat-expand',
+            title: `${t('panel.chatExpand')}${targetPath !== '' ? ` · ${targetPath}` : ''}`,
+            'aria-label': t('panel.chatExpand'),
+            onClick: () => {
+              if (typeof onExpand === 'function') onExpand()
+            },
+          }, h(IconOpenExternal, { size: 14 })),
+        ]),
+        h('div', {
+          key: 'messages',
+          className: 'dsh-files-chat-compact-body',
+          ref: transcriptRef,
+        }, latestRound.length > 0
+          ? latestRound.map(row => h('div', {
+            key: row.key,
+            className: 'dsh-files-chat-compact-message',
+            'data-role': row.role,
+          }, [
+            row.role === 'user'
+              ? h('span', { key: 'label', className: 'dsh-files-chat-compact-label' }, t('panel.chatYou'))
+              : null,
+            h('span', { key: 'text', className: 'dsh-files-chat-compact-text' }, row.text),
+          ]))
+          : h('div', { key: 'empty', className: 'dsh-files-chat-compact-empty' },
+            retainError !== ''
+              ? retainError
+              : (running
+                ? t('panel.chatRunning')
+                : (loadingConversation ? t('panel.chatLoading') : t('panel.chatPlaceholder'))))),
       ])
     }
 
@@ -4115,6 +4040,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [expanded, setExpanded] = useState({})
         const [tabs, setTabs] = useState([])
         const [activeTabKey, setActiveTabKey] = useState('')
+        const [chatTabOpen, setChatTabOpen] = useState(false)
+        const [chatTabActive, setChatTabActive] = useState(false)
         const [tabsWorkspaceId, setTabsWorkspaceId] = useState('')
         const [dirtyMap, setDirtyMap] = useState({})
         const [fileClipboard, setFileClipboard] = useState(null)
@@ -4223,6 +4150,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
         const mobile = dshMobile || narrowViewport
         const activeSidebarWidth = mobile ? mobileSidebarWidth : sidebarWidth
+        const openChatTab = useCallback(() => {
+          setChatTabOpen(true)
+          setChatTabActive(true)
+        }, [])
+        const closeChatTab = useCallback(() => {
+          setChatTabOpen(false)
+          setChatTabActive(false)
+        }, [])
+        useEffect(() => {
+          if (chatTabOpen && tabs.length === 0) setChatTabActive(true)
+        }, [chatTabOpen, tabs.length])
         const [dragTarget, setDragTarget] = useState(null)
         const tabsRef = useRef([])
         tabsRef.current = tabs
@@ -4244,6 +4182,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const chatSessionsRef = useRef(null)
         if (chatSessionsRef.current === null) chatSessionsRef.current = loadStoredChatSessions()
         const chatTargetKeyRef = useRef('')
+        const chatEnsureInFlightRef = useRef(null)
         const headingTokenRef = useRef(0)
         const panelRef = useRef(null)
         const expandedRef = useRef(expanded)
@@ -4947,6 +4886,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const openFile = useCallback((filePath, line) => {
           if (workspaceId === '') return
           if (mobile) setMobileSidebarOpen(false)
+          setChatTabActive(false)
           setChatDir(parentDirOf(filePath))
           setChatLabel(filePath)
           void revealPath(filePath)
@@ -5120,18 +5060,27 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const key = `${workspaceId}\u0000${chatDir}`
           const existing = chatSessionsRef.current.get(key)
           if (existing) return existing
-          const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: chatDir })
-          chatSessionsRef.current.set(key, data.sessionId)
-          saveStoredChatSessions(chatSessionsRef.current)
-          if (sessionsService && typeof sessionsService.refresh === 'function') {
-            try {
-              await sessionsService.refresh()
-            } catch {
-              // The prompt call reports an unknown session if the refresh failed.
+          if (chatEnsureInFlightRef.current) return chatEnsureInFlightRef.current
+          const pending = (async () => {
+            const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: chatDir })
+            chatSessionsRef.current.set(key, data.sessionId)
+            saveStoredChatSessions(chatSessionsRef.current)
+            if (sessionsService && typeof sessionsService.refresh === 'function') {
+              try {
+                await sessionsService.refresh()
+              } catch {
+                // The prompt call reports an unknown session if the refresh failed.
+              }
             }
+            if (chatTargetKeyRef.current === key) setChatSessionId(data.sessionId)
+            return data.sessionId
+          })()
+          chatEnsureInFlightRef.current = pending
+          try {
+            return await pending
+          } finally {
+            if (chatEnsureInFlightRef.current === pending) chatEnsureInFlightRef.current = null
           }
-          if (chatTargetKeyRef.current === key) setChatSessionId(data.sessionId)
-          return data.sessionId
         }, [locked, workspaceId, chatDir, t, sessionsService])
 
         const handleBack = async () => {
@@ -6625,15 +6574,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         let preview
         if (workspaces.length === 0) {
           preview = emptyState(t('panel.noWorkspace'))
-        } else if (tabs.length === 0) {
+        } else if (tabs.length === 0 && !chatTabOpen) {
           preview = emptyState(t('panel.selectFile'), t('panel.selectFileHint'))
         } else {
           const tabStrip = h('div', {
             key: 'tabs',
             className: 'dsh-files-tabs',
             role: 'tablist',
-          }, tabs.map(tab => {
-            const isActive = tab.key === activeTabKey
+          }, [...tabs.map(tab => {
+            const isActive = tab.key === activeTabKey && !chatTabActive
             const isDirty = dirtyMap[tab.key] === true
             return h('div', {
               key: tab.key,
@@ -6642,7 +6591,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'aria-selected': isActive,
               'data-active': isActive ? 'true' : 'false',
               title: tab.path,
-              onClick: () => setActiveTabKey(tab.key),
+              onClick: () => {
+                setChatTabActive(false)
+                setActiveTabKey(tab.key)
+              },
               onContextMenu: (event) => {
                 event.preventDefault()
                 event.stopPropagation()
@@ -6678,9 +6630,40 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 },
               }, h(IconClose, { size: 12 })),
             ])
-          }))
+          }), chatTabOpen
+            ? h('div', {
+              key: 'chat-tab',
+              role: 'tab',
+              className: 'dsh-files-tab-item dsh-files-chat-tab',
+              'data-kind': 'chat',
+              'aria-selected': chatTabActive,
+              'data-active': chatTabActive ? 'true' : 'false',
+              title: chatLabel !== '' ? chatLabel : (chatDir === '' ? t('panel.chatWorkspaceRoot') : chatDir),
+              onClick: () => {
+                setTabMenu(null)
+                setChatTabActive(true)
+              },
+              onAuxClick: (event) => {
+                if (event.button === 1) closeChatTab()
+              },
+            }, [
+              h('span', { key: 'icon', className: 'dsh-files-tab-icon' }, h(IconChat, { size: 14 })),
+              h('span', { key: 'name', className: 'dsh-files-tab-name' }, t('panel.chatTitle')),
+              h('button', {
+                key: 'close',
+                type: 'button',
+                className: 'dsh-files-tab-close',
+                title: t('panel.closeTab'),
+                'aria-label': t('panel.closeTab'),
+                onClick: (event) => {
+                  event.stopPropagation()
+                  closeChatTab()
+                },
+              }, h(IconClose, { size: 12 })),
+            ])
+            : null])
           const panes = tabs.map(tab => {
-            const active = tab.key === activeTabKey
+            const active = tab.key === activeTabKey && !chatTabActive
             const isPdf = /\.pdf$/i.test(tab.path)
             const isImage = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i.test(tab.path)
             const isOffice = /\.(docx?|xlsx?|pptx?)$/i.test(tab.path)
@@ -6714,36 +6697,65 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 mobile,
               }))
           })
+          const chatPane = chatTabOpen
+            ? h('div', {
+              key: 'chat-tab-pane',
+              className: 'dsh-files-tab-pane dsh-files-chat-tab-pane',
+              style: { display: chatTabActive ? 'flex' : 'none' },
+            }, h(ChatPanel, {
+              key: 'full-chat',
+              mode: 'full',
+              t,
+              workspaceId,
+              workspaceRoot: rootPath,
+              chatDir,
+              chatLabel,
+              sessionId: chatSessionId,
+              sessionsService,
+              uiConversationService,
+              ensureSession: ensureChatSession,
+              onTurnComplete: refreshAfterChatTurn,
+              renderFactorySlot,
+              SessionProvider,
+              mobile,
+            }))
+            : null
           preview = h('div', { className: 'dsh-files-editor-stack' }, [
             tabStrip,
-            h('div', { key: 'panes', className: 'dsh-files-panes' }, panes),
+            h('div', { key: 'panes', className: 'dsh-files-panes' }, [...panes, chatPane]),
           ])
         }
         if (locked || workspaceId === '' || workspaces.length === 0) return preview
         return h('div', { className: 'dsh-files-preview-area' }, [
           h('div', { key: 'preview-content', className: 'dsh-files-preview-content' }, preview),
-          h(ChatPanel, {
-            key: 'chat',
-            t,
-            workspaceId,
-            workspaceRoot: rootPath,
-            chatDir,
-            chatLabel,
-            sessionId: chatSessionId,
-            sessionsService,
-            uiConversationService,
-            ensureSession: ensureChatSession,
-            onTurnComplete: refreshAfterChatTurn,
-            renderFactorySlot,
-            SessionProvider,
-            mobile,
-          }),
+          chatTabActive
+            ? null
+            : h(ChatPanel, {
+              key: 'chat',
+              mode: 'compact',
+              onExpand: openChatTab,
+              t,
+              workspaceId,
+              workspaceRoot: rootPath,
+              chatDir,
+              chatLabel,
+              sessionId: chatSessionId,
+              sessionsService,
+              uiConversationService,
+              ensureSession: ensureChatSession,
+              onTurnComplete: refreshAfterChatTurn,
+              renderFactorySlot,
+              SessionProvider,
+              mobile,
+            }),
         ])
         }, [
           workspaces.length,
           locked,
           tabs,
           activeTabKey,
+          chatTabOpen,
+          chatTabActive,
           dirtyMap,
           workspaceId,
           chatDir,
@@ -6763,6 +6775,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           headingTarget,
           setTabDirty,
           closeTab,
+          openChatTab,
+          closeChatTab,
           mobile,
         ])
 

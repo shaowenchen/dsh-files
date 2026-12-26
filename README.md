@@ -100,8 +100,8 @@ Optional host capabilities:
 
 Browser state such as the selected Workspace, open tabs, active file, expanded
 folders, tree filter and scroll position, preview/editor scroll position,
-preview/edit view mode, sidebar collapse, outline/chat height, chat minimized
-state and target Session, immersive layout, and unsaved drafts is stored in
+preview/edit view mode, sidebar collapse, outline height, target Session,
+immersive layout, and unsaved drafts is stored in
 `localStorage` under `dsh.files.*` keys. Switching to another page and returning
 restores the same editor state.
 
@@ -153,9 +153,10 @@ restores the same editor state.
   font, hides line numbers, and focuses when Edit is selected; the editor area
   yields height to the on-screen keyboard through `visualViewport`. The toolbar
   is one row with Preview/Edit, More, and Save; encoding, line endings, decode,
-  and open-in-browser sit in the More menu. Inline chat starts minimized as a
-  floating button on mobile, and entering fullscreen with an open file no longer
-  opens the file tree automatically. The minimap is hidden, and the left header,
+  and open-in-browser sit in the More menu. Inline chat uses the fixed compact
+  bottom latest-round area with its status row, and expanding opens the full chat
+  tab. Entering fullscreen with an open file no longer opens the file tree
+  automatically. The minimap is hidden, and the left header,
   touch targets, dialogs, and inputs are sized for phones. Immersive fullscreen
   fills the viewport with a fixed `100dvh` layer, respects safe-area insets, and
   keeps the mobile layout in landscape orientation.
@@ -236,15 +237,16 @@ restores the same editor state.
   matching directory Session, and navigates to it. Each file tab's context menu
   also offers **Open session** for that file's folder.
 - **Inline chat entry**: the plugin file preview area has a bottom chat panel
-  embedding the native DSH Conversation view and composer for the target Session
-  (the opened file's parent folder or the selected folder). It supports native
-  turn-by-turn sending, stop while the model is running, attachments, and
-  model/access controls. The chat panel height is resizable and remembered; use
-  its minimize button to collapse it into a floating chat button at the lower
-  right of the preview. The minimized state is remembered. The chat is hidden in
-  immersive fullscreen editing. The chat stays in the plugin entry and does not
-  navigate to the Session page; when a chat turn finishes, the file tree and open
-  file tabs refresh automatically.
+  fixed to the bottom of the preview. It shows only the latest conversation
+  round without an input box, auto-scrolled to the latest output. A fixed status
+  row above it shows the turn status, an auto-scrolling latest-output ticker, and
+  an expand button. Expanding opens a dedicated **Chat** tab with a chat icon in
+  the file tab strip; that tab embeds the full native DSH Conversation view and
+  composer for the target Session (native turn sending, stop while running,
+  attachments, and model/access controls), while file editing stays available in
+  its own tabs. The chat stays in the plugin entry and does not navigate to the
+  Session page; when a chat turn finishes, the file tree and open file tabs
+  refresh automatically.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.
 - Opening a common text or source file selects the **Editor** viewer, which shows

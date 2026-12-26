@@ -126,8 +126,8 @@ restores the same editor state.
 - **Mobile layout**: on narrow screens the file tree becomes an overlay drawer
   opened from the panel header (and from a floating button in fullscreen) and
   closes after opening a file or tapping the backdrop. The editor toolbar wraps,
-  the minimap is hidden, and touch targets are enlarged; the fullscreen sidebar
-  remains collapsible.
+  the minimap is hidden, the left header path/actions wrap to fit the drawer, and
+  touch targets are enlarged; the fullscreen sidebar remains collapsible.
 - **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
@@ -160,7 +160,10 @@ restores the same editor state.
   directly or folders as ZIP archives from the context menu. Open editors reload clean files and
   flag dirty ones when their file changes externally. The active tab also polls
   the file version every two seconds so external edits still refresh when the
-  filesystem watcher cannot observe them.
+  filesystem watcher cannot observe them. The watch stream also polls the entry
+  list of watched directories every 1.5 seconds as a fallback for filesystems
+  where `fs.watch` emits no events, so the left tree updates without a manual
+  refresh.
 - **Tree filter**: the filter field above the tree keeps files whose names contain
   the query, along with the expanded parent folders needed to show them.
 - **File type icons**: the file tree, tabs, and quick-open results use distinct

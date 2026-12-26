@@ -1,6 +1,6 @@
 /** Host half of the dsh-files bundle: bounded file reads and version-guarded writes for the editor view. */
 
-import { cp, lstat, mkdir, readFile, realpath, rename as nodeRename, rm, stat as nodeStat, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, readdir, readFile, realpath, rename as nodeRename, rm, stat as nodeStat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { homedir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
@@ -2012,7 +2012,9 @@ async function handleWatch(ctx, request) {
 
   const encoder = new TextEncoder()
   const watchers = new Map()
+  const pollSnapshots = new Map()
   let heartbeat
+  let poller
   let streamController
   let onAbort = null
   let closed = false
@@ -2020,6 +2022,7 @@ async function handleWatch(ctx, request) {
     if (closed) return
     closed = true
     if (heartbeat) clearInterval(heartbeat)
+    if (poller) clearInterval(poller)
     if (onAbort !== null) request.signal.removeEventListener('abort', onAbort)
     for (const watcher of watchers.values()) {
       try {
@@ -2062,22 +2065,51 @@ async function handleWatch(ctx, request) {
             send(`data: ${JSON.stringify({ event: eventType, path: changed })}\n\n`)
           })
           watcher.on('error', () => {
-            send('event: error\ndata: {}\n\n')
-            close()
+            try {
+              watcher.close()
+            } catch {
+              // The watcher may already be closed.
+            }
           })
           watchers.set(target, watcher)
         } catch {
           // An unwatchable directory does not prevent watching the others.
         }
       }
-      if (watchers.size === 0) {
-        send('event: error\ndata: {}\n\n')
-        close()
-        return
-      }
       send(': connected\n\n')
       heartbeat = setInterval(() => send(': ping\n\n'), 20000)
       if (typeof heartbeat.unref === 'function') heartbeat.unref()
+      let polling = false
+      const poll = async () => {
+        if (closed || polling) return
+        polling = true
+        try {
+          for (const { target, relativeDir } of watchTargets) {
+            if (closed) return
+            let snapshot
+            try {
+              const entries = await readdir(target, { withFileTypes: true })
+              snapshot = entries
+                .map(entry => `${entry.name}:${entry.isDirectory() ? 'd' : entry.isFile() ? 'f' : entry.isSymbolicLink() ? 'l' : 'o'}`)
+                .sort()
+                .join('\n')
+            } catch {
+              snapshot = null
+            }
+            const previous = pollSnapshots.get(target)
+            pollSnapshots.set(target, snapshot)
+            if (previous === undefined || previous === snapshot) continue
+            send(`data: ${JSON.stringify({ event: 'change', path: relativeDir })}\n\n`)
+          }
+        } finally {
+          polling = false
+        }
+      }
+      void poll()
+      poller = setInterval(() => {
+        void poll()
+      }, 1500)
+      if (typeof poller.unref === 'function') poller.unref()
     },
     cancel() {
       close()

@@ -41,8 +41,10 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 - **New session from a folder** — right-click a folder (including the Workspace
   root) and choose **New session here**, use the hover quick action on the folder
   row, or use the session button in the Workspace header. At the Workspace root,
-  the button creates a new untitled Session without reusing a same-directory
-  Session or assigning a title. For a subfolder, if a Session already exists whose
+  the title is the current root directory name (workspace title, or directory
+  basename when no title is set); the session button creates a new Session with
+  that name while file chat reuses an existing matching regular Session. For a
+  subfolder, if a Session already exists whose
   working directory is that folder and whose title matches its directory-derived
   title, the Host reuses and opens it instead of creating another one; otherwise
   it creates a session with that working directory, attaches it to the currently
@@ -55,9 +57,9 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 - **Open session** — the Session button above the tree targets the active file's
   parent directory, the clicked folder, or the Workspace root, resolves the
   matching directory Session through `/api/dsh-files/session` (reusing or creating
-  it), and navigates to that Session. The Workspace root always creates a new
-  untitled Session, and reuse candidates exclude subagent Sessions. A file tab's
-  context menu also offers **Open session** for that file's folder.
+  it), and navigates to that Session. Root Sessions use the current root directory
+  name as their title, and reuse candidates exclude subagent Sessions. A file
+  tab's context menu also offers **Open session** for that file's folder.
 - **Inline chat entry** — the plugin entry's file preview area has a bottom chat
   panel that embeds the native DSH `conversation.content` view and composer through
   the shared session provider, retaining the target directory Session with the

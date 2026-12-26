@@ -181,9 +181,11 @@ restores the same editor state.
   suppress.
 - **New session from a folder**: right-click a folder (or the Workspace root) and
   choose **New session here**, use the folder-row quick action, or use the
-  Workspace-header session button. At the Workspace root, the button creates a
-  new untitled Session instead of reusing a same-directory Session or assigning a
-  name. For a subfolder, if a Session with the directory-derived title already
+  Workspace-header session button. At the Workspace root, the Session title is the
+  current root directory name (the Workspace title, or the folder basename when
+  no title is available); the session button creates a new Session with that
+  name, while the file chat entry reuses an existing matching regular Session.
+  For a subfolder, if a Session with the directory-derived title already
   exists for that folder, it is reused and opened instead of creating a duplicate;
   otherwise a Session is created with that folder as its working directory and
   attached to the currently opened Workspace. No new Workspace/session directory

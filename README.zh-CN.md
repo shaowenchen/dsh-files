@@ -151,8 +151,9 @@ Session、沉浸布局以及未保存草稿等浏览器状态保存在 `localSto
   `window.confirm`，因为浏览器或内嵌网页视图可能会拦截原生对话框。
 - **从文件夹创建 Session**：右键单击文件夹（或 Workspace 根目录）并选择
   **New session here**，使用文件夹行上的快捷操作，或使用 Workspace 标题栏的 Session
-  按钮。在 Workspace 根目录下，该按钮会直接创建一个新的未命名 Session，不复用同目录
-  会话，也不指定名称。对于子目录，如果已经有标题与该目录命名规则一致、且工作目录为该
+  按钮。在 Workspace 根目录下，Session 标题使用当前根目录名（Workspace 名称；没有
+  名称时使用目录本名）；Session 按钮会用该名称创建新会话，而文件对话入口会复用已有
+  的同名普通会话。对于子目录，如果已经有标题与该目录命名规则一致、且工作目录为该
   文件夹的 Session，会直接复用并打开它，不会重复创建；否则会创建一个以该文件夹为工作
   目录的 Session，并挂到当前打开的 Workspace 下，不会新建 Workspace 或 Session 目录。
   子目录 Session 的标题基于该目录相对于当前 Workspace 的路径：一级目录使用目录名；

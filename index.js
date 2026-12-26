@@ -1772,11 +1772,15 @@ async function handleCreateSession(ctx, request) {
   } catch (error) {
     return nodeFailure(error)
   }
+  const fresh = body.fresh === true
   const relativeDirectory = relative(root, directory).split(sep).join('/')
   const isRoot = relativeDirectory === ''
-  const title = isRoot ? '' : sessionTitleForDirectory(relativeDirectory, basename(root))
+  const rootName = typeof workspace.title === 'string' && workspace.title.trim() !== ''
+    ? workspace.title.trim()
+    : basename(root)
+  const title = isRoot ? rootName : sessionTitleForDirectory(relativeDirectory, basename(root))
   let existingSession = null
-  if (!isRoot) {
+  if (!fresh) {
     try {
       const listed = await ctx.sessionController.list({}, request.signal)
       const candidates = []

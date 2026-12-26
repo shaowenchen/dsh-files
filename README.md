@@ -7,6 +7,14 @@ Markdown, PDF, images, and Office documents.
 
 Repository: <https://github.com/shaowenchen/dsh-files>
 
+## Screenshots
+
+![dsh-files editor](docs/images/dsh-files-plugin.png)
+
+![dsh-files editor with a session](docs/images/dsh-files-plugin-session.png)
+
+![dsh-files session view](docs/images/dsh-files-session.png)
+
 ## Install
 
 Install the latest version straight from GitHub (the default `master` branch):

@@ -6,6 +6,14 @@ DeepSeek Harness 的文件编辑器。编辑器在右侧边栏中打开，使用
 
 仓库地址：<https://github.com/shaowenchen/dsh-files>
 
+## 截图
+
+![dsh-files 编辑器](docs/images/dsh-files-plugin.png)
+
+![会话中的 dsh-files 编辑器](docs/images/dsh-files-plugin-session.png)
+
+![dsh-files 会话视图](docs/images/dsh-files-session.png)
+
 ## 安装
 
 直接从 GitHub 安装最新版（默认 `master` 分支）：

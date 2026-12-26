@@ -114,11 +114,11 @@ restores the same editor state.
   the left; hidden entries are listed like ordinary entries. The editor is
   independent of Sessions and remembers the last opened Workspace, expanded
   folders, open tabs, and active file, and confines writes to it.
-- **Session file editor**: the Session view tabs include a **Files** tab, and the
-  right sidebar guide offers the same **File editor** page. It browses, previews,
-  and edits files under the Session's working directory with the Workspace
-  picker, **Add workspace**, and new Session actions hidden, so the directory
-  cannot be switched; chat stays in the native Session view.
+- **Session file editor**: the right sidebar guide offers the **File editor**
+  page scoped to the current Session. It browses, previews, and edits files under
+  the Session's working directory with the Workspace picker, **Add workspace**,
+  and new Session actions hidden, so the directory cannot be switched; chat stays
+  in the native Session view.
 - **Mobile layout**: on narrow screens the file tree becomes an overlay drawer
   opened from the panel header (and from a floating button in fullscreen) and
   closes after opening a file or tapping the backdrop. The editor toolbar wraps,

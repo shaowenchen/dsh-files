@@ -6640,9 +6640,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             composerOverlay: props.composerOverlay === true,
           })
         }
-        function SessionConversationFilesTab(props) {
-          return h(SessionFilesTab, { ...props, composerOverlay: true })
-        }
         ctx.inject(['sidebarRightTabs'], (scope) => {
           scope.effect(() => scope.sidebarRightTabs.register({
             id: SESSION_TAB_ID,
@@ -6667,11 +6664,4 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             key: SESSION_TAB_ID,
           }, SessionFilesTabTitle)), 'dsh-files: session tab title')
         })
-        ctx.effect(() => ctx.slots.inject('conversation.view', () => ctx.slots.register({
-          name: 'conversation.view',
-          id: SESSION_TAB_ID,
-          order: 20,
-          label: () => t('panel.sessionViewTitle'),
-          locale: NS,
-        }, SessionConversationFilesTab)), 'dsh-files: session view tab')
     }

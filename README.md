@@ -119,6 +119,11 @@ restores the same editor state.
   and edits files under the Session's working directory with the Workspace
   picker, **Add workspace**, and new Session actions hidden, so the directory
   cannot be switched; chat stays in the native Session view.
+- **Mobile layout**: on narrow screens the file tree becomes an overlay drawer
+  opened from the panel header (and from a floating button in fullscreen) and
+  closes after opening a file or tapping the backdrop. The editor toolbar wraps,
+  the minimap is hidden, and touch targets are enlarged; the fullscreen sidebar
+  remains collapsible.
 - **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close

@@ -11,15 +11,19 @@ Repository: <https://github.com/shaowenchen/dsh-files>
 
 ### Plugin
 
-The editor sits in the right sidebar and works directly with the workspace file tree: edit text files and preview Markdown, PDF, images and Office documents.
+A file editor in the right sidebar.
+
+It works directly with the workspace file tree: browse directories, edit text files, and preview Markdown, PDF, images, and Office documents.
 
 ![Files plugin](docs/images/dsh-files-plugin.png)
 
-![Files plugin in a session](docs/images/dsh-files-plugin-session.png)
-
 ### Session
 
-Open the editor inside a session to read and edit files side by side with the conversation.
+The editor opens next to the conversation.
+
+Open it inside a session to read and edit files side by side with the chat, so changes are visible without switching windows.
+
+![Files plugin in a session](docs/images/dsh-files-plugin-session.png)
 
 ![File editor in a session](docs/images/dsh-files-session.png)
 

@@ -10,15 +10,19 @@ DeepSeek Harness 的文件编辑器。编辑器在右侧边栏中打开，使用
 
 ### 插件
 
-编辑器位于右侧边栏，直接读取工作区文件树：可以编辑文本文件，并预览 Markdown、PDF、图片和 Office 文档。
+右侧边栏里的文件编辑器。
+
+它直接读取工作区文件树：浏览目录、编辑文本文件，预览 Markdown、PDF、图片和 Office 文档。
 
 ![Files 插件](docs/images/dsh-files-plugin.png)
 
-![会话中的 Files 插件](docs/images/dsh-files-plugin-session.png)
-
 ### 会话
 
-在会话中打开文件编辑器，与对话并排查看和修改文件。
+编辑器就开在对话旁边。
+
+在会话里打开它，与对话并排查看和修改文件，改完当场能看到，不用切窗口。
+
+![会话中的 Files 插件](docs/images/dsh-files-plugin-session.png)
 
 ![会话中的文件编辑](docs/images/dsh-files-session.png)
 

@@ -62,6 +62,7 @@ import { go } from '@codemirror/lang-go'
     const OUTLINE_HEIGHT_STORAGE_KEY = 'dsh.files.outlineHeight'
     const SIDEBAR_COLLAPSED_STORAGE_KEY = 'dsh.files.sidebarCollapsed'
     const SIDEBAR_WIDTH_STORAGE_KEY = 'dsh.files.sidebarWidth'
+    const SIDEBAR_WIDTH_MOBILE_STORAGE_KEY = 'dsh.files.sidebarWidth.mobile'
     const IMMERSIVE_STORAGE_KEY = 'dsh.files.immersive'
     const SIDEBAR_MIN_WIDTH = 220
     const SIDEBAR_MAX_WIDTH = 560
@@ -506,7 +507,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-immersive-exit { position: absolute; top: 6px; right: 8px; z-index: 70; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
 .dsh-files-immersive-exit:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-files-panel[data-mobile="true"]:not([data-immersive="true"]) { position: relative; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.dsh-files-panel[data-mobile="true"] .dsh-files-left { position: absolute; top: 0; left: 0; bottom: 0; width: min(320px, 88vw); max-width: 88vw; height: 100%; z-index: 60; box-shadow: var(--dsw-elevation-panel); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-left { position: absolute; top: 0; left: 0; bottom: 0; width: min(var(--dsh-files-sidebar-width, 320px), 88vw); max-width: 88vw; height: 100%; z-index: 60; box-shadow: var(--dsw-elevation-panel); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-sidebar-resizer { right: -6px; width: 12px; }
 .dsh-files-panel[data-mobile="true"]:not([data-mobile-sidebar-open="true"]) .dsh-files-left { display: none; }
 .dsh-files-mobile-backdrop { position: absolute; inset: 0; z-index: 55; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .38)); }
 .dsh-files-mobile-sidebar-fab { position: absolute; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(6px + env(safe-area-inset-left, 0px)); z-index: 50; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
@@ -4066,6 +4068,18 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             return null
           }
         })
+        const [mobileSidebarWidth, setMobileSidebarWidth] = useState(() => {
+          try {
+            if (typeof window === 'undefined') return null
+            const raw = window.localStorage.getItem(SIDEBAR_WIDTH_MOBILE_STORAGE_KEY)
+            if (raw === null) return null
+            const parsed = Number(raw)
+            if (!Number.isFinite(parsed)) return null
+            return Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, parsed)))
+          } catch {
+            return null
+          }
+        })
         const [narrowViewport, setNarrowViewport] = useState(() => {
           try {
             if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
@@ -4076,6 +4090,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         })
         const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
         const mobile = dshMobile || narrowViewport
+        const activeSidebarWidth = mobile ? mobileSidebarWidth : sidebarWidth
         const [dragTarget, setDragTarget] = useState(null)
         const tabsRef = useRef([])
         tabsRef.current = tabs
@@ -4145,10 +4160,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             if (typeof window === 'undefined') return
             if (sidebarWidth === null) window.localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY)
             else window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarWidth))
+            if (mobileSidebarWidth === null) window.localStorage.removeItem(SIDEBAR_WIDTH_MOBILE_STORAGE_KEY)
+            else window.localStorage.setItem(SIDEBAR_WIDTH_MOBILE_STORAGE_KEY, String(mobileSidebarWidth))
           } catch {
             // Storage may be unavailable; the width still applies for this mount.
           }
-        }, [sidebarWidth])
+        }, [sidebarWidth, mobileSidebarWidth])
         useEffect(() => {
           if (locked) return
           try {
@@ -6245,11 +6262,16 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const panelWidth = panel
             ? panel.getBoundingClientRect().width
             : (typeof window !== 'undefined' ? window.innerWidth : 0)
-          const available = panelWidth > 0 ? Math.floor(panelWidth * 0.42) : SIDEBAR_MAX_WIDTH
+          const ratio = mobile ? 0.88 : 0.42
+          const available = panelWidth > 0
+            ? Math.floor(panelWidth * ratio)
+            : (mobile ? 320 : SIDEBAR_MAX_WIDTH)
           return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, available))
         }
         const applySidebarWidth = (width) => {
-          setSidebarWidth(Math.round(Math.min(maxSidebarWidth(), Math.max(SIDEBAR_MIN_WIDTH, width))))
+          const next = Math.round(Math.min(maxSidebarWidth(), Math.max(SIDEBAR_MIN_WIDTH, width)))
+          if (mobile) setMobileSidebarWidth(next)
+          else setSidebarWidth(next)
         }
         const onSidebarResizeStart = (event) => {
           if (event.button !== undefined && event.button !== 0) return
@@ -6345,8 +6367,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           key: 'left',
           className: 'dsh-files-left',
           'data-collapsed': !mobile && sidebarCollapsed ? 'true' : undefined,
-          style: sidebarWidth !== null
-            ? { '--dsh-files-sidebar-width': `${sidebarWidth}px` }
+          style: activeSidebarWidth !== null
+            ? { '--dsh-files-sidebar-width': `${activeSidebarWidth}px` }
             : undefined,
         }, [
           !mobile && sidebarCollapsed
@@ -6406,7 +6428,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             },
           }, treeContent),
           outlinePanel,
-          !mobile && !sidebarCollapsed
+          (mobile ? mobileSidebarOpen : !sidebarCollapsed)
             ? h('div', {
               key: 'sidebar-resizer',
               className: 'dsh-files-sidebar-resizer',
@@ -6415,14 +6437,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'aria-label': t('panel.resizeSidebar'),
               'aria-valuemin': SIDEBAR_MIN_WIDTH,
               'aria-valuemax': maxSidebarWidth(),
-              'aria-valuenow': sidebarWidth !== null ? Math.round(sidebarWidth) : undefined,
+              'aria-valuenow': activeSidebarWidth !== null ? Math.round(activeSidebarWidth) : undefined,
               tabIndex: 0,
               title: t('panel.resizeSidebar'),
               onPointerDown: onSidebarResizeStart,
               onPointerMove: onSidebarResizeMove,
               onPointerUp: onSidebarResizeEnd,
               onPointerCancel: onSidebarResizeEnd,
-              onDoubleClick: () => setSidebarWidth(null),
+              onDoubleClick: () => {
+                if (mobile) setMobileSidebarWidth(null)
+                else setSidebarWidth(null)
+              },
               onKeyDown: onSidebarResizeKeyDown,
             })
             : null,

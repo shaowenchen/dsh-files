@@ -116,7 +116,9 @@ restores the same editor state.
   independent of Sessions and remembers the last opened Workspace, expanded
   folders, open tabs, and active file, and confines writes to it. The directory
   sidebar width can be dragged between 220px and 560px (also capped at 42% of
-  the panel) and is remembered; double-click its handle to reset.
+  the panel) and is remembered; double-click its handle to reset. The mobile
+  file-tree drawer has the same resize handle, capped at 88vw, with its own
+  remembered width.
 - **Session file editor**: the Session view tabs include a **Files** tab, and the
   right sidebar guide offers the same **File editor** page scoped to the current
   Session. The session-scoped editor omits its redundant internal title bar to

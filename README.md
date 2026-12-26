@@ -165,7 +165,9 @@ restores the same editor state.
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
   buttons; `Ctrl/Cmd+S` saves the active file. Content edits are auto-saved once
   per second while the tab is dirty. The editor toolbar shows the current
-  character count and updates as the text changes.
+  character count and updates as the text changes. Left-button drag selection
+  works across characters and multiple lines in Edit, Markdown/plain preview,
+  and chat output, with a consistent selection highlight.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.

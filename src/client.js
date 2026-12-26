@@ -453,6 +453,10 @@ import { go } from '@codemirror/lang-go'
 
     const STYLES = `
 .dsh-files-root { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden; outline: none; color: var(--dsw-alias-label-primary); background: transparent; font-family: var(--dsw-font-family, inherit); }
+.dsh-files-root { -webkit-user-select: text; user-select: text; }
+.dsh-files-panel { -webkit-user-select: text; user-select: text; }
+.dsh-files-root ::selection { background: rgba(76, 110, 245, .3); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent); color: inherit; }
+.dsh-files-pre, .dsh-files-md, .dsh-files-cm .cm-content, .dsh-files-chat-compact-body, .dsh-files-chat-ticker, .dsh-files-chat-tab-pane { -webkit-user-select: text; user-select: text; }
 .dsh-files-toolbar { display: flex; align-items: center; gap: 8px; flex: none; min-height: 38px; padding: 6px 10px; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
 .dsh-files-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-tab { appearance: none; border: none; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; padding: 4px 10px; border-radius: calc(var(--dsw-radius-sm) - 2px); cursor: pointer; transition: background .12s ease, color .12s ease; }
@@ -529,8 +533,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-banner button { appearance: none; border: .5px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; padding: 2px 9px; border-radius: var(--dsw-radius-sm); cursor: pointer; }
 .dsh-files-banner button:hover { background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-editor { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; border: none; outline: none; background: transparent; color: var(--dsw-alias-label-primary); font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; padding: 16px 20px; tab-size: 2; overflow: auto; }
-.dsh-files-pre { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 16px 20px; white-space: pre; font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-primary); }
-.dsh-files-md { flex: 1; min-height: 0; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; overflow: auto; padding: 20px 28px 40px; white-space: normal; font-size: 14px; line-height: 1.7; color: var(--dsw-alias-label-primary); }
+.dsh-files-pre { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 16px 20px; white-space: pre; font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-primary); cursor: text; }
+.dsh-files-md { flex: 1; min-height: 0; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; overflow: auto; padding: 20px 28px 40px; white-space: normal; font-size: 14px; line-height: 1.7; color: var(--dsw-alias-label-primary); cursor: text; }
 .dsh-files-md > :first-child { margin-top: 0; }
 .dsh-files-md h1, .dsh-files-md h2, .dsh-files-md h3, .dsh-files-md h4, .dsh-files-md h5, .dsh-files-md h6 { margin: 1.1em 0 .5em; font-weight: 600; line-height: 1.35; }
 .dsh-files-md h1 { font-size: 1.6em; }
@@ -760,7 +764,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-gutterElement { padding: 0 8px 0 12px; }
 .dsh-files-cm .cm-activeLineGutter { background: transparent; color: var(--dsw-alias-label-secondary); }
 .dsh-files-cm .cm-activeLine { background: var(--dsw-alias-bg-layer-1); }
-.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent); }
+.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background: rgba(76, 110, 245, .28); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent); }
 .dsh-files-cm .cm-cursor, .dsh-files-cm .cm-dropCursor { border-left-color: var(--dsw-alias-label-primary); }
 .dsh-files-cm .cm-panels { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
 .dsh-files-cm .cm-search { font-size: 12px; padding: 5px 8px; }
@@ -1924,7 +1928,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               wrapCompartment.current.of(wrap ? EditorView.lineWrapping : []),
               readOnlyCompartment.current.of([
                 EditorState.readOnly.of(Boolean(readOnly)),
-                EditorView.editable.of(!readOnly),
+                EditorView.editable.of(true),
               ]),
               syntaxHighlighting(editorHighlightStyle),
               EditorView.updateListener.of((update) => {
@@ -1999,7 +2003,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         view.dispatch({
           effects: readOnlyCompartment.current.reconfigure([
             EditorState.readOnly.of(Boolean(readOnly)),
-            EditorView.editable.of(!readOnly),
+            EditorView.editable.of(true),
           ]),
         })
       }, [readOnly])
@@ -3166,9 +3170,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             ? null
             : markdown !== null
               ? h('div', { key: 'md-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
-                h('div', { className: 'dsh-files-md', ref: bindScroll }, markdown))
+                h('div', {
+                  className: 'dsh-files-md',
+                  ref: bindScroll,
+                  onDragStart: event => event.preventDefault(),
+                }, markdown))
               : h('div', { key: 'pre-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
-                h('pre', { className: 'dsh-files-pre', ref: bindScroll }, text))
+                h('pre', {
+                  className: 'dsh-files-pre',
+                  ref: bindScroll,
+                  onDragStart: event => event.preventDefault(),
+                }, text))
           body = h('div', { className: 'dsh-files-body' }, [
             h('div', { key: 'editor-area', className: 'dsh-files-editor-area' }, [
               editorPane,

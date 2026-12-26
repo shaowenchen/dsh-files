@@ -15,11 +15,11 @@ The editor sits in the right sidebar and works directly with the workspace file 
 
 ![Files plugin](docs/images/dsh-files-plugin.png)
 
+![Files plugin in a session](docs/images/dsh-files-plugin-session.png)
+
 ### Session
 
 Open the editor inside a session to read and edit files side by side with the conversation.
-
-![Files plugin in a session](docs/images/dsh-files-plugin-session.png)
 
 ![File editor in a session](docs/images/dsh-files-session.png)
 

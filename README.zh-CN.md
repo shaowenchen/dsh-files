@@ -14,11 +14,11 @@ DeepSeek Harness 的文件编辑器。编辑器在右侧边栏中打开，使用
 
 ![Files 插件](docs/images/dsh-files-plugin.png)
 
+![会话中的 Files 插件](docs/images/dsh-files-plugin-session.png)
+
 ### 会话
 
 在会话中打开文件编辑器，与对话并排查看和修改文件。
-
-![会话中的 Files 插件](docs/images/dsh-files-plugin-session.png)
 
 ![会话中的文件编辑](docs/images/dsh-files-session.png)
 

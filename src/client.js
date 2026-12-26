@@ -485,6 +485,11 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-char-count-mobile { display: inline; }
 .dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
 .dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-icon-select-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: var(--dsw-radius-sm); color: var(--dsw-alias-label-secondary); }
+.dsh-files-icon-select-wrap:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-icon-select-wrap:focus-within { outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
+.dsh-files-icon-select-wrap .dsh-files-format-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.dsh-files-icon-select-icon { display: inline-flex; pointer-events: none; }
 .dsh-files-chat { position: relative; flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; box-sizing: border-box; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
 .dsh-files-chat-compact { height: 132px; max-height: none; padding: 0; gap: 0; overflow: hidden; }
 .dsh-files-chat-full { flex: 1; width: 100%; height: 100%; max-height: none; padding: 0; gap: 0; border-top: 0; background: var(--dsw-alias-bg-base); }
@@ -663,6 +668,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel-btn:disabled { color: var(--dsw-alias-label-secondary); opacity: .6; cursor: default; }
 .dsh-files-panel-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-icon-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; transition: background .12s ease, color .12s ease; }
+a.dsh-files-icon-btn { text-decoration: none; }
 .dsh-files-icon-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-icon-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .dsh-files-icon-btn:disabled { opacity: .45; cursor: default; }
@@ -1585,6 +1591,67 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         h('path', {
           key: 'arrow',
           d: 'M14 4h6v6M20 4l-9 9',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      ])
+    }
+
+    function IconEncoding({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'latin',
+          d: 'M3.5 18 7.5 7l4 11M5 14.5h5',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'cjk',
+          d: 'M14 7h6M17 4.5v5M14 11.5l6 5M20 11.5l-6 5',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      ])
+    }
+
+    function IconDecode({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'document',
+          d: 'M6 4.5h7L18 9v10.5H6zM13 4.5V9h5',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'text',
+          d: 'M9 12.5h6M9 15.5h4',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+        }),
+        h('path', {
+          key: 'arrow',
+          d: 'm15.5 18 2.5 2.5L20.5 18M18 20.5V16',
           stroke: 'currentColor',
           strokeWidth: 1.6,
           strokeLinecap: 'round',
@@ -2965,13 +3032,23 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           key: 'encoding-select',
           className: 'dsh-files-format-select',
           value: encoding,
-          title: t('panel.encoding'),
+          title: `${t('panel.encoding')}: ${encodingDisplayName(encoding)}`,
           'aria-label': t('panel.encoding'),
           onChange: event => setEncoding(event.target.value),
         }, encodingOptions.map(choice => h('option', {
           key: choice.value,
           value: choice.value,
         }, choice.label)))
+        const desktopEncodingSelect = mobile
+          ? encodingSelect
+          : h('span', {
+            key: 'encoding-icon',
+            className: 'dsh-files-icon-select-wrap',
+            title: `${t('panel.encoding')}: ${encodingDisplayName(encoding)}`,
+          }, [
+            h('span', { key: 'icon', className: 'dsh-files-icon-select-icon' }, h(IconEncoding, { size: 15 })),
+            encodingSelect,
+          ])
         const lineEndingSelect = h('select', {
           key: 'line-ending-select',
           className: 'dsh-files-format-select',
@@ -2987,10 +3064,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const reopenEncodingButton = h('button', {
           key: 'reopen-encoding',
           type: 'button',
-          className: 'dsh-files-btn-ghost',
+          className: mobile ? 'dsh-files-btn-ghost' : 'dsh-files-icon-btn',
           title: t('panel.reopenWithEncoding'),
+          'aria-label': t('panel.reopenWithEncoding'),
           onClick: () => reopenWithEncoding(encoding),
-        }, t('panel.reopenWithEncoding'))
+        }, mobile ? t('panel.reopenWithEncoding') : h(IconDecode, { size: 15 }))
         const browserFileUrl = useMemo(() => {
           if (absolutePath === '') return ''
           try {
@@ -3004,11 +3082,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const openInBrowserLink = browserFileUrl !== ''
           ? h('a', {
             key: 'open-in-browser',
-            className: 'dsh-files-btn-ghost',
+            className: mobile ? 'dsh-files-btn-ghost' : 'dsh-files-icon-btn',
             href: browserFileUrl,
             target: '_blank',
             rel: 'noreferrer',
-          }, t('panel.openInBrowser'))
+            title: t('panel.openInBrowser'),
+            'aria-label': t('panel.openInBrowser'),
+          }, mobile ? t('panel.openInBrowser') : h(IconOpenExternal, { size: 15 }))
           : null
         const characterStats = useMemo(() => {
           let cjk = 0
@@ -3105,7 +3185,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               }, t('panel.moreTools')),
               mobileToolsMenu,
             ])
-            : [encodingSelect, lineEndingSelect, reopenEncodingButton, openInBrowserLink],
+            : [desktopEncodingSelect, lineEndingSelect, reopenEncodingButton, openInBrowserLink],
           h('button', {
             key: 'save',
             type: 'button',

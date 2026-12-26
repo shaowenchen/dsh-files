@@ -168,7 +168,10 @@ restores the same editor state.
   character count and updates as the text changes, broken down into total,
   Chinese, English, digits, and other characters. Left-button drag selection
   works across characters and multiple lines in Edit, Markdown/plain preview,
-  and chat output, using a consistent blue selection highlight.
+  and chat output, using a consistent blue selection highlight. The desktop
+  toolbar keeps encoding selection, decode-with-encoding, and open-in-browser as
+  icon actions whose text appears on hover; the mobile More menu keeps text
+  labels for those actions.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.

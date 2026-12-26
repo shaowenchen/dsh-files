@@ -1772,17 +1772,17 @@ async function handleCreateSession(ctx, request) {
   } catch (error) {
     return nodeFailure(error)
   }
-  const fresh = body.fresh === true
   const relativeDirectory = relative(root, directory).split(sep).join('/')
   const isRoot = relativeDirectory === ''
   const title = isRoot ? '' : sessionTitleForDirectory(relativeDirectory, basename(root))
   let existingSession = null
-  if (!(isRoot && fresh)) {
+  if (!isRoot) {
     try {
       const listed = await ctx.sessionController.list({}, request.signal)
       const candidates = []
       for (const item of listed.items || []) {
         if (!item || typeof item.sessionId !== 'string' || item.sessionId === '') continue
+        if (item.origin === 'subagent' || (typeof item.parentSessionId === 'string' && item.parentSessionId !== '')) continue
         if (typeof item.cwd !== 'string' || item.cwd === '') continue
         let itemCwd
         try {

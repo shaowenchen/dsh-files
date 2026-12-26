@@ -3557,7 +3557,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
     }
 
     function chatSessionsStorageKey() {
-      return 'dsh.files.chatSessions'
+      return 'dsh.files.chatSessions.v3'
     }
 
     function loadStoredChatSessions() {

@@ -55,8 +55,9 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 - **Open session** — the Session button above the tree targets the active file's
   parent directory, the clicked folder, or the Workspace root, resolves the
   matching directory Session through `/api/dsh-files/session` (reusing or creating
-  it), and navigates to that Session. A file tab's context menu also offers
-  **Open session** for that file's folder.
+  it), and navigates to that Session. The Workspace root always creates a new
+  untitled Session, and reuse candidates exclude subagent Sessions. A file tab's
+  context menu also offers **Open session** for that file's folder.
 - **Inline chat entry** — the plugin entry's file preview area has a bottom chat
   panel that embeds the native DSH `conversation.content` view and composer through
   the shared session provider, retaining the target directory Session with the

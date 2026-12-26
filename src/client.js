@@ -494,17 +494,17 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-status-panel button:hover { background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-panel { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0; box-sizing: border-box; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font-family: var(--dsw-font-family, inherit); font-size: 13px; }
 .dsh-files-conversation-view { isolation: isolate; padding-bottom: calc(var(--dsh-composer-height, 152px) + 8px); }
-.dsh-files-panel[data-immersive="true"] { position: relative; }
+.dsh-files-panel[data-immersive="true"] { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; padding-top: env(safe-area-inset-top, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); }
 .dsh-files-panel[data-immersive="true"] .dsh-files-panel-header { display: none; }
-.dsh-files-panel[data-immersive="true"].dsh-files-conversation-view { padding-bottom: 0; }
+.dsh-files-panel[data-immersive="true"].dsh-files-conversation-view { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .dsh-files-panel[data-immersive="true"] .dsh-files-tabs { padding-right: 42px; }
 .dsh-files-immersive-exit { position: absolute; top: 6px; right: 8px; z-index: 70; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
 .dsh-files-immersive-exit:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-files-panel[data-mobile="true"] { position: relative; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.dsh-files-panel[data-mobile="true"]:not([data-immersive="true"]) { position: relative; padding-bottom: env(safe-area-inset-bottom, 0px); }
 .dsh-files-panel[data-mobile="true"] .dsh-files-left { position: absolute; top: 0; left: 0; bottom: 0; width: min(320px, 88vw); max-width: 88vw; height: 100%; z-index: 60; box-shadow: var(--dsw-elevation-panel); }
 .dsh-files-panel[data-mobile="true"]:not([data-mobile-sidebar-open="true"]) .dsh-files-left { display: none; }
 .dsh-files-mobile-backdrop { position: absolute; inset: 0; z-index: 55; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .38)); }
-.dsh-files-mobile-sidebar-fab { position: absolute; top: 6px; left: 6px; z-index: 50; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
+.dsh-files-mobile-sidebar-fab { position: absolute; top: calc(6px + env(safe-area-inset-top, 0px)); left: calc(6px + env(safe-area-inset-left, 0px)); z-index: 50; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: 48px; padding: 0 8px; gap: 4px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-icon-btn { width: 36px; height: 36px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-left-meta .dsh-files-icon-btn { width: 32px; height: 32px; }
@@ -561,8 +561,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-locked="true"][data-mobile="true"] .dsh-files-tabs { padding-left: 52px; }
 .dsh-files-locked-fullscreen { position: absolute; top: 6px; right: 8px; z-index: 30; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
 .dsh-files-locked-fullscreen:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-files-panel[data-mobile="true"] .dsh-files-locked-fullscreen { top: 4px; right: 6px; width: 36px; height: 36px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-immersive-exit { top: 4px; right: 6px; width: 36px; height: 36px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-locked-fullscreen { top: calc(4px + env(safe-area-inset-top, 0px)); right: calc(6px + env(safe-area-inset-right, 0px)); width: 36px; height: 36px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-immersive-exit { top: calc(4px + env(safe-area-inset-top, 0px)); right: calc(6px + env(safe-area-inset-right, 0px)); width: 36px; height: 36px; }
 .dsh-files-panel-header { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; height: 44px; padding: 0 12px; border-bottom: .5px solid var(--dsw-alias-border-l2); }
 .dsh-files-panel-heading { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dsw-alias-label-primary); }
 .dsh-files-panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
@@ -4048,7 +4048,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [narrowViewport, setNarrowViewport] = useState(() => {
           try {
             if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
-            return window.matchMedia('(max-width: 760px)').matches
+            return window.matchMedia('(max-width: 760px), (pointer: coarse), (max-height: 520px) and (orientation: landscape)').matches
           } catch {
             return false
           }
@@ -4130,7 +4130,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }, [immersive, locked])
         useEffect(() => {
           if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
-          const query = window.matchMedia('(max-width: 760px)')
+          const query = window.matchMedia('(max-width: 760px), (pointer: coarse), (max-height: 520px) and (orientation: landscape)')
           const update = () => setNarrowViewport(query.matches)
           update()
           if (typeof query.addEventListener === 'function') query.addEventListener('change', update)
@@ -4152,6 +4152,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const viewport = window.visualViewport
           if (!viewport) return undefined
           let frame = 0
+          let basePadding = null
           const update = () => {
             if (frame) cancelAnimationFrame(frame)
             frame = requestAnimationFrame(() => {
@@ -4165,19 +4166,26 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 && (active.isContentEditable || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')
               )
               if (!editing) {
-                if (panel.style.height !== '') panel.style.height = ''
+                if (panel.style.paddingBottom !== '') panel.style.paddingBottom = ''
+                basePadding = null
                 return
               }
+              if (panel.style.paddingBottom === '' || basePadding === null) {
+                basePadding = parseFloat(window.getComputedStyle(panel).paddingBottom) || 0
+                if (panel.style.paddingBottom !== '') basePadding -= parseFloat(panel.style.paddingBottom) || 0
+              }
               const rect = panel.getBoundingClientRect()
-              const parent = panel.parentElement
-              const parentHeight = parent ? parent.getBoundingClientRect().height : 0
               const visibleBottom = (viewport.offsetTop || 0) + viewport.height
-              const available = Math.max(220, Math.floor(visibleBottom - rect.top))
-              const maxHeight = parentHeight > 0 ? Math.floor(parentHeight) : available
-              if (available >= maxHeight - 1) {
-                if (panel.style.height !== '') panel.style.height = ''
+              const covered = Math.max(0, Math.ceil(rect.bottom - visibleBottom))
+              const maxCovered = Math.max(0, Math.floor(rect.height - basePadding - 220))
+              const paddingBottom = Math.min(covered, maxCovered)
+              if (paddingBottom > 0) {
+                if (panel.style.paddingBottom !== `${basePadding + paddingBottom}px`) {
+                  panel.style.paddingBottom = `${basePadding + paddingBottom}px`
+                }
               } else {
-                panel.style.height = `${available}px`
+                if (panel.style.paddingBottom !== '') panel.style.paddingBottom = ''
+                basePadding = null
               }
             })
           }
@@ -4189,7 +4197,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             viewport.removeEventListener('resize', update)
             viewport.removeEventListener('scroll', update)
             const panel = panelRef.current
-            if (panel) panel.style.height = ''
+            if (panel) panel.style.paddingBottom = ''
           }
         }, [mobile])
         const toggleImmersive = useCallback(async () => {

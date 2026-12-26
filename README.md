@@ -125,9 +125,16 @@ restores the same editor state.
   Session view.
 - **Mobile layout**: on narrow screens the file tree becomes an overlay drawer
   opened from the panel header (and from a floating button in fullscreen) and
-  closes after opening a file or tapping the backdrop. The editor toolbar wraps,
-  the minimap is hidden, the left header path/actions wrap to fit the drawer, and
-  touch targets are enlarged; the fullscreen sidebar remains collapsible.
+  closes after opening a file or tapping the backdrop. The editor uses a 16px
+  font, hides line numbers, and focuses when Edit is selected; the editor area
+  yields height to the on-screen keyboard through `visualViewport`. The toolbar
+  is one row with Preview/Edit, More, and Save; encoding, line endings, reload
+  encoding, and reload sit in the More menu. Inline chat starts minimized as a
+  floating button on mobile, and entering fullscreen with an open file no longer
+  opens the file tree automatically. The minimap is hidden, and the left header,
+  touch targets, dialogs, and inputs are sized for phones. Immersive fullscreen
+  fills the viewport with a fixed `100dvh` layer, respects safe-area insets, and
+  keeps the mobile layout in landscape orientation.
 - **CodeMirror 6 editor**: syntax highlighting, line numbers, bracket matching,
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close

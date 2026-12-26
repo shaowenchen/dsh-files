@@ -75,6 +75,7 @@ Optional host capabilities:
 - The Host Office Kit for Word, Excel, and PowerPoint previews.
 - A system file manager opener: `xdg-open` or `gio open` on Linux, `open` on
   macOS, and `explorer.exe` on Windows.
+- `zip` on the Host for folder downloads (files download directly).
 - Linux Trash, when available, for recoverable file deletion.
 
 Browser state such as the selected Workspace, open tabs, active file, expanded
@@ -153,7 +154,10 @@ restores the same editor state.
   selected folder in the system file manager. New names may contain `/` to create
   nested paths; copying into a name that already exists produces `name 2.ext`,
   `name 3.ext`, and so on. The tree uses natural sorting and refreshes
-  automatically when files change on disk; open editors reload clean files and
+  automatically when files change on disk; upload files or whole folders from
+  the header picker, the folder context menu, or by dropping them from the OS
+  onto the tree (dropped folders are traversed recursively), and download files
+  directly or folders as ZIP archives from the context menu. Open editors reload clean files and
   flag dirty ones when their file changes externally. The active tab also polls
   the file version every two seconds so external edits still refresh when the
   filesystem watcher cannot observe them.

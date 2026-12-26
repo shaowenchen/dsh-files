@@ -5,7 +5,8 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path
 import { homedir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
-import { watch as fsWatch } from 'node:fs'
+import { watch as fsWatch, createReadStream } from 'node:fs'
+import { Readable } from 'node:stream'
 import * as chardet from 'chardet'
 import iconv from 'iconv-lite'
 
@@ -127,6 +128,18 @@ export function apply(ctx) {
     requestBody: 'buffered',
     fetch: request => handleWatch(ctx, request),
   }), 'dsh-files: watch route')
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: `${ROUTE_PREFIX}/upload`,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: request => handleUpload(ctx, request),
+  }), 'dsh-files: upload route')
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: `${ROUTE_PREFIX}/download`,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: request => handleDownload(ctx, request),
+  }), 'dsh-files: download route')
 }
 
 function json(status, value) {
@@ -2076,6 +2089,165 @@ async function handleWatch(ctx, request) {
     status: 200,
     headers: {
       'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
+function attachmentDisposition(name) {
+  const fallback = String(name || 'download')
+    .replace(/[^\x20-\x7e]/g, '_')
+    .replace(/["\\]/g, '_')
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`
+}
+
+async function handleUpload(ctx, request) {
+  const url = new URL(request.url)
+  const workspaceId = cleanString(url.searchParams.get('workspaceId') ?? '', 512)
+  const sessionId = cleanString(url.searchParams.get('sessionId') ?? '', 512)
+  const filePath = normalizeNewPath(url.searchParams.get('path') ?? '')
+  if (filePath === null) {
+    return failure(400, 'bad-request', 'path must be a valid relative file name.')
+  }
+  const declaredLength = Number(request.headers.get('content-length') || '')
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_TRANSFER_BYTES) {
+    return failure(413, 'upload-too-large', `The upload exceeds the ${MAX_TRANSFER_BYTES} byte limit.`, { limit: MAX_TRANSFER_BYTES })
+  }
+  const access = await resolveAccessContext(ctx, { workspaceId, sessionId }, request.signal, { write: true })
+  if (access.error !== undefined) return access.error
+
+  let bytes
+  try {
+    bytes = Buffer.from(await request.arrayBuffer())
+  } catch {
+    return failure(400, 'bad-request', 'Unable to read the uploaded body.')
+  }
+  if (bytes.length > MAX_TRANSFER_BYTES) {
+    return failure(413, 'upload-too-large', `The upload exceeds the ${MAX_TRANSFER_BYTES} byte limit.`, { limit: MAX_TRANSFER_BYTES })
+  }
+
+  const fs = ctx.fs
+  const resolved = await resolveRootAndTarget(fs, access.rootPath, filePath, request.signal)
+  if (resolved.error !== undefined) return fsFailure(resolved.error)
+  const target = resolved.target
+  const denied = await writableFailure(ctx, fs, target, access.policy, request.signal)
+  if (denied !== undefined) return denied
+
+  try {
+    const root = await realpath(access.rootPath)
+    const targetPath = await nodeNewPath(root, filePath)
+    if (!isNodeInside(root, targetPath)) throw workspacePathError()
+    try {
+      const existing = await nodeStat(targetPath)
+      if (existing.isDirectory()) {
+        return failure(400, 'not-regular-file', 'Cannot upload over a directory.')
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error
+    }
+    await mkdir(dirname(targetPath), { recursive: true })
+    await writeFile(targetPath, bytes)
+    const after = await statTarget(fs, target, request.signal)
+    return json(200, {
+      path: filePath,
+      bytes: bytes.length,
+      version: after.info ? after.info.version : null,
+    })
+  } catch (error) {
+    return nodeFailure(error)
+  }
+}
+
+async function handleDownload(ctx, request) {
+  const url = new URL(request.url)
+  const workspaceId = cleanString(url.searchParams.get('workspaceId') ?? '', 512)
+  const sessionId = cleanString(url.searchParams.get('sessionId') ?? '', 512)
+  const rawPath = url.searchParams.get('path')
+  if (rawPath === null || rawPath.length > MAX_PATH_LENGTH || rawPath.includes('\0')) {
+    return failure(400, 'bad-request', 'path is required.')
+  }
+  const filePath = rawPath === '' || rawPath === '.' ? '.' : normalizeNewPath(rawPath)
+  if (filePath === null) {
+    return failure(400, 'bad-request', 'path must be a valid relative path.')
+  }
+  const access = await resolveAccessContext(ctx, { workspaceId, sessionId }, request.signal, { write: false })
+  if (access.error !== undefined) return access.error
+
+  const fs = ctx.fs
+  const resolved = await resolveRootAndTarget(fs, access.rootPath, filePath, request.signal)
+  if (resolved.error !== undefined) return fsFailure(resolved.error)
+  if (!fs.contains(resolved.root, resolved.target)) {
+    return failure(403, 'outside-workspace', 'The target is outside the Workspace.')
+  }
+  const target = resolved.target
+  const stat = await statTarget(fs, target, request.signal)
+  if (stat.error !== undefined) return fsFailure(stat.error)
+  const info = stat.info
+  if (info === undefined) return failure(404, 'not-found', 'The file no longer exists.')
+
+  let targetReal
+  try {
+    const rootReal = await realpath(access.rootPath)
+    targetReal = await realpath(fs.processPath(target))
+    if (!isNodeInside(rootReal, targetReal)) throw workspacePathError()
+  } catch (error) {
+    return nodeFailure(error)
+  }
+
+  if (info.type === 'file') {
+    const name = basename(fs.processPath(target)) || basename(targetReal)
+    try {
+      const stream = createReadStream(targetReal)
+      return new Response(Readable.toWeb(stream), {
+        status: 200,
+        headers: {
+          'content-type': 'application/octet-stream',
+          ...(info.size === undefined ? {} : { 'content-length': String(info.size) }),
+          'content-disposition': attachmentDisposition(name),
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        },
+      })
+    } catch (error) {
+      return nodeFailure(error)
+    }
+  }
+  if (info.type !== 'directory') {
+    return failure(400, 'not-regular-file', 'Only files and folders can be downloaded.')
+  }
+
+  try {
+    await execFileAsync('zip', ['-v'], { timeout: 5000 })
+  } catch {
+    return failure(501, 'zip-unavailable', 'ZIP downloads are unavailable on the Host.')
+  }
+  const name = basename(targetReal)
+  const parent = dirname(targetReal)
+  let child
+  try {
+    child = spawn('zip', ['-r', '-q', '-y', '-', name], {
+      cwd: parent,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch (error) {
+    return nodeFailure(error)
+  }
+  const abort = () => {
+    try {
+      child.kill()
+    } catch {
+      // The process may already have exited.
+    }
+  }
+  request.signal.addEventListener('abort', abort, { once: true })
+  child.on('error', () => {})
+  child.stderr.on('data', () => {})
+  return new Response(Readable.toWeb(child.stdout), {
+    status: 200,
+    headers: {
+      'content-type': 'application/zip',
+      'content-disposition': attachmentDisposition(`${name}.zip`),
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
     },

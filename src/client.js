@@ -41,6 +41,8 @@ import { go } from '@codemirror/lang-go'
     const SESSION_ENDPOINT = '/api/dsh-files/session'
     const OFFICE_ENDPOINT = '/api/dsh-files/office'
     const WATCH_ENDPOINT = '/api/dsh-files/watch'
+    const UPLOAD_ENDPOINT = '/api/dsh-files/upload'
+    const DOWNLOAD_ENDPOINT = '/api/dsh-files/download'
     const ENCODING_CHOICES = [
       { value: 'utf8', label: 'UTF-8' },
       { value: 'utf8bom', label: 'UTF-8 BOM' },
@@ -201,6 +203,13 @@ import { go } from '@codemirror/lang-go'
         'panel.expandSidebar': '展开侧边栏',
         'panel.outlineResize': '调整大纲高度',
         'panel.openSession': '打开会话',
+        'panel.uploadFiles': '上传文件',
+        'panel.uploadFolder': '上传文件夹',
+        'panel.uploading': '正在上传…',
+        'panel.uploaded': '已上传',
+        'panel.download': '下载',
+        'panel.downloadFolder': '下载文件夹',
+        'error.uploadTooLarge': '文件超过上传大小限制。',
         'panel.openInFileManager': '在文件管理器中打开',
         'panel.sessionCreated': '已创建会话',
         'panel.sessionReused': '已复用已有会话',
@@ -361,6 +370,13 @@ import { go } from '@codemirror/lang-go'
         'panel.expandSidebar': 'Expand sidebar',
         'panel.outlineResize': 'Resize outline',
         'panel.openSession': 'Open session',
+        'panel.uploadFiles': 'Upload files',
+        'panel.uploadFolder': 'Upload folder',
+        'panel.uploading': 'Uploading…',
+        'panel.uploaded': 'Uploaded',
+        'panel.download': 'Download',
+        'panel.downloadFolder': 'Download folder',
+        'error.uploadTooLarge': 'The file exceeds the upload size limit.',
         'panel.openInFileManager': 'Open in file manager',
         'panel.sessionCreated': 'Session created',
         'panel.sessionReused': 'Reused existing session',
@@ -588,7 +604,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-image { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
 a.dsh-files-btn-ghost { text-decoration: none; }
 .dsh-files-menu-layer { position: fixed; inset: 0; z-index: 1000; }
-.dsh-files-menu { position: fixed; display: flex; flex-direction: column; min-width: 184px; padding: 4px; box-sizing: border-box; border: 0; border-radius: var(--dsw-radius-md); background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-layer-2)); backdrop-filter: var(--dsw-menu-backdrop-filter, none); -webkit-backdrop-filter: var(--dsw-menu-backdrop-filter, none); box-shadow: var(--dsw-elevation-prominent, 0 8px 24px rgba(0, 0, 0, .2)); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); }
+.dsh-files-menu { position: fixed; display: flex; flex-direction: column; min-width: 184px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 4px; box-sizing: border-box; border: 0; border-radius: var(--dsw-radius-md); background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-layer-2)); backdrop-filter: var(--dsw-menu-backdrop-filter, none); -webkit-backdrop-filter: var(--dsw-menu-backdrop-filter, none); box-shadow: var(--dsw-elevation-prominent, 0 8px 24px rgba(0, 0, 0, .2)); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); }
 body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--dsw-alias-border-l3); }
 .dsh-files-menu-item { appearance: none; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; line-height: 18px; padding: 7px 10px; text-align: left; white-space: nowrap; cursor: pointer; transition: background .12s ease, color .12s ease; }
 .dsh-files-menu-item:hover, .dsh-files-menu-item:focus-visible { background: var(--dsw-alias-interactive-bg-hover); outline: none; }
@@ -733,11 +749,44 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return data
     }
 
+    async function postBinaryFile(url, file) {
+      let response
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': file.type || 'application/octet-stream' },
+          body: file,
+        })
+      } catch (error) {
+        const failure = new Error(error instanceof Error ? error.message : String(error))
+        failure.code = 'network'
+        throw failure
+      }
+      let data = null
+      try {
+        data = await response.json()
+      } catch {
+        data = null
+      }
+      if (!response.ok) {
+        const failure = new Error(
+          (data && typeof data.message === 'string' && data.message) || `Request failed (${response.status})`,
+        )
+        failure.status = response.status
+        failure.code = data && typeof data.error === 'string' ? data.error : 'http'
+        failure.details = data || {}
+        throw failure
+      }
+      return data && typeof data === 'object' ? data : {}
+    }
+
     function errorMessage(t, error) {
       switch (error && error.code) {
         case 'not-found': return t('error.notFound')
         case 'not-text': return t('error.notText')
         case 'too-large': return t('error.tooLarge')
+        case 'upload-too-large': return t('error.uploadTooLarge')
         case 'outside-workspace': return t('error.outsideWorkspace')
         case 'read-only':
         case 'sandbox-denied':
@@ -1283,6 +1332,38 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         'aria-hidden': true,
       }, h('path', {
         d: 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconUpload({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M12 16V4M7 9l5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }))
+    }
+
+    function IconDownload({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M12 4v12M7 11l5 5 5-5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2',
         stroke: 'currentColor',
         strokeWidth: 1.7,
         strokeLinecap: 'round',
@@ -3769,6 +3850,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [adding, setAdding] = useState(false)
         const [panelError, setPanelError] = useState('')
         const [panelNotice, setPanelNotice] = useState('')
+        const [uploading, setUploading] = useState(false)
         const [menu, setMenu] = useState(null)
         const [tabMenu, setTabMenu] = useState(null)
         const [dialog, setDialog] = useState(null)
@@ -3845,6 +3927,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const treeRef = useRef({})
         treeRef.current = tree
         const treeElementRef = useRef(null)
+        const fileUploadInputRef = useRef(null)
+        const folderUploadInputRef = useRef(null)
+        const uploadTargetDirRef = useRef('')
         const treeSelectionRef = useRef(treeSelection)
         treeSelectionRef.current = treeSelection
         const treeAnchorRef = useRef(null)
@@ -4692,6 +4777,136 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }, 2000)
         }
 
+        const openUploadPicker = (kind, dir) => {
+          if (uploading || workspaceId === '') return
+          uploadTargetDirRef.current = dir
+          const input = kind === 'folder' ? folderUploadInputRef.current : fileUploadInputRef.current
+          if (!input) return
+          input.value = ''
+          input.click()
+        }
+
+        const uploadTargetEntries = async (entries, dir) => {
+          if (uploading || workspaceId === '' || entries.length === 0) return
+          setUploading(true)
+          setPanelError('')
+          try {
+            let uploaded = 0
+            for (const entry of entries) {
+              const relativePath = String(entry.relativePath || entry.file.name).replace(/\\/g, '/').replace(/^\/+/, '')
+              if (relativePath === '' || relativePath.split('/').some(part => part === '' || part === '.' || part === '..')) {
+                continue
+              }
+              const destination = dir === '' ? relativePath : `${dir}/${relativePath}`
+              const params = new URLSearchParams(requestScope)
+              params.set('path', destination)
+              showNotice(`${t('panel.uploading')} ${uploaded + 1}/${entries.length}`)
+              await postBinaryFile(`${UPLOAD_ENDPOINT}?${params.toString()}`, entry.file)
+              uploaded += 1
+            }
+            fileIndexStaleRef.current = true
+            const topDirs = new Set()
+            for (const entry of entries) {
+              const relativePath = String(entry.relativePath || entry.file.name).replace(/\\/g, '/').replace(/^\/+/, '')
+              const first = relativePath.split('/')[0]
+              if (relativePath.includes('/') && first !== '') {
+                topDirs.add(dir === '' ? first : `${dir}/${first}`)
+              }
+            }
+            if (topDirs.size > 0) {
+              setExpanded((previous) => {
+                const next = { ...previous }
+                for (const topDir of topDirs) next[topDir] = true
+                return next
+              })
+            }
+            await loadDir(dir)
+            for (const topDir of topDirs) await loadDir(topDir)
+            showNotice(`${t('panel.uploaded')} ${uploaded}`)
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          } finally {
+            setUploading(false)
+          }
+        }
+
+        const uploadInputEntries = (files) => Array.from(files || []).map(file => ({
+          file,
+          relativePath: file.webkitRelativePath && file.webkitRelativePath !== ''
+            ? file.webkitRelativePath
+            : file.name,
+        }))
+
+        const handleUploadInputChange = (event) => {
+          const files = Array.from(event.target.files || [])
+          event.target.value = ''
+          if (files.length === 0) return
+          void uploadTargetEntries(uploadInputEntries(files), uploadTargetDirRef.current)
+        }
+
+        const collectDroppedEntry = async (entry, prefix, entries) => {
+          if (!entry) return
+          if (entry.isFile) {
+            try {
+              const file = await new Promise((resolve, reject) => entry.file(resolve, reject))
+              entries.push({ file, relativePath: prefix + entry.name })
+            } catch {
+              // Skip unreadable dropped entries.
+            }
+            return
+          }
+          if (!entry.isDirectory) return
+          try {
+            const reader = entry.createReader()
+            const children = []
+            while (true) {
+              const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject))
+              if (!batch || batch.length === 0) break
+              children.push(...batch)
+            }
+            for (const child of children) await collectDroppedEntry(child, prefix + entry.name + '/', entries)
+          } catch {
+            // Skip directories that cannot be read.
+          }
+        }
+
+        const uploadDroppedFiles = async (dataTransfer, dir) => {
+          if (uploading || workspaceId === '' || !dataTransfer) return
+          const entries = []
+          try {
+            const items = dataTransfer.items ? Array.from(dataTransfer.items) : []
+            for (const item of items) {
+              if (!item || item.kind !== 'file' || typeof item.webkitGetAsEntry !== 'function') continue
+              const entry = item.webkitGetAsEntry()
+              if (entry) await collectDroppedEntry(entry, '', entries)
+            }
+          } catch {
+            // Fall back to DataTransfer.files below.
+          }
+          if (entries.length === 0) {
+            const files = dataTransfer.files ? Array.from(dataTransfer.files) : []
+            for (const file of files) entries.push({ file, relativePath: file.name })
+          }
+          await uploadTargetEntries(entries, dir)
+        }
+
+        const downloadTarget = (relativePath) => {
+          if (workspaceId === '') return
+          try {
+            const params = new URLSearchParams(requestScope)
+            params.set('path', relativePath)
+            const anchor = document.createElement('a')
+            anchor.href = `${DOWNLOAD_ENDPOINT}?${params.toString()}`
+            anchor.rel = 'noopener'
+            anchor.style.display = 'none'
+            document.body.appendChild(anchor)
+            anchor.click()
+            anchor.remove()
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+
         const openMenu = useCallback((event, targetPath, kind) => {
           event.preventDefault()
           event.stopPropagation()
@@ -4707,7 +4922,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }
           }
           const width = 220
-          const height = kind === 'file' ? 300 : 350
+          const height = kind === 'file' ? 340 : 470
           const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
           const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
           setMenu({
@@ -4988,6 +5203,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }, [])
 
         const handleDragOver = useCallback((event, dir) => {
+          const externalFiles = Boolean(
+            event.dataTransfer
+            && Array.from(event.dataTransfer.types || []).includes('Files')
+          )
+          if (externalFiles) {
+            event.preventDefault()
+            event.stopPropagation()
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+            if (dragTargetRef.current !== dir) {
+              dragTargetRef.current = dir
+              setDragTarget(dir)
+            }
+            return
+          }
           if (!canDropInto(dir)) return
           event.preventDefault()
           event.stopPropagation()
@@ -5001,14 +5230,24 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const handleDrop = useCallback((event, dir) => {
           event.preventDefault()
           event.stopPropagation()
+          const externalFiles = Boolean(
+            event.dataTransfer
+            && Array.from(event.dataTransfer.types || []).includes('Files')
+          )
           const source = dragSourceRef.current
+          if (externalFiles && !source) {
+            dragTargetRef.current = null
+            setDragTarget(null)
+            void uploadDroppedFiles(event.dataTransfer, dir)
+            return
+          }
           const allowed = canDropInto(dir)
           dragSourceRef.current = null
           dragTargetRef.current = null
           setDragTarget(null)
           if (!source || !allowed) return
           void performMoveRef.current(source.paths, dir)
-        }, [canDropInto])
+        }, [canDropInto, uploadDroppedFiles])
 
         const handleTreeRowClick = useCallback((event, path, kind) => {
           if (event.ctrlKey || event.metaKey) {
@@ -5443,6 +5682,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 onContextMenu: event => openMenu(event, childPath, 'file'),
                 onDragStart: event => handleDragStart(event, childPath),
                 onDragEnd: handleDragEnd,
+                onDragOver: event => handleDragOver(event, parentDirOf(childPath)),
+                onDrop: event => handleDrop(event, parentDirOf(childPath)),
               }, [
                 h('span', { key: 'icon', className: 'dsh-files-tree-icon' }, h(FileTypeIcon, { path: childPath, size: 15 })),
                 h('span', { key: 'name', className: 'dsh-files-tree-name' }, entry.name),
@@ -5511,6 +5752,28 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             h('h2', { key: 'title', className: 'dsh-files-panel-title' }, t('panel.title')),
           ]),
           activeTab ? h('span', { key: 'spacer', className: 'dsh-files-spacer' }) : null,
+          workspaceId !== ''
+            ? h('button', {
+              key: 'upload-files',
+              type: 'button',
+              className: 'dsh-files-icon-btn',
+              title: t('panel.uploadFiles'),
+              'aria-label': t('panel.uploadFiles'),
+              disabled: uploading,
+              onClick: () => openUploadPicker('files', sessionTargetDir),
+            }, h(IconUpload, { size: 15 }))
+            : null,
+          workspaceId !== ''
+            ? h('button', {
+              key: 'upload-folder',
+              type: 'button',
+              className: 'dsh-files-icon-btn',
+              title: t('panel.uploadFolder'),
+              'aria-label': t('panel.uploadFolder'),
+              disabled: uploading,
+              onClick: () => openUploadPicker('folder', sessionTargetDir),
+            }, h(IconFolder, { size: 15 }))
+            : null,
           activeTab
             ? h('button', {
               key: 'fullscreen',
@@ -5857,11 +6120,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               openMenu(event, '', 'directory')
             },
             onDragOver: (event) => {
-              if (event.target !== event.currentTarget) return
               handleDragOver(event, '')
             },
             onDrop: (event) => {
-              if (event.target !== event.currentTarget) return
               handleDrop(event, '')
             },
           }, treeContent),
@@ -5900,7 +6161,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 event.preventDefault()
                 event.stopPropagation()
                 const width = 220
-                const height = 270
+                const height = 300
                 const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
                 const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
                 setMenu(null)
@@ -6045,6 +6306,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             addItem('reveal', t('panel.openInFileManager'), () => {
               void openInFileManager(parentDirOf(menu.path))
             })
+            addItem('download', t('panel.download'), () => downloadTarget(menu.path))
             if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
             addItem('copy', t('panel.copy'), () => setClipboard('copy', menu.path))
             addItem('cut', t('panel.cut'), () => setClipboard('cut', menu.path))
@@ -6061,6 +6323,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           } else {
             addItem('new-file', t('panel.newFile'), () => openNewFileDialog(menu.path))
             addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(menu.path))
+            addItem('upload-files', t('panel.uploadFiles'), () => openUploadPicker('files', menu.path))
+            addItem('upload-folder', t('panel.uploadFolder'), () => openUploadPicker('folder', menu.path))
+            addItem('download-folder', t('panel.downloadFolder'), () => downloadTarget(menu.path))
             if (!locked) {
               addItem('new-session', t('panel.newSessionHere'), () => {
                 void createSessionInDir(menu.path)
@@ -6171,6 +6436,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               addTabItem('open-session', t('panel.openSession'), () => {
                 void createSessionInDir(parentDirOf(tab.path))
               }),
+              addTabItem('download', t('panel.download'), () => downloadTarget(tab.path)),
               addTabItem('reload', t('panel.reloadTab'), reloadTab),
               h('div', { key: 'sep-close', className: 'dsh-files-menu-sep' }),
               addTabItem('close', t('panel.closeTab'), () => {
@@ -6494,6 +6760,27 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }, [
           h('style', { key: 'styles' }, STYLES),
           header,
+          h('input', {
+            key: 'upload-files-input',
+            ref: fileUploadInputRef,
+            type: 'file',
+            multiple: true,
+            style: { display: 'none' },
+            onChange: handleUploadInputChange,
+          }),
+          h('input', {
+            key: 'upload-folder-input',
+            ref: (element) => {
+              folderUploadInputRef.current = element
+              if (element) element.webkitdirectory = true
+            },
+            type: 'file',
+            multiple: true,
+            webkitdirectory: '',
+            directory: '',
+            style: { display: 'none' },
+            onChange: handleUploadInputChange,
+          }),
           content,
           mobile && mobileSidebarOpen
             ? h('div', {

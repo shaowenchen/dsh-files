@@ -15,7 +15,9 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   remembered in browser storage, along with tree filter and scroll position,
   preview/editor scroll positions and view mode, collapsed sidebar, immersive
   layout, outline/chat heights, chat minimized state, and mapped chat Session.
-  Switching to another page and back restores them. Selecting another file or
+  The directory sidebar width is draggable within 220–560px (capped at 42% of
+  the panel), double-click resets it, and the width persists. Switching to another
+  page and back restores them. Selecting another file or
   workspace asks before discarding unsaved edits.
 - **Directory browsing** uses the existing workspace file tree. Open it with the folder toggle in a file preview header, or open the built-in Files page. Clicking a file in the tree opens it in the current pane.
 - **Session file editor** — the Session view tabs include a **Files** tab, and the right sidebar guide offers the same **File editor** page scoped to the current Session. Session-scoped editors omit the redundant internal title bar to maximize canvas height; fullscreen and mobile file-tree controls are floating buttons at the panel edge. The view reuses the tree, editor, previews, search, and file operations with the Session's working directory as the fixed root; the Workspace picker, Add workspace, and new-Session actions are hidden, so the directory cannot be switched. Tab, expanded-folder, and draft state is stored per Session; chat stays in the native Session view.

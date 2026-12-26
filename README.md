@@ -131,8 +131,8 @@ restores the same editor state.
 - **File editor page**: the left sidebar shows a **File editor** entry. It opens
   a standalone page with a workspace directory tree on the left and the editor or
   Markdown preview on the right. The workspace picker, **Add workspace** (folder
-  picker that registers the chosen directory), and refresh sit above the tree on
-  the left; hidden entries are listed like ordinary entries. The editor is
+  picker that registers the chosen directory) sit above the tree on the left;
+  hidden entries are listed like ordinary entries. The editor is
   independent of Sessions and remembers the last opened Workspace, expanded
   folders, open tabs, and active file, and confines writes to it. The directory
   sidebar width can be dragged between 220px and 560px (also capped at 42% of
@@ -152,8 +152,8 @@ restores the same editor state.
   closes after opening a file or tapping the backdrop. The editor uses a 16px
   font, hides line numbers, and focuses when Edit is selected; the editor area
   yields height to the on-screen keyboard through `visualViewport`. The toolbar
-  is one row with Preview/Edit, More, and Save; encoding, line endings, reload
-  encoding, and reload sit in the More menu. Inline chat starts minimized as a
+  is one row with Preview/Edit, More, and Save; encoding, line endings, decode,
+  and open-in-browser sit in the More menu. Inline chat starts minimized as a
   floating button on mobile, and entering fullscreen with an open file no longer
   opens the file tree automatically. The minimap is hidden, and the left header,
   touch targets, dialogs, and inputs are sized for phones. Immersive fullscreen
@@ -167,7 +167,7 @@ restores the same editor state.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.
-- **Tab actions**: right-click an open file tab for **Reload tab**, **Close tab**,
+- **Tab actions**: right-click an open file tab for **Close tab**,
   **Close other tabs**, **Close tabs to the right**, and **Close all tabs**;
   closing dirty tabs asks for confirmation.
 - **Quick open**: `Ctrl/Cmd+P` (or the search icon) lists workspace files and
@@ -177,8 +177,8 @@ restores the same editor state.
   whole words, regular expressions, include/exclude globs, ignored files, and
   replace-all with regex capture references.
 - **File management**: create files and folders, rename or delete files and
-  folders, copy/cut/paste entries, refresh the tree, and copy absolute or relative
-  paths from the right-click menu. Drag a file or folder onto another folder in
+  folders, copy/cut/paste entries, and copy absolute or relative paths from the
+  right-click menu. Drag a file or folder onto another folder in
   the tree to move it; moves use rename and fall back to copy-then-delete on
   filesystems that reject rename/hardlinks. Use the toolbar button or a context
   menu's **Open in file manager** action to open the active file's folder or the
@@ -210,7 +210,7 @@ restores the same editor state.
   LE/BE, or detected legacy encodings (for example GBK/GB18030, Big5, Shift JIS,
   EUC, Windows code pages); saving re-encodes with the detected encoding and the
   dominant CRLF/LF/CR line ending. The editor toolbar lets you choose the save
-  encoding and line ending, or reload the file with the selected encoding.
+  encoding and line ending, or decode the file again with the selected encoding.
 - **Recovery and delete**: unsaved editor drafts are kept in browser storage and
   restored after a reload; deleting moves files to the Linux Trash when
   available, closes clean tabs, and keeps dirty tabs so their text can still be
@@ -261,8 +261,8 @@ restores the same editor state.
   collapsed and expanded, with that state remembered), keeps the bottom chat
   entry visible, hides the panel header, and requests native browser fullscreen
   when available; exit with the floating button or `Esc`.
-- `.pdf` files open in an embedded PDF viewer in the editor area, with reload and
-  open-in-new-tab actions.
+- `.pdf` files open in an embedded PDF viewer in the editor area, with
+  open-in-new-tab action.
 - PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer with
   zoom-out, zoom-in, Fit to window, Actual size, and Ctrl/Cmd+wheel zoom controls,
   plus open-in-new-tab.

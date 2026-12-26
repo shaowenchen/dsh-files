@@ -189,7 +189,7 @@ import { go } from '@codemirror/lang-go'
         'panel.selectAll': '全选可见项',
         'panel.encoding': '编码',
         'panel.lineEnding': '换行符',
-        'panel.reopenWithEncoding': '以当前编码重新读取',
+        'panel.reopenWithEncoding': '按当前编码解析',
         'panel.moreTools': '更多',
         'panel.chatTitle': '对话',
         'panel.chatMinimize': '收起为悬浮图标',
@@ -365,7 +365,7 @@ import { go } from '@codemirror/lang-go'
         'panel.selectAll': 'Select all visible items',
         'panel.encoding': 'Encoding',
         'panel.lineEnding': 'Line ending',
-        'panel.reopenWithEncoding': 'Reload using this encoding',
+        'panel.reopenWithEncoding': 'Decode with encoding',
         'panel.moreTools': 'More',
         'panel.chatTitle': 'Chat',
         'panel.chatMinimize': 'Minimize to floating icon',
@@ -2070,12 +2070,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
           h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
           h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
-          h('button', {
-            key: 'reload',
-            type: 'button',
-            className: 'dsh-files-btn-ghost',
-            onClick: () => setNonce(value => value + 1),
-          }, t('reload')),
           h('a', {
             key: 'open',
             className: 'dsh-files-btn-ghost',
@@ -2180,12 +2174,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
           h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
           h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
-          h('button', {
-            key: 'reload',
-            type: 'button',
-            className: 'dsh-files-btn-ghost',
-            onClick: () => setNonce(value => value + 1),
-          }, t('reload')),
           status === 'ready'
             ? h('a', {
               key: 'open',
@@ -2303,15 +2291,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, '1:1'),
           ]),
           h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
-          h('button', {
-            key: 'reload',
-            type: 'button',
-            className: 'dsh-files-btn-ghost',
-            onClick: () => {
-              setZoom(1)
-              setNonce(value => value + 1)
-            },
-          }, t('reload')),
           h('a', {
             key: 'open',
             className: 'dsh-files-btn-ghost',
@@ -2948,15 +2927,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           className: 'dsh-files-btn-ghost',
           title: t('panel.reopenWithEncoding'),
           onClick: () => reopenWithEncoding(encoding),
-        }, '↻')
-        const reloadButton = standalone
-          ? h('button', {
-            key: 'reload',
-            type: 'button',
-            className: 'dsh-files-btn-ghost',
-            onClick: reloadFromDisk,
-          }, t('reload'))
-          : null
+        }, t('panel.reopenWithEncoding'))
         const browserFileUrl = useMemo(() => {
           if (absolutePath === '') return ''
           try {
@@ -2987,7 +2958,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               lineEndingSelect,
             ]),
             reopenEncodingButton,
-            reloadButton,
             openInBrowserLink,
           ])
           : null
@@ -3034,7 +3004,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               }, t('panel.moreTools')),
               mobileToolsMenu,
             ])
-            : [encodingSelect, lineEndingSelect, reopenEncodingButton, reloadButton, openInBrowserLink],
+            : [encodingSelect, lineEndingSelect, reopenEncodingButton, openInBrowserLink],
           h('button', {
             key: 'save',
             type: 'button',
@@ -4934,13 +4904,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           return () => window.removeEventListener('keydown', onKeyDown)
         }, [searchOpen])
 
-        const refreshTree = useCallback(() => {
-          treeGenRef.current += 1
-          setTree({})
-          setExpanded({})
-          if (workspaceId !== '') void loadDir('')
-        }, [workspaceId, loadDir])
-
         const refreshAfterChatTurn = useCallback(() => {
           fileIndexStaleRef.current = true
           const directories = Object.keys(treeRef.current)
@@ -6314,15 +6277,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   },
                 }, h(IconSession, { size: 15 })),
               h('button', {
-                key: 'refresh',
-                type: 'button',
-                className: 'dsh-files-icon-btn',
-                title: t('panel.refresh'),
-                'aria-label': t('panel.refresh'),
-                disabled: workspaceId === '',
-                onClick: refreshTree,
-              }, h(IconRefresh, { size: 15 })),
-              h('button', {
                 key: 'collapse-sidebar',
                 type: 'button',
                 className: 'dsh-files-icon-btn',
@@ -6877,9 +6831,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 void performPaste(menu.path)
               })
             }
-            addItem('refresh', t('panel.refreshDir'), () => {
-              void loadDir(menu.path)
-            })
             addItem('expand-recursive', t('panel.expandRecursive'), () => {
               void expandRecursive(menu.path)
             })
@@ -6947,16 +6898,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 onSelect()
               },
             }, label)
-            const reloadTab = () => {
-              if (activeTabKey !== tab.key) setActiveTabKey(tab.key)
-              const nextTabs = tabsRef.current.map(item => (
-                item.key === tab.key
-                  ? { ...item, reloadToken: (item.reloadToken || 0) + 1 }
-                  : item
-              ))
-              tabsRef.current = nextTabs
-              setTabs(nextTabs)
-            }
             tabMenuLayer = h('div', {
               key: 'tab-menu-layer',
               className: 'dsh-files-menu-layer',
@@ -6978,7 +6919,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               isBrowserViewablePath(tab.path)
                 ? addTabItem('open-browser', t('panel.openInBrowser'), () => openInBrowser(tab.path))
                 : null,
-              addTabItem('reload', t('panel.reloadTab'), reloadTab),
               h('div', { key: 'sep-close', className: 'dsh-files-menu-sep' }),
               addTabItem('close', t('panel.closeTab'), () => {
                 void closeTab(tab.key)

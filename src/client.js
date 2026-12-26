@@ -254,15 +254,9 @@ import { go } from '@codemirror/lang-go'
         'panel.copyFailed': '复制失败',
         'panel.openInTab': '新标签页打开',
         'panel.openInBrowser': '浏览器打开',
-        'panel.charCount': '字符',
         'panel.charCountTitle': '字符数',
-        'panel.charCountTotal': '总字符',
         'panel.charCountCjk': '中文',
         'panel.charCountLatin': '英文',
-        'panel.charCountCjkShort': '中',
-        'panel.charCountLatinShort': '英',
-        'panel.charCountDigits': '数字',
-        'panel.charCountOther': '其他',
         'panel.zoomIn': '放大',
         'panel.zoomOut': '缩小',
         'panel.zoomFit': '适应窗口',
@@ -444,15 +438,9 @@ import { go } from '@codemirror/lang-go'
         'panel.copyFailed': 'Copy failed',
         'panel.openInTab': 'Open in new tab',
         'panel.openInBrowser': 'Open in browser',
-        'panel.charCount': 'chars',
         'panel.charCountTitle': 'Character count',
-        'panel.charCountTotal': 'Total',
         'panel.charCountCjk': 'CJK',
         'panel.charCountLatin': 'EN',
-        'panel.charCountCjkShort': 'ZH',
-        'panel.charCountLatinShort': 'EN',
-        'panel.charCountDigits': 'Digits',
-        'panel.charCountOther': 'Other',
         'panel.zoomIn': 'Zoom in',
         'panel.zoomOut': 'Zoom out',
         'panel.zoomFit': 'Fit to window',
@@ -479,10 +467,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-spacer { flex: 1; }
 .dsh-files-status { color: var(--dsw-alias-label-secondary); font-size: 11.5px; white-space: nowrap; }
 .dsh-files-char-count { display: inline-flex; align-items: baseline; gap: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
-.dsh-files-char-count-mobile { display: none; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-char-count { font-size: 10px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-char-count-desktop { display: none; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-char-count-mobile { display: inline; }
 .dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
 .dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-icon-select-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: var(--dsw-radius-sm); color: var(--dsw-alias-label-secondary); }
@@ -3093,14 +3078,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const characterStats = useMemo(() => {
           let cjk = 0
           let latin = 0
-          let digits = 0
-          let other = 0
           for (const char of text) {
             const code = char.codePointAt(0)
             if (code < 0x80) {
               if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) latin += 1
-              else if (code >= 48 && code <= 57) digits += 1
-              else other += 1
             } else if (
               (code >= 0x3400 && code <= 0x4DBF)
               || (code >= 0x4E00 && code <= 0x9FFF)
@@ -3108,15 +3089,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               || (code >= 0x20000 && code <= 0x2FA1F)
             ) {
               cjk += 1
-            } else {
-              other += 1
             }
           }
-          return { total: cjk + latin + digits + other, cjk, latin, digits, other }
+          return { cjk, latin }
         }, [text])
-        const characterSummary = `${t('panel.charCountTotal')} ${characterStats.total} · ${t('panel.charCountCjk')} ${characterStats.cjk} · ${t('panel.charCountLatin')} ${characterStats.latin}`
-        const characterDetails = ` · ${t('panel.charCountDigits')} ${characterStats.digits} · ${t('panel.charCountOther')} ${characterStats.other}`
-        const characterCompact = `${characterStats.total} ${t('panel.charCountCjkShort')}${characterStats.cjk} ${t('panel.charCountLatinShort')}${characterStats.latin}`
+        const characterSummary = `${t('panel.charCountCjk')} ${characterStats.cjk} · ${t('panel.charCountLatin')} ${characterStats.latin}`
         const mobileToolsMenu = mobile && mobileToolsOpen
           ? h('div', { key: 'mobile-tools', className: 'dsh-files-mobile-tools', role: 'menu' }, [
             h('label', { key: 'encoding', className: 'dsh-files-mobile-tool-field' }, [
@@ -3160,14 +3137,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           h('span', {
             key: 'char-count',
             className: 'dsh-files-char-count',
-            title: `${t('panel.charCountTitle')}: ${characterSummary}${characterDetails}`,
-          }, [
-            h('span', { key: 'desktop', className: 'dsh-files-char-count-desktop' }, [
-              h('span', { key: 'main' }, characterSummary),
-              h('span', { key: 'extra' }, characterDetails),
-            ]),
-            h('span', { key: 'mobile', className: 'dsh-files-char-count-mobile' }, characterCompact),
-          ]),
+            title: `${t('panel.charCountTitle')}: ${characterSummary}`,
+          }, characterSummary),
           mobile
             ? h('div', {
               key: 'mobile-more',

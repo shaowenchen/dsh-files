@@ -165,8 +165,8 @@ restores the same editor state.
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
   buttons; `Ctrl/Cmd+S` saves the active file. Content edits are auto-saved once
   per second while the tab is dirty. The editor toolbar shows the current
-  character count and updates as the text changes, broken down into total,
-  Chinese, English, digits, and other characters. Left-button drag selection
+  character count and updates as the text changes, broken down into Chinese and
+  English character counts. Left-button drag selection
   works across characters and multiple lines in Edit, Markdown/plain preview,
   and chat output, using a consistent blue selection highlight. The desktop
   toolbar keeps encoding selection, decode-with-encoding, and open-in-browser as

@@ -259,9 +259,15 @@ restores the same editor state.
   when available; exit with the floating button or `Esc`.
 - `.pdf` files open in an embedded PDF viewer in the editor area, with reload and
   open-in-new-tab actions.
-- PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer.
+- PNG, JPEG, GIF, WebP, BMP, ICO, and SVG files open in an image viewer with
+  zoom-out, zoom-in, Fit to window, Actual size, and Ctrl/Cmd+wheel zoom controls,
+  plus open-in-new-tab.
 - Word, Excel, and PowerPoint files open in an embedded preview converted to PDF
   by the Host Office Kit.
+- Text, Markdown, and source files have an **Open in browser** action in the
+  editor toolbar (and mobile More menu); the same action is available for
+  browser-viewable files from the file and tab context menus. PDF, Office, and
+  image previews also keep their open-in-new-tab action.
 - **Save** writes the file back through the Host, guarded by the version that was
   read. A conflict offers reloading from disk or overwriting, and read-only
   Sessions or files outside the writable workspace show a read-only banner.

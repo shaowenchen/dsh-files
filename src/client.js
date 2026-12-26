@@ -78,6 +78,10 @@ import { go } from '@codemirror/lang-go'
       'vue', 'svelte', 'astro', 'gitignore',
     ]
 
+    function isBrowserViewablePath(filePath) {
+      return /\.(png|jpe?g|gif|webp|bmp|ico|svg|pdf|md|markdown|txt|text|log|json|jsonc|ya?ml|toml|ini|conf|cfg|env|js|mjs|cjs|jsx|ts|mts|cts|tsx|css|scss|less|html?|xml|py|rb|go|rs|java|c|h|cc|cpp|cxx|hpp|hh|cs|php|lua|sh|bash|zsh|fish|sql|vue|svelte|astro|gitignore|csv|tsv)$/i.test(filePath)
+    }
+
     const TRANSLATIONS = {
       zh: {
         title: '编辑器',
@@ -244,6 +248,11 @@ import { go } from '@codemirror/lang-go'
         'panel.movedAs': '已移动到',
         'panel.copyFailed': '复制失败',
         'panel.openInTab': '新标签页打开',
+        'panel.openInBrowser': '浏览器打开',
+        'panel.zoomIn': '放大',
+        'panel.zoomOut': '缩小',
+        'panel.zoomFit': '适应窗口',
+        'panel.zoomActual': '原始比例',
         'error.alreadyExists': '已存在同名文件或目录。',
         'error.unsupported': '暂不支持对目录或该类型文件执行此操作。',
         'error.samePath': '源路径和目标路径相同。',
@@ -415,6 +424,11 @@ import { go } from '@codemirror/lang-go'
         'panel.movedAs': 'Moved to',
         'panel.copyFailed': 'Copy failed',
         'panel.openInTab': 'Open in new tab',
+        'panel.openInBrowser': 'Open in browser',
+        'panel.zoomIn': 'Zoom in',
+        'panel.zoomOut': 'Zoom out',
+        'panel.zoomFit': 'Fit to window',
+        'panel.zoomActual': 'Actual size',
         'error.alreadyExists': 'A file or folder with that name already exists.',
         'error.unsupported': 'This operation is not supported for that folder or file type yet.',
         'error.samePath': 'The source and destination are the same file.',
@@ -525,6 +539,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-tree-row { height: 40px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-minimap { display: none; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-toolbar { flex-wrap: nowrap; gap: 6px; min-height: 48px; padding: 6px 8px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-image-viewer .dsh-files-toolbar { flex-wrap: wrap; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-image-viewer .dsh-files-status { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-toolbar .dsh-files-tab { min-height: 36px; padding: 6px 14px; font-size: 14px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-format-select { height: 40px; max-width: none; font-size: 16px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-save,
@@ -653,8 +669,13 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-pdf { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--dsw-alias-bg-layer-1); }
 .dsh-files-pdf-frame { flex: 1; width: 100%; min-height: 0; border: none; background: var(--dsw-alias-bg-base); }
 .dsh-files-image-viewer { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--dsw-alias-bg-layer-1); }
-.dsh-files-image-frame { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: auto; padding: 16px; box-sizing: border-box; }
+.dsh-files-image-frame { display: flex; flex: 1; align-items: flex-start; justify-content: flex-start; min-width: 0; min-height: 0; overflow: auto; padding: 16px; box-sizing: border-box; }
+.dsh-files-image-stage { display: flex; flex: none; margin: auto; }
 .dsh-files-image { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.dsh-files-image-zoom { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.dsh-files-image-zoom-btn { appearance: none; min-width: 26px; height: 26px; padding: 0 7px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
+.dsh-files-image-zoom-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-image-zoom-value { min-width: 44px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 a.dsh-files-btn-ghost { text-decoration: none; }
 .dsh-files-menu-layer { position: fixed; inset: 0; z-index: 1000; }
 .dsh-files-menu { position: fixed; display: flex; flex-direction: column; min-width: 184px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 4px; box-sizing: border-box; border: 0; border-radius: var(--dsw-radius-md); background: var(--dsw-menu-surface-fill, var(--dsw-alias-bg-layer-2)); backdrop-filter: var(--dsw-menu-backdrop-filter, none); -webkit-backdrop-filter: var(--dsw-menu-backdrop-filter, none); box-shadow: var(--dsw-elevation-prominent, 0 8px 24px rgba(0, 0, 0, .2)); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); }
@@ -2181,12 +2202,21 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
     function ImageViewer({ path, rootPath, reloadToken = 0, t }) {
       const [nonce, setNonce] = useState(0)
+      const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 })
+      const [fitScale, setFitScale] = useState(1)
+      const [zoom, setZoom] = useState(1)
+      const frameRef = useRef(null)
       const reloadTokenRef = useRef(reloadToken)
       useEffect(() => {
         if (reloadToken === reloadTokenRef.current) return
         reloadTokenRef.current = reloadToken
         setNonce(value => value + 1)
       }, [reloadToken])
+      useEffect(() => {
+        setNaturalSize({ width: 0, height: 0 })
+        setFitScale(1)
+        setZoom(1)
+      }, [path])
       const absolutePath = joinWorkspacePath(rootPath, path)
       const url = useMemo(() => {
         try {
@@ -2195,15 +2225,92 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           return `api/file?path=${encodeURIComponent(absolutePath)}&v=${nonce}`
         }
       }, [absolutePath, nonce])
+      const updateFitScale = useCallback(() => {
+        const frame = frameRef.current
+        if (!frame || naturalSize.width <= 0 || naturalSize.height <= 0) return
+        const style = window.getComputedStyle(frame)
+        const horizontalPadding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+        const verticalPadding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
+        const availableWidth = Math.max(1, frame.clientWidth - horizontalPadding)
+        const availableHeight = Math.max(1, frame.clientHeight - verticalPadding)
+        const next = Math.min(1, availableWidth / naturalSize.width, availableHeight / naturalSize.height)
+        setFitScale(Number.isFinite(next) && next > 0 ? next : 1)
+      }, [naturalSize.width, naturalSize.height])
+      useEffect(() => {
+        updateFitScale()
+        const frame = frameRef.current
+        if (!frame) return undefined
+        if (typeof ResizeObserver !== 'undefined') {
+          const observer = new ResizeObserver(updateFitScale)
+          observer.observe(frame)
+          return () => observer.disconnect()
+        }
+        if (typeof window === 'undefined') return undefined
+        window.addEventListener('resize', updateFitScale)
+        return () => window.removeEventListener('resize', updateFitScale)
+      }, [updateFitScale])
+      const clampZoom = value => Math.min(128, Math.max(0.1, value))
+      const zoomBy = factor => setZoom(previous => clampZoom(previous * factor))
+      const imageStyle = naturalSize.width > 0 && naturalSize.height > 0
+        ? {
+          width: `${naturalSize.width * fitScale * zoom}px`,
+          height: `${naturalSize.height * fitScale * zoom}px`,
+          maxWidth: 'none',
+          maxHeight: 'none',
+        }
+        : undefined
+      const onWheel = (event) => {
+        if (!event.ctrlKey && !event.metaKey) return
+        event.preventDefault()
+        zoomBy(event.deltaY < 0 ? 1.12 : 1 / 1.12)
+      }
       return h('div', { className: 'dsh-files-image-viewer' }, [
         h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
           h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
+          h('div', { key: 'zoom', className: 'dsh-files-image-zoom' }, [
+            h('button', {
+              key: 'out',
+              type: 'button',
+              className: 'dsh-files-image-zoom-btn',
+              title: t('panel.zoomOut'),
+              'aria-label': t('panel.zoomOut'),
+              onClick: () => zoomBy(1 / 1.25),
+            }, '−'),
+            h('span', { key: 'value', className: 'dsh-files-image-zoom-value' }, `${Math.max(1, Math.round(fitScale * zoom * 100))}%`),
+            h('button', {
+              key: 'in',
+              type: 'button',
+              className: 'dsh-files-image-zoom-btn',
+              title: t('panel.zoomIn'),
+              'aria-label': t('panel.zoomIn'),
+              onClick: () => zoomBy(1.25),
+            }, '+'),
+            h('button', {
+              key: 'fit',
+              type: 'button',
+              className: 'dsh-files-image-zoom-btn',
+              title: t('panel.zoomFit'),
+              'aria-label': t('panel.zoomFit'),
+              onClick: () => setZoom(1),
+            }, t('panel.zoomFit')),
+            h('button', {
+              key: 'actual',
+              type: 'button',
+              className: 'dsh-files-image-zoom-btn',
+              title: t('panel.zoomActual'),
+              'aria-label': t('panel.zoomActual'),
+              onClick: () => setZoom(clampZoom(1 / (fitScale || 1))),
+            }, '1:1'),
+          ]),
           h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
           h('button', {
             key: 'reload',
             type: 'button',
             className: 'dsh-files-btn-ghost',
-            onClick: () => setNonce(value => value + 1),
+            onClick: () => {
+              setZoom(1)
+              setNonce(value => value + 1)
+            },
           }, t('reload')),
           h('a', {
             key: 'open',
@@ -2213,13 +2320,29 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             rel: 'noreferrer',
           }, t('panel.openInTab')),
         ]),
-        h('div', { key: 'frame', className: 'dsh-files-image-frame' },
+        h('div', {
+          key: 'frame',
+          className: 'dsh-files-image-frame',
+          ref: frameRef,
+          onWheel,
+        }, h('div', { key: 'stage', className: 'dsh-files-image-stage' },
           h('img', {
             key: 'image',
             className: 'dsh-files-image',
             src: url,
             alt: baseNameOf(path),
-          })),
+            style: imageStyle,
+            draggable: false,
+            onLoad: (event) => {
+              const image = event.currentTarget
+              const width = image.naturalWidth || image.width
+              const height = image.naturalHeight || image.height
+              if (width > 0 && height > 0) {
+                setNaturalSize({ width, height })
+                setZoom(1)
+              }
+            },
+          }))),
       ])
     }
 
@@ -2834,6 +2957,25 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             onClick: reloadFromDisk,
           }, t('reload'))
           : null
+        const browserFileUrl = useMemo(() => {
+          if (absolutePath === '') return ''
+          try {
+            const params = new URLSearchParams({ path: absolutePath })
+            if (version !== null) params.set('v', String(version))
+            return new URL(`api/file?${params.toString()}`, document.baseURI).href
+          } catch {
+            return `api/file?path=${encodeURIComponent(absolutePath)}`
+          }
+        }, [absolutePath, version])
+        const openInBrowserLink = browserFileUrl !== ''
+          ? h('a', {
+            key: 'open-in-browser',
+            className: 'dsh-files-btn-ghost',
+            href: browserFileUrl,
+            target: '_blank',
+            rel: 'noreferrer',
+          }, t('panel.openInBrowser'))
+          : null
         const mobileToolsMenu = mobile && mobileToolsOpen
           ? h('div', { key: 'mobile-tools', className: 'dsh-files-mobile-tools', role: 'menu' }, [
             h('label', { key: 'encoding', className: 'dsh-files-mobile-tool-field' }, [
@@ -2846,6 +2988,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             ]),
             reopenEncodingButton,
             reloadButton,
+            openInBrowserLink,
           ])
           : null
         const toolbar = h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
@@ -2891,7 +3034,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               }, t('panel.moreTools')),
               mobileToolsMenu,
             ])
-            : [encodingSelect, lineEndingSelect, reopenEncodingButton, reloadButton],
+            : [encodingSelect, lineEndingSelect, reopenEncodingButton, reloadButton, openInBrowserLink],
           h('button', {
             key: 'save',
             type: 'button',
@@ -5166,6 +5309,24 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }
 
+        const openInBrowser = (relativePath) => {
+          if (relativePath === '' || rootPath === '') return
+          try {
+            const absolutePath = joinWorkspacePath(rootPath, relativePath)
+            const params = new URLSearchParams({ path: absolutePath, v: String(Date.now()) })
+            const anchor = document.createElement('a')
+            anchor.href = new URL(`api/file?${params.toString()}`, document.baseURI).href
+            anchor.target = '_blank'
+            anchor.rel = 'noopener noreferrer'
+            anchor.style.display = 'none'
+            document.body.appendChild(anchor)
+            anchor.click()
+            anchor.remove()
+          } catch (caught) {
+            setPanelError(errorMessage(t, caught))
+          }
+        }
+
         const openMenu = useCallback((event, targetPath, kind) => {
           event.preventDefault()
           event.stopPropagation()
@@ -6526,7 +6687,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 event.preventDefault()
                 event.stopPropagation()
                 const width = 220
-                const height = 300
+                const height = 330
                 const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
                 const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
                 setMenu(null)
@@ -6675,6 +6836,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               void openInFileManager(parentDirOf(menu.path))
             })
             addItem('download', t('panel.download'), () => downloadTarget(menu.path))
+            if (isBrowserViewablePath(menu.path)) {
+              addItem('open-browser', t('panel.openInBrowser'), () => openInBrowser(menu.path))
+            }
             if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
             addItem('copy', t('panel.copy'), () => setClipboard('copy', menu.path))
             addItem('cut', t('panel.cut'), () => setClipboard('cut', menu.path))
@@ -6805,6 +6969,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 void createSessionInDir(parentDirOf(tab.path))
               }),
               addTabItem('download', t('panel.download'), () => downloadTarget(tab.path)),
+              isBrowserViewablePath(tab.path)
+                ? addTabItem('open-browser', t('panel.openInBrowser'), () => openInBrowser(tab.path))
+                : null,
               addTabItem('reload', t('panel.reloadTab'), reloadTab),
               h('div', { key: 'sep-close', className: 'dsh-files-menu-sep' }),
               addTabItem('close', t('panel.closeTab'), () => {

@@ -196,10 +196,10 @@ restores the same editor state.
   exists for that folder, it is reused and opened instead of creating a duplicate;
   otherwise a Session is created with that folder as its working directory and
   attached to the currently opened Workspace. No new Workspace/session directory
-  is created. Subfolder titles are based on the path relative to the currently
-  opened Workspace: one level uses the name, two levels join with `/` (`a/b`), and
-  deeper paths omit the middle and join the first and last with `...` (`a/b/c/d`
-  becomes `a...d`); no numeric collision suffix is added.
+  is created. Every target directory uses its own directory name (basename) as
+  the Session title; the Workspace root uses the Workspace title or root basename.
+  Reuse excludes subagent and archived Sessions. No numeric collision suffix is
+  added.
 - **Open session**: the Session button above the tree targets the active file's
   parent folder, the clicked folder, or the Workspace root, creates or reuses the
   matching directory Session, and navigates to it. Each file tab's context menu

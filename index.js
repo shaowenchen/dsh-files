@@ -1791,15 +1791,27 @@ async function handleCreateSession(ctx, request) {
   const rootName = typeof workspace.title === 'string' && workspace.title.trim() !== ''
     ? workspace.title.trim()
     : basename(root)
-  const title = isRoot ? rootName : sessionTitleForDirectory(relativeDirectory, basename(root))
+  const title = isRoot ? rootName : basename(directory)
   let existingSession = null
   if (!fresh) {
     try {
       const listed = await ctx.sessionController.list({}, request.signal)
       const candidates = []
+      const archivedIds = new Set()
+      try {
+        const archived = ctx.workspaceRegistry.archivedSessionIds
+        if (Array.isArray(archived)) {
+          for (const sessionId of archived) {
+            if (typeof sessionId === 'string' && sessionId !== '') archivedIds.add(sessionId)
+          }
+        }
+      } catch {
+        // Archive membership is best effort; fresh sessions remain usable.
+      }
       for (const item of listed.items || []) {
         if (!item || typeof item.sessionId !== 'string' || item.sessionId === '') continue
         if (item.origin === 'subagent' || (typeof item.parentSessionId === 'string' && item.parentSessionId !== '')) continue
+        if (archivedIds.has(item.sessionId)) continue
         if (typeof item.cwd !== 'string' || item.cwd === '') continue
         let itemCwd
         try {

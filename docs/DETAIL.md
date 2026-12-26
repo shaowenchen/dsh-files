@@ -49,17 +49,17 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   title, the Host reuses and opens it instead of creating another one; otherwise
   it creates a session with that working directory, attaches it to the currently
   opened Workspace (without creating a new Workspace/session directory), renames
-  it, and the Client opens it. Subfolder titles are derived from the selected
-  directory relative to the currently opened Workspace: a single-level folder uses
-  its name, two levels join with `/` (`a/b`), and deeper paths omit the middle and
-  join the first and last with `...` (`a/b/c/d` becomes `a...d`). No numeric
+  it, and the Client opens it. Every target directory uses its own directory name
+  (basename) as the Session title; the Workspace root uses the Workspace title or
+  root basename. Reuse excludes subagent and archived Sessions. No numeric
   collision suffix is appended.
 - **Open session** — the Session button above the tree targets the active file's
   parent directory, the clicked folder, or the Workspace root, resolves the
   matching directory Session through `/api/dsh-files/session` (reusing or creating
   it), and navigates to that Session. Root Sessions use the current root directory
-  name as their title, and reuse candidates exclude subagent Sessions. A file
-  tab's context menu also offers **Open session** for that file's folder.
+  name as their title, and reuse candidates exclude subagent and archived
+  Sessions. A file tab's context menu also offers **Open session** for that
+  file's folder.
 - **Inline chat entry** — the plugin entry's file preview area has a bottom chat
   panel that embeds the native DSH `conversation.content` view and composer through
   the shared session provider, retaining the target directory Session with the

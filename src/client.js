@@ -181,6 +181,7 @@ import { go } from '@codemirror/lang-go'
         'panel.encoding': '编码',
         'panel.lineEnding': '换行符',
         'panel.reopenWithEncoding': '以当前编码重新读取',
+        'panel.moreTools': '更多',
         'panel.chatTitle': '对话',
         'panel.chatMinimize': '收起为悬浮图标',
         'panel.chatRestore': '展开对话',
@@ -348,6 +349,7 @@ import { go } from '@codemirror/lang-go'
         'panel.encoding': 'Encoding',
         'panel.lineEnding': 'Line ending',
         'panel.reopenWithEncoding': 'Reload using this encoding',
+        'panel.moreTools': 'More',
         'panel.chatTitle': 'Chat',
         'panel.chatMinimize': 'Minimize to floating icon',
         'panel.chatRestore': 'Open chat',
@@ -498,34 +500,69 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-immersive="true"] .dsh-files-tabs { padding-right: 42px; }
 .dsh-files-immersive-exit { position: absolute; top: 6px; right: 8px; z-index: 70; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
 .dsh-files-immersive-exit:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-files-panel[data-mobile="true"] { position: relative; }
+.dsh-files-panel[data-mobile="true"] { position: relative; padding-bottom: env(safe-area-inset-bottom, 0px); }
 .dsh-files-panel[data-mobile="true"] .dsh-files-left { position: absolute; top: 0; left: 0; bottom: 0; width: min(320px, 88vw); max-width: 88vw; height: 100%; z-index: 60; box-shadow: var(--dsw-elevation-panel); }
 .dsh-files-panel[data-mobile="true"]:not([data-mobile-sidebar-open="true"]) .dsh-files-left { display: none; }
 .dsh-files-mobile-backdrop { position: absolute; inset: 0; z-index: 55; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .38)); }
-.dsh-files-mobile-sidebar-fab { position: absolute; top: 8px; left: 8px; z-index: 50; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: 46px; padding: 0 8px; gap: 4px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-icon-btn { width: 32px; height: 32px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-left-meta .dsh-files-icon-btn { width: 28px; height: 28px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-tabs { height: 38px; }
-.dsh-files-panel[data-mobile="true"][data-immersive="true"] .dsh-files-tabs { padding-left: 44px; }
+.dsh-files-mobile-sidebar-fab { position: absolute; top: 6px; left: 6px; z-index: 50; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: 48px; padding: 0 8px; gap: 4px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-icon-btn { width: 36px; height: 36px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-left-meta .dsh-files-icon-btn { width: 32px; height: 32px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-tabs { height: 42px; }
+.dsh-files-panel[data-mobile="true"][data-immersive="true"] .dsh-files-tabs { padding-left: 52px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-tab-item { max-width: 170px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-tab-close { width: 26px; height: 26px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-tree-row { height: 36px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-tab-close { width: 30px; height: 30px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-tree-row { height: 40px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-minimap { display: none; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-toolbar { flex-wrap: wrap; row-gap: 6px; padding: 6px 8px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-toolbar .dsh-files-spacer { display: none; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-format-select { height: 26px; max-width: 88px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-toolbar { flex-wrap: nowrap; gap: 6px; min-height: 48px; padding: 6px 8px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-toolbar .dsh-files-tab { min-height: 36px; padding: 6px 14px; font-size: 14px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-format-select { height: 40px; max-width: none; font-size: 16px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-save,
-.dsh-files-panel[data-mobile="true"] .dsh-files-btn-ghost { height: 30px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-btn-ghost { height: 36px; font-size: 14px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-save { padding: 0 16px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-chat { padding: 8px; max-height: 55%; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-chat-fab { right: 12px; bottom: 12px; }
-.dsh-files-panel[data-mobile="true"] .dsh-files-chat-minimize { width: 28px; height: 28px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-chat-fab { right: 12px; bottom: 12px; width: 44px; height: 44px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-chat-minimize { width: 32px; height: 32px; }
+.dsh-files-panel[data-mobile="true"] button,
+.dsh-files-panel[data-mobile="true"] .dsh-files-tab,
+.dsh-files-panel[data-mobile="true"] .dsh-files-tree-row { touch-action: manipulation; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-scroller { font-size: 16px; line-height: 1.65; -webkit-text-size-adjust: 100%; overscroll-behavior: contain; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-gutters { display: none; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-content { padding: 8px 0 max(120px, 35vh); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-line { padding: 0 14px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-tooltip { font-size: 14px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-md { padding: 16px 16px 40px; font-size: 15px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-pre { padding: 12px 14px; font-size: 14px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-tree-filter,
+.dsh-files-panel[data-mobile="true"] .dsh-files-quickopen-input,
+.dsh-files-panel[data-mobile="true"] .dsh-files-search-field,
+.dsh-files-panel[data-mobile="true"] .dsh-files-dialog-input,
+.dsh-files-panel[data-mobile="true"] .dsh-files-chat-input,
+.dsh-files-panel[data-mobile="true"] .dsh-files-select-wrap select,
+.dsh-files-panel[data-mobile="true"] .dsh-files-panel-select { font-size: 16px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-tree-filter,
+.dsh-files-panel[data-mobile="true"] .dsh-files-search-field,
+.dsh-files-panel[data-mobile="true"] .dsh-files-dialog-input,
+.dsh-files-panel[data-mobile="true"] .dsh-files-select-wrap select,
+.dsh-files-panel[data-mobile="true"] .dsh-files-panel-select { height: 40px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-quickopen-layer { padding: 12px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-quickopen { max-height: calc(100dvh - 24px); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-search-dialog { max-height: calc(100dvh - 24px); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-menu-item { min-height: 40px; font-size: 14px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-dialog { width: min(360px, calc(100vw - 16px)); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-more { position: relative; flex: none; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-tools { position: absolute; top: calc(100% + 4px); right: 0; z-index: 90; display: flex; flex-direction: column; gap: 10px; width: 220px; max-width: calc(100vw - 24px); padding: 12px; box-sizing: border-box; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base)); box-shadow: var(--dsw-elevation-prominent, 0 8px 24px rgba(0, 0, 0, .2)); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-tool-field { display: flex; flex-direction: column; gap: 4px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-tool-label { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-tools select { width: 100%; max-width: none; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-tools .dsh-files-btn-ghost { width: 100%; justify-content: center; }
 .dsh-files-panel[data-locked="true"] { position: relative; }
 .dsh-files-panel[data-locked="true"] .dsh-files-tabs { padding-right: 42px; }
-.dsh-files-panel[data-locked="true"][data-mobile="true"] .dsh-files-tabs { padding-left: 44px; }
+.dsh-files-panel[data-locked="true"][data-mobile="true"] .dsh-files-tabs { padding-left: 52px; }
 .dsh-files-locked-fullscreen { position: absolute; top: 6px; right: 8px; z-index: 30; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
 .dsh-files-locked-fullscreen:hover { background: var(--dsw-alias-interactive-bg-hover); }
-.dsh-files-panel[data-mobile="true"] .dsh-files-locked-fullscreen { top: 5px; right: 6px; width: 32px; height: 32px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-locked-fullscreen { top: 4px; right: 6px; width: 36px; height: 36px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-immersive-exit { top: 4px; right: 6px; width: 36px; height: 36px; }
 .dsh-files-panel-header { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; height: 44px; padding: 0 12px; border-bottom: .5px solid var(--dsw-alias-border-l2); }
 .dsh-files-panel-heading { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dsw-alias-label-primary); }
 .dsh-files-panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
@@ -624,6 +661,8 @@ body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--d
 .dsh-files-save.dsh-files-btn-danger:hover:not(:disabled) { background: var(--dsw-alias-state-error-primary); opacity: .9; }
 .dsh-files-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .dsh-files-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
+.dsh-files-editor-area { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.dsh-files-preview-pane { position: absolute; inset: 0; z-index: 1; background: var(--dsw-alias-bg-base); }
 .dsh-files-minimap { position: relative; display: flex; flex-direction: column; flex: none; width: 72px; min-width: 56px; padding: 8px; box-sizing: border-box; overflow: hidden; border-left: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); cursor: pointer; user-select: none; touch-action: none; }
 .dsh-files-minimap:hover { background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-minimap:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
@@ -1776,6 +1815,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       revealHeadingLine,
       revealHeadingToken,
       onScrollElement,
+      handleRef,
     }) {
       const hostRef = useRef(null)
       const viewRef = useRef(null)
@@ -1891,6 +1931,52 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const view = viewRef.current
         if (view) view.requestMeasure()
       }, [visible])
+
+      useEffect(() => {
+        if (!handleRef) return undefined
+        handleRef.current = {
+          focus: () => {
+            const view = viewRef.current
+            if (!view) return
+            view.focus()
+            view.dispatch({
+              effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: 'nearest' }),
+            })
+          },
+          blur: () => {
+            const view = viewRef.current
+            if (view) view.contentDOM.blur()
+          },
+        }
+        return () => {
+          handleRef.current = null
+        }
+      }, [handleRef])
+
+      useEffect(() => {
+        if (typeof window === 'undefined' || !window.visualViewport) return undefined
+        const viewport = window.visualViewport
+        let frame = 0
+        const update = () => {
+          if (frame) cancelAnimationFrame(frame)
+          frame = requestAnimationFrame(() => {
+            frame = 0
+            const view = viewRef.current
+            if (!view || !view.hasFocus) return
+            view.requestMeasure()
+            view.dispatch({
+              effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: 'nearest' }),
+            })
+          })
+        }
+        viewport.addEventListener('resize', update)
+        viewport.addEventListener('scroll', update)
+        return () => {
+          if (frame) cancelAnimationFrame(frame)
+          viewport.removeEventListener('resize', update)
+          viewport.removeEventListener('scroll', update)
+        }
+      }, [])
 
       useEffect(() => {
         const view = viewRef.current
@@ -2132,6 +2218,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           renderer,
           standalone = false,
           includeStyles = true,
+          mobile = false,
           onDirtyChange,
           onQuickOpen,
           onProjectSearch,
@@ -2150,8 +2237,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         rendererRef.current = renderer
         const loaderRef = useRef(null)
         const forceReloadRef = useRef(false)
-        const textareaRef = useRef(null)
-        const editRequestedRef = useRef(false)
+        const editorFocusRef = useRef(null)
+        const mobileToolsRef = useRef(null)
         const draftTimerRef = useRef(null)
         const onDirtyChangeRef = useRef(onDirtyChange)
         onDirtyChangeRef.current = onDirtyChange
@@ -2179,6 +2266,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [writeReason, setWriteReason] = useState('')
         const [draftRecovered, setDraftRecovered] = useState(false)
         const [userEdited, setUserEdited] = useState(false)
+        const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
         const [editorScrollElement, setEditorScrollElement] = useState(null)
         const [previewScrollElement, setPreviewScrollElement] = useState(null)
         const versionRef = useRef(version)
@@ -2194,10 +2282,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setPreviewScrollElement(element)
           if (typeof scrollportRef === 'function') scrollportRef(element)
         }, [scrollportRef])
-        const bindTextarea = useCallback((element) => {
-          textareaRef.current = element
-          bindScroll(element)
-        }, [bindScroll])
 
         const scrollKey = fileScrollStorageKey(workspaceId, sessionId, path)
         const scrollStateRef = useRef(null)
@@ -2539,10 +2623,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }, [dirty])
 
         useEffect(() => {
-          if (mode !== 'edit' || !editRequestedRef.current) return
-          editRequestedRef.current = false
-          if (textareaRef.current) textareaRef.current.focus()
-        }, [mode])
+          if (!mobileToolsOpen) return undefined
+          const onPointerDown = (event) => {
+            if (mobileToolsRef.current && mobileToolsRef.current.contains(event.target)) return
+            setMobileToolsOpen(false)
+          }
+          document.addEventListener('pointerdown', onPointerDown, true)
+          return () => document.removeEventListener('pointerdown', onPointerDown, true)
+        }, [mobileToolsOpen])
 
         const reloadFromDisk = useCallback(async () => {
           if (dirtyRef.current && !(await askConfirm(t('confirmDiscard'), {
@@ -2692,6 +2780,58 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           ? ENCODING_CHOICES
           : [...ENCODING_CHOICES, { value: encoding, label: encodingDisplayName(encoding) }]
 
+        const encodingSelect = h('select', {
+          key: 'encoding-select',
+          className: 'dsh-files-format-select',
+          value: encoding,
+          title: t('panel.encoding'),
+          'aria-label': t('panel.encoding'),
+          onChange: event => setEncoding(event.target.value),
+        }, encodingOptions.map(choice => h('option', {
+          key: choice.value,
+          value: choice.value,
+        }, choice.label)))
+        const lineEndingSelect = h('select', {
+          key: 'line-ending-select',
+          className: 'dsh-files-format-select',
+          value: lineEnding,
+          title: t('panel.lineEnding'),
+          'aria-label': t('panel.lineEnding'),
+          onChange: event => setLineEnding(event.target.value),
+        }, [
+          h('option', { key: 'lf', value: '\n' }, 'LF'),
+          h('option', { key: 'crlf', value: '\r\n' }, 'CRLF'),
+          h('option', { key: 'cr', value: '\r' }, 'CR'),
+        ])
+        const reopenEncodingButton = h('button', {
+          key: 'reopen-encoding',
+          type: 'button',
+          className: 'dsh-files-btn-ghost',
+          title: t('panel.reopenWithEncoding'),
+          onClick: () => reopenWithEncoding(encoding),
+        }, '↻')
+        const reloadButton = standalone
+          ? h('button', {
+            key: 'reload',
+            type: 'button',
+            className: 'dsh-files-btn-ghost',
+            onClick: reloadFromDisk,
+          }, t('reload'))
+          : null
+        const mobileToolsMenu = mobile && mobileToolsOpen
+          ? h('div', { key: 'mobile-tools', className: 'dsh-files-mobile-tools', role: 'menu' }, [
+            h('label', { key: 'encoding', className: 'dsh-files-mobile-tool-field' }, [
+              h('span', { key: 'label', className: 'dsh-files-mobile-tool-label' }, t('panel.encoding')),
+              encodingSelect,
+            ]),
+            h('label', { key: 'line-ending', className: 'dsh-files-mobile-tool-field' }, [
+              h('span', { key: 'label', className: 'dsh-files-mobile-tool-label' }, t('panel.lineEnding')),
+              lineEndingSelect,
+            ]),
+            reopenEncodingButton,
+            reloadButton,
+          ])
+          : null
         const toolbar = h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
           h('div', { key: 'modes', className: 'dsh-files-group', role: 'group', 'aria-label': t('mode') }, [
             h('button', {
@@ -2699,7 +2839,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               type: 'button',
               className: 'dsh-files-tab',
               'aria-pressed': mode === 'preview',
-              onClick: () => setMode('preview'),
+              onClick: () => {
+                setMobileToolsOpen(false)
+                setMode('preview')
+                editorFocusRef.current?.blur?.()
+              },
             }, t('preview')),
             h('button', {
               key: 'edit',
@@ -2707,56 +2851,40 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               className: 'dsh-files-tab',
               'aria-pressed': mode === 'edit',
               onClick: () => {
-                editRequestedRef.current = true
+                setMobileToolsOpen(false)
                 setMode('edit')
+                editorFocusRef.current?.focus?.()
               },
             }, t('edit')),
           ]),
           h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
-          h('select', {
-            key: 'encoding-select',
-            className: 'dsh-files-format-select',
-            value: encoding,
-            title: t('panel.encoding'),
-            'aria-label': t('panel.encoding'),
-            onChange: event => setEncoding(event.target.value),
-          }, encodingOptions.map(choice => h('option', {
-            key: choice.value,
-            value: choice.value,
-          }, choice.label))),
-          h('select', {
-            key: 'line-ending-select',
-            className: 'dsh-files-format-select',
-            value: lineEnding,
-            title: t('panel.lineEnding'),
-            'aria-label': t('panel.lineEnding'),
-            onChange: event => setLineEnding(event.target.value),
-          }, [
-            h('option', { key: 'lf', value: '\n' }, 'LF'),
-            h('option', { key: 'crlf', value: '\r\n' }, 'CRLF'),
-            h('option', { key: 'cr', value: '\r' }, 'CR'),
-          ]),
-          h('button', {
-            key: 'reopen-encoding',
-            type: 'button',
-            className: 'dsh-files-btn-ghost',
-            title: t('panel.reopenWithEncoding'),
-            onClick: () => reopenWithEncoding(encoding),
-          }, '↻'),
-          standalone
-            ? h('button', {
-              key: 'reload',
-              type: 'button',
-              className: 'dsh-files-btn-ghost',
-              onClick: reloadFromDisk,
-            }, t('reload'))
-            : null,
+          mobile
+            ? h('div', {
+              key: 'mobile-more',
+              className: 'dsh-files-mobile-more',
+              ref: mobileToolsRef,
+            }, [
+              h('button', {
+                key: 'mobile-more-toggle',
+                type: 'button',
+                className: 'dsh-files-btn-ghost',
+                'aria-expanded': mobileToolsOpen ? 'true' : 'false',
+                'aria-label': t('panel.moreTools'),
+                title: t('panel.moreTools'),
+                onClick: () => setMobileToolsOpen(value => !value),
+              }, t('panel.moreTools')),
+              mobileToolsMenu,
+            ])
+            : [encodingSelect, lineEndingSelect, reopenEncodingButton, reloadButton],
           h('button', {
             key: 'save',
             type: 'button',
             className: 'dsh-files-save',
             disabled: saving || !dirty || version === null || !writable,
-            onClick: () => save(),
+            onClick: () => {
+              setMobileToolsOpen(false)
+              void save()
+            },
           }, saving ? t('saving') : t('save')),
         ])
 
@@ -2835,7 +2963,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const editorPane = h('div', {
             key: 'editor-pane',
             className: 'dsh-files-pane',
-            style: { display: mode === 'edit' ? 'flex' : 'none' },
           }, h(CodeEditor, {
             value: text,
             path,
@@ -2853,17 +2980,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             revealHeadingLine: headingTarget && headingTarget.path === path ? headingTarget.line : 0,
             revealHeadingToken: headingTarget && headingTarget.path === path ? headingTarget.token : 0,
             onScrollElement: setEditorScrollElement,
+            handleRef: editorFocusRef,
           }))
           const previewPane = mode === 'edit'
             ? null
             : markdown !== null
-              ? h('div', { key: 'md-pane', className: 'dsh-files-pane' },
+              ? h('div', { key: 'md-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('div', { className: 'dsh-files-md', ref: bindScroll }, markdown))
-              : h('div', { key: 'pre-pane', className: 'dsh-files-pane' },
+              : h('div', { key: 'pre-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('pre', { className: 'dsh-files-pre', ref: bindScroll }, text))
           body = h('div', { className: 'dsh-files-body' }, [
-            editorPane,
-            previewPane,
+            h('div', { key: 'editor-area', className: 'dsh-files-editor-area' }, [
+              editorPane,
+              previewPane,
+            ]),
             h(Minimap, {
               key: 'minimap',
               text,
@@ -3027,6 +3157,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       onTurnComplete,
       renderFactorySlot,
       SessionProvider,
+      mobile = false,
     }) {
       const [input, setInput] = useState('')
       const [sending, setSending] = useState(false)
@@ -3049,12 +3180,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           return null
         }
       })
+      const chatMinimizedKey = mobile === true
+        ? `${CHAT_MINIMIZED_STORAGE_KEY}.mobile`
+        : CHAT_MINIMIZED_STORAGE_KEY
       const [minimized, setMinimized] = useState(() => {
         try {
-          if (typeof window === 'undefined') return false
-          return window.localStorage.getItem(CHAT_MINIMIZED_STORAGE_KEY) === 'true'
+          if (typeof window === 'undefined') return mobile === true
+          const raw = window.localStorage.getItem(chatMinimizedKey)
+          if (raw === null) return mobile === true
+          return raw === 'true'
         } catch {
-          return false
+          return mobile === true
         }
       })
 
@@ -3072,12 +3208,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       useEffect(() => {
         try {
           if (typeof window !== 'undefined') {
-            window.localStorage.setItem(CHAT_MINIMIZED_STORAGE_KEY, minimized ? 'true' : 'false')
+            window.localStorage.setItem(chatMinimizedKey, minimized ? 'true' : 'false')
           }
         } catch {
           // Storage may be unavailable; the state still applies for this mount.
         }
-      }, [minimized])
+      }, [minimized, chatMinimizedKey])
 
       useEffect(() => {
         setInput('')
@@ -3638,7 +3774,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
     }
 
     function chatSessionsStorageKey() {
-      return 'dsh.files.chatSessions.v4'
+      return 'dsh.files.chatSessions.v5'
     }
 
     function loadStoredChatSessions() {
@@ -4011,6 +4147,51 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (!mobile || workspaceId === '' || tabsWorkspaceId !== workspaceId) return
           if (tabs.length === 0) setMobileSidebarOpen(true)
         }, [mobile, workspaceId, tabsWorkspaceId, tabs.length])
+        useEffect(() => {
+          if (!mobile || typeof window === 'undefined') return undefined
+          const viewport = window.visualViewport
+          if (!viewport) return undefined
+          let frame = 0
+          const update = () => {
+            if (frame) cancelAnimationFrame(frame)
+            frame = requestAnimationFrame(() => {
+              frame = 0
+              const panel = panelRef.current
+              if (!panel) return
+              const active = document.activeElement
+              const editing = Boolean(
+                active
+                && panel.contains(active)
+                && (active.isContentEditable || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')
+              )
+              if (!editing) {
+                if (panel.style.height !== '') panel.style.height = ''
+                return
+              }
+              const rect = panel.getBoundingClientRect()
+              const parent = panel.parentElement
+              const parentHeight = parent ? parent.getBoundingClientRect().height : 0
+              const visibleBottom = (viewport.offsetTop || 0) + viewport.height
+              const available = Math.max(220, Math.floor(visibleBottom - rect.top))
+              const maxHeight = parentHeight > 0 ? Math.floor(parentHeight) : available
+              if (available >= maxHeight - 1) {
+                if (panel.style.height !== '') panel.style.height = ''
+              } else {
+                panel.style.height = `${available}px`
+              }
+            })
+          }
+          viewport.addEventListener('resize', update)
+          viewport.addEventListener('scroll', update)
+          update()
+          return () => {
+            if (frame) cancelAnimationFrame(frame)
+            viewport.removeEventListener('resize', update)
+            viewport.removeEventListener('scroll', update)
+            const panel = panelRef.current
+            if (panel) panel.style.height = ''
+          }
+        }, [mobile])
         const toggleImmersive = useCallback(async () => {
           const panel = panelRef.current
           if (immersive) {
@@ -4029,7 +4210,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             return
           }
           setImmersive(true)
-          if (mobile) setMobileSidebarOpen(true)
+          if (mobile && tabs.length === 0) setMobileSidebarOpen(true)
           if (
             typeof document !== 'undefined'
             && panel
@@ -4042,7 +4223,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               // Keep the in-panel immersive layout when native fullscreen is unavailable.
             }
           }
-        }, [immersive, mobile])
+        }, [immersive, mobile, tabs.length])
         useEffect(() => {
           if (typeof document === 'undefined') return undefined
           const onFullscreenChange = () => {
@@ -6225,6 +6406,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 externalToken: tab.externalToken || 0,
                 reloadToken: tab.reloadToken || 0,
                 active,
+                mobile,
               }))
           })
           preview = h('div', { className: 'dsh-files-editor-stack' }, [
@@ -6249,6 +6431,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             onTurnComplete: refreshAfterChatTurn,
             renderFactorySlot,
             SessionProvider,
+            mobile,
           }),
         ])
         }, [
@@ -6275,6 +6458,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           headingTarget,
           setTabDirty,
           closeTab,
+          mobile,
         ])
 
         const content = h('div', { key: 'content', className: 'dsh-files-panel-body' }, [

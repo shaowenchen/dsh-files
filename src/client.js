@@ -256,6 +256,13 @@ import { go } from '@codemirror/lang-go'
         'panel.openInBrowser': '浏览器打开',
         'panel.charCount': '字符',
         'panel.charCountTitle': '字符数',
+        'panel.charCountTotal': '总字符',
+        'panel.charCountCjk': '中文',
+        'panel.charCountLatin': '英文',
+        'panel.charCountCjkShort': '中',
+        'panel.charCountLatinShort': '英',
+        'panel.charCountDigits': '数字',
+        'panel.charCountOther': '其他',
         'panel.zoomIn': '放大',
         'panel.zoomOut': '缩小',
         'panel.zoomFit': '适应窗口',
@@ -439,6 +446,13 @@ import { go } from '@codemirror/lang-go'
         'panel.openInBrowser': 'Open in browser',
         'panel.charCount': 'chars',
         'panel.charCountTitle': 'Character count',
+        'panel.charCountTotal': 'Total',
+        'panel.charCountCjk': 'CJK',
+        'panel.charCountLatin': 'EN',
+        'panel.charCountCjkShort': 'ZH',
+        'panel.charCountLatinShort': 'EN',
+        'panel.charCountDigits': 'Digits',
+        'panel.charCountOther': 'Other',
         'panel.zoomIn': 'Zoom in',
         'panel.zoomOut': 'Zoom out',
         'panel.zoomFit': 'Fit to window',
@@ -455,7 +469,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-root { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden; outline: none; color: var(--dsw-alias-label-primary); background: transparent; font-family: var(--dsw-font-family, inherit); }
 .dsh-files-root { -webkit-user-select: text; user-select: text; }
 .dsh-files-panel { -webkit-user-select: text; user-select: text; }
-.dsh-files-root ::selection { background: rgba(76, 110, 245, .3); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent); color: inherit; }
+.dsh-files-root ::selection, .dsh-files-panel ::selection { background: rgba(59, 130, 246, .35); background: var(--dsw-alias-bg-document-selection, rgba(59, 130, 246, .35)); color: inherit; }
 .dsh-files-pre, .dsh-files-md, .dsh-files-cm .cm-content, .dsh-files-chat-compact-body, .dsh-files-chat-ticker, .dsh-files-chat-tab-pane { -webkit-user-select: text; user-select: text; }
 .dsh-files-toolbar { display: flex; align-items: center; gap: 8px; flex: none; min-height: 38px; padding: 6px 10px; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
 .dsh-files-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); }
@@ -464,7 +478,11 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-tab[aria-pressed="true"] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); box-shadow: 0 0 0 .5px var(--dsw-alias-border-l1); }
 .dsh-files-spacer { flex: 1; }
 .dsh-files-status { color: var(--dsw-alias-label-secondary); font-size: 11.5px; white-space: nowrap; }
-.dsh-files-char-count { flex: none; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dsh-files-char-count { display: inline-flex; align-items: baseline; gap: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.dsh-files-char-count-mobile { display: none; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-char-count { font-size: 10px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-char-count-desktop { display: none; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-char-count-mobile { display: inline; }
 .dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
 .dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-chat { position: relative; flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; box-sizing: border-box; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
@@ -764,7 +782,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-gutterElement { padding: 0 8px 0 12px; }
 .dsh-files-cm .cm-activeLineGutter { background: transparent; color: var(--dsw-alias-label-secondary); }
 .dsh-files-cm .cm-activeLine { background: var(--dsw-alias-bg-layer-1); }
-.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background: rgba(76, 110, 245, .28); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent); }
+.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background-color: rgba(59, 130, 246, .35) !important; background-color: var(--dsw-alias-bg-document-selection, rgba(59, 130, 246, .35)) !important; }
 .dsh-files-cm .cm-cursor, .dsh-files-cm .cm-dropCursor { border-left-color: var(--dsw-alias-label-primary); }
 .dsh-files-cm .cm-panels { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
 .dsh-files-cm .cm-search { font-size: 12px; padding: 5px 8px; }
@@ -2992,11 +3010,33 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             rel: 'noreferrer',
           }, t('panel.openInBrowser'))
           : null
-        const characterCount = useMemo(() => {
-          let count = 0
-          for (const _ of text) count += 1
-          return count
+        const characterStats = useMemo(() => {
+          let cjk = 0
+          let latin = 0
+          let digits = 0
+          let other = 0
+          for (const char of text) {
+            const code = char.codePointAt(0)
+            if (code < 0x80) {
+              if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) latin += 1
+              else if (code >= 48 && code <= 57) digits += 1
+              else other += 1
+            } else if (
+              (code >= 0x3400 && code <= 0x4DBF)
+              || (code >= 0x4E00 && code <= 0x9FFF)
+              || (code >= 0xF900 && code <= 0xFAFF)
+              || (code >= 0x20000 && code <= 0x2FA1F)
+            ) {
+              cjk += 1
+            } else {
+              other += 1
+            }
+          }
+          return { total: cjk + latin + digits + other, cjk, latin, digits, other }
         }, [text])
+        const characterSummary = `${t('panel.charCountTotal')} ${characterStats.total} · ${t('panel.charCountCjk')} ${characterStats.cjk} · ${t('panel.charCountLatin')} ${characterStats.latin}`
+        const characterDetails = ` · ${t('panel.charCountDigits')} ${characterStats.digits} · ${t('panel.charCountOther')} ${characterStats.other}`
+        const characterCompact = `${characterStats.total} ${t('panel.charCountCjkShort')}${characterStats.cjk} ${t('panel.charCountLatinShort')}${characterStats.latin}`
         const mobileToolsMenu = mobile && mobileToolsOpen
           ? h('div', { key: 'mobile-tools', className: 'dsh-files-mobile-tools', role: 'menu' }, [
             h('label', { key: 'encoding', className: 'dsh-files-mobile-tool-field' }, [
@@ -3040,8 +3080,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           h('span', {
             key: 'char-count',
             className: 'dsh-files-char-count',
-            title: t('panel.charCountTitle'),
-          }, `${characterCount} ${t('panel.charCount')}`),
+            title: `${t('panel.charCountTitle')}: ${characterSummary}${characterDetails}`,
+          }, [
+            h('span', { key: 'desktop', className: 'dsh-files-char-count-desktop' }, [
+              h('span', { key: 'main' }, characterSummary),
+              h('span', { key: 'extra' }, characterDetails),
+            ]),
+            h('span', { key: 'mobile', className: 'dsh-files-char-count-mobile' }, characterCompact),
+          ]),
           mobile
             ? h('div', {
               key: 'mobile-more',

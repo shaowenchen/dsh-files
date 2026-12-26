@@ -504,6 +504,12 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-chat { padding: 8px; max-height: 55%; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-chat-fab { right: 12px; bottom: 12px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-chat-minimize { width: 28px; height: 28px; }
+.dsh-files-panel[data-locked="true"] { position: relative; }
+.dsh-files-panel[data-locked="true"] .dsh-files-tabs { padding-right: 42px; }
+.dsh-files-panel[data-locked="true"][data-mobile="true"] .dsh-files-tabs { padding-left: 44px; }
+.dsh-files-locked-fullscreen { position: absolute; top: 6px; right: 8px; z-index: 30; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
+.dsh-files-locked-fullscreen:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-locked-fullscreen { top: 5px; right: 6px; width: 32px; height: 32px; }
 .dsh-files-panel-header { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; height: 44px; padding: 0 12px; border-bottom: .5px solid var(--dsw-alias-border-l2); }
 .dsh-files-panel-heading { display: flex; align-items: center; gap: 8px; flex: none; color: var(--dsw-alias-label-primary); }
 .dsh-files-panel-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
@@ -5479,7 +5485,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         ])
 
         const sessionTargetDir = activePath !== '' ? parentDirOf(activePath) : chatDir
-        const header = h('header', { key: 'header', className: 'dsh-files-panel-header' }, [
+        const header = locked ? null : h('header', { key: 'header', className: 'dsh-files-panel-header' }, [
           mobile
             ? h('button', {
               key: 'mobile-sidebar',
@@ -6480,6 +6486,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             : 'dsh-files-panel',
           'data-dsh-files-panel': true,
           'data-immersive': immersive ? 'true' : undefined,
+          'data-locked': locked ? 'true' : undefined,
           'data-mobile': mobile ? 'true' : undefined,
           'data-mobile-sidebar-open': mobile && mobileSidebarOpen ? 'true' : undefined,
           'data-conversation-composer-overlay': locked && composerOverlay ? '' : undefined,
@@ -6495,7 +6502,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               onClick: () => setMobileSidebarOpen(false),
             })
             : null,
-          immersive && mobile && !mobileSidebarOpen
+          (immersive || locked) && mobile && !mobileSidebarOpen
             ? h('button', {
               key: 'mobile-sidebar-fab',
               type: 'button',
@@ -6504,6 +6511,18 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'aria-label': t('panel.expandSidebar'),
               onClick: () => setMobileSidebarOpen(true),
             }, h(IconFolder, { size: 16 }))
+            : null,
+          locked && !immersive && activeTab
+            ? h('button', {
+              key: 'locked-fullscreen',
+              type: 'button',
+              className: 'dsh-files-locked-fullscreen',
+              title: t('panel.fullscreen'),
+              'aria-label': t('panel.fullscreen'),
+              onClick: () => {
+                void toggleImmersive()
+              },
+            }, h(IconFullscreen, { size: 15 }))
             : null,
           immersive
             ? h('button', {
@@ -6640,6 +6659,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             composerOverlay: props.composerOverlay === true,
           })
         }
+        function SessionConversationFilesTab(props) {
+          return h(SessionFilesTab, { ...props, composerOverlay: true })
+        }
         ctx.inject(['sidebarRightTabs'], (scope) => {
           scope.effect(() => scope.sidebarRightTabs.register({
             id: SESSION_TAB_ID,
@@ -6664,4 +6686,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             key: SESSION_TAB_ID,
           }, SessionFilesTabTitle)), 'dsh-files: session tab title')
         })
+        ctx.effect(() => ctx.slots.inject('conversation.view', () => ctx.slots.register({
+          name: 'conversation.view',
+          id: SESSION_TAB_ID,
+          order: 20,
+          label: () => t('panel.sessionViewTitle'),
+          locale: NS,
+        }, SessionConversationFilesTab)), 'dsh-files: session view tab')
     }

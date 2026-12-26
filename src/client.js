@@ -60,6 +60,7 @@ import { go } from '@codemirror/lang-go'
     const CHAT_HEIGHT_STORAGE_KEY = 'dsh.files.chatHeight'
     const CHAT_MINIMIZED_STORAGE_KEY = 'dsh.files.chatMinimized'
     const OUTLINE_HEIGHT_STORAGE_KEY = 'dsh.files.outlineHeight'
+    const OUTLINE_COLLAPSED_STORAGE_KEY = 'dsh.files.outlineCollapsed'
     const SIDEBAR_COLLAPSED_STORAGE_KEY = 'dsh.files.sidebarCollapsed'
     const SIDEBAR_WIDTH_STORAGE_KEY = 'dsh.files.sidebarWidth'
     const SIDEBAR_WIDTH_MOBILE_STORAGE_KEY = 'dsh.files.sidebarWidth.mobile'
@@ -208,6 +209,8 @@ import { go } from '@codemirror/lang-go'
         'panel.expandSidebar': '展开侧边栏',
         'panel.resizeSidebar': '调整文件树宽度',
         'panel.outlineResize': '调整大纲高度',
+        'panel.collapseOutline': '折叠标题大纲',
+        'panel.expandOutline': '展开标题大纲',
         'panel.openSession': '打开会话',
         'panel.uploadFiles': '上传文件',
         'panel.uploadFolder': '上传文件夹',
@@ -377,6 +380,8 @@ import { go } from '@codemirror/lang-go'
         'panel.expandSidebar': 'Expand sidebar',
         'panel.resizeSidebar': 'Resize file tree',
         'panel.outlineResize': 'Resize outline',
+        'panel.collapseOutline': 'Collapse outline',
+        'panel.expandOutline': 'Expand outline',
         'panel.openSession': 'Open session',
         'panel.uploadFiles': 'Upload files',
         'panel.uploadFolder': 'Upload folder',
@@ -440,8 +445,6 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-chat-fab { position: absolute; right: 16px; bottom: 16px; z-index: 20; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: 50%; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
 .dsh-files-chat-fab:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-files-chat-fab-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
-.dsh-files-panel[data-immersive="true"] .dsh-files-chat,
-.dsh-files-panel[data-immersive="true"] .dsh-files-chat-fab { display: none; }
 .dsh-files-chat-native { display: flex; flex: 1; width: 100%; min-width: 0; min-height: 0; }
 .dsh-files-chat-native > * { flex: 1; min-width: 0; min-height: 0; }
 .dsh-files-chat-title { flex: none; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
@@ -619,6 +622,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-outline-resizer:focus-visible { outline: none; }
 .dsh-files-outline-head { display: flex; align-items: center; gap: 6px; flex: none; padding: 8px 12px 4px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
 .dsh-files-outline-mark { color: var(--dsw-alias-label-tertiary); font-weight: 600; }
+.dsh-files-outline-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; margin-left: auto; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-tertiary); cursor: pointer; }
+.dsh-files-outline-toggle:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-outline-list { flex: 1; min-height: 0; overflow: auto; padding: 0 4px 6px; scrollbar-width: thin; }
 .dsh-files-outline-item { display: flex; align-items: center; width: 100%; min-width: 0; box-sizing: border-box; height: 26px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; text-align: left; cursor: pointer; }
 .dsh-files-outline-item:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
@@ -4038,6 +4043,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             return null
           }
         })
+        const [outlineCollapsed, setOutlineCollapsed] = useState(() => {
+          try {
+            if (typeof window === 'undefined') return false
+            return window.localStorage.getItem(OUTLINE_COLLAPSED_STORAGE_KEY) === 'true'
+          } catch {
+            return false
+          }
+        })
         const [headingTarget, setHeadingTarget] = useState(null)
         const [immersive, setImmersive] = useState(() => {
           if (locked) return false
@@ -4146,6 +4159,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             // Storage may be unavailable; the height still applies for this mount.
           }
         }, [outlineHeight])
+        useEffect(() => {
+          try {
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(OUTLINE_COLLAPSED_STORAGE_KEY, outlineCollapsed ? 'true' : 'false')
+            }
+          } catch {
+            // Storage may be unavailable; the state still applies for this mount.
+          }
+        }, [outlineCollapsed])
         useEffect(() => {
           try {
             if (typeof window !== 'undefined') {
@@ -6323,43 +6345,62 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             key: 'outline',
             className: 'dsh-files-outline',
             ref: outlinePanelRef,
-            'data-resized': outlineHeight !== null ? 'true' : undefined,
+            'data-resized': !outlineCollapsed && outlineHeight !== null ? 'true' : undefined,
+            'data-collapsed': outlineCollapsed ? 'true' : undefined,
             'aria-label': t('panel.outline'),
-            style: outlineHeight !== null
+            style: !outlineCollapsed && outlineHeight !== null
               ? { height: `${outlineHeight}px`, maxHeight: '80%' }
               : undefined,
           }, [
-            h('div', {
-              key: 'resizer',
-              className: 'dsh-files-outline-resizer',
-              role: 'separator',
-              'aria-orientation': 'horizontal',
-              'aria-label': t('panel.outlineResize'),
-              'aria-valuemin': 80,
-              'aria-valuemax': Math.round(maxOutlineHeight()),
-              'aria-valuenow': outlineHeight !== null ? Math.round(outlineHeight) : undefined,
-              tabIndex: 0,
-              title: t('panel.outlineResize'),
-              onPointerDown: onOutlineResizeStart,
-              onPointerMove: onOutlineResizeMove,
-              onPointerUp: onOutlineResizeEnd,
-              onPointerCancel: onOutlineResizeEnd,
-              onKeyDown: onOutlineResizeKeyDown,
-            }),
+            !outlineCollapsed
+              ? h('div', {
+                key: 'resizer',
+                className: 'dsh-files-outline-resizer',
+                role: 'separator',
+                'aria-orientation': 'horizontal',
+                'aria-label': t('panel.outlineResize'),
+                'aria-valuemin': 80,
+                'aria-valuemax': Math.round(maxOutlineHeight()),
+                'aria-valuenow': outlineHeight !== null ? Math.round(outlineHeight) : undefined,
+                tabIndex: 0,
+                title: t('panel.outlineResize'),
+                onPointerDown: onOutlineResizeStart,
+                onPointerMove: onOutlineResizeMove,
+                onPointerUp: onOutlineResizeEnd,
+                onPointerCancel: onOutlineResizeEnd,
+                onKeyDown: onOutlineResizeKeyDown,
+              })
+              : null,
             h('div', { key: 'head', className: 'dsh-files-outline-head' }, [
               h('span', { key: 'mark', className: 'dsh-files-outline-mark' }, '#'),
               h('span', { key: 'label' }, t('panel.outline')),
+              h('button', {
+                key: 'toggle',
+                type: 'button',
+                className: 'dsh-files-outline-toggle',
+                title: t(outlineCollapsed ? 'panel.expandOutline' : 'panel.collapseOutline'),
+                'aria-label': t(outlineCollapsed ? 'panel.expandOutline' : 'panel.collapseOutline'),
+                'aria-expanded': outlineCollapsed ? 'false' : 'true',
+                onClick: () => setOutlineCollapsed(value => !value),
+              }, h('span', {
+                style: {
+                  display: 'inline-flex',
+                  transform: outlineCollapsed ? 'none' : 'rotate(90deg)',
+                },
+              }, h(IconChevron, { size: 11 }))),
             ]),
-            h('div', { key: 'list', className: 'dsh-files-outline-list' }, markdownOutline.map(item => h('button', {
-              key: item.line,
-              type: 'button',
-              className: 'dsh-files-outline-item',
-              style: { paddingLeft: `${8 + (item.level - 1) * 12}px` },
-              title: item.text,
-              'aria-label': item.text,
-              'data-level': item.level,
-              onClick: () => navigateMarkdownHeading(item),
-            }, h('span', { className: 'dsh-files-outline-text' }, item.text)))),
+            !outlineCollapsed
+              ? h('div', { key: 'list', className: 'dsh-files-outline-list' }, markdownOutline.map(item => h('button', {
+                key: item.line,
+                type: 'button',
+                className: 'dsh-files-outline-item',
+                style: { paddingLeft: `${8 + (item.level - 1) * 12}px` },
+                title: item.text,
+                'aria-label': item.text,
+                'data-level': item.level,
+                onClick: () => navigateMarkdownHeading(item),
+              }, h('span', { className: 'dsh-files-outline-text' }, item.text))))
+              : null,
           ])
           : null
 

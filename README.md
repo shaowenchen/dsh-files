@@ -164,7 +164,8 @@ restores the same editor state.
   multiple cursors, undo/redo, indentation, autocomplete, and find/replace
   (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close
   buttons; `Ctrl/Cmd+S` saves the active file. Content edits are auto-saved once
-  per second while the tab is dirty.
+  per second while the tab is dirty. The editor toolbar shows the current
+  character count and updates as the text changes.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.

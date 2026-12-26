@@ -254,6 +254,8 @@ import { go } from '@codemirror/lang-go'
         'panel.copyFailed': '复制失败',
         'panel.openInTab': '新标签页打开',
         'panel.openInBrowser': '浏览器打开',
+        'panel.charCount': '字符',
+        'panel.charCountTitle': '字符数',
         'panel.zoomIn': '放大',
         'panel.zoomOut': '缩小',
         'panel.zoomFit': '适应窗口',
@@ -435,6 +437,8 @@ import { go } from '@codemirror/lang-go'
         'panel.copyFailed': 'Copy failed',
         'panel.openInTab': 'Open in new tab',
         'panel.openInBrowser': 'Open in browser',
+        'panel.charCount': 'chars',
+        'panel.charCountTitle': 'Character count',
         'panel.zoomIn': 'Zoom in',
         'panel.zoomOut': 'Zoom out',
         'panel.zoomFit': 'Fit to window',
@@ -456,6 +460,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-tab[aria-pressed="true"] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); box-shadow: 0 0 0 .5px var(--dsw-alias-border-l1); }
 .dsh-files-spacer { flex: 1; }
 .dsh-files-status { color: var(--dsw-alias-label-secondary); font-size: 11.5px; white-space: nowrap; }
+.dsh-files-char-count { flex: none; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dsh-files-format-select { height: 24px; max-width: 120px; padding: 0 4px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; cursor: pointer; }
 .dsh-files-format-select:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-chat { position: relative; flex: none; display: flex; flex-direction: column; gap: 6px; max-height: 42%; box-sizing: border-box; padding: 8px 12px 10px; border-top: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
@@ -2983,6 +2988,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             rel: 'noreferrer',
           }, t('panel.openInBrowser'))
           : null
+        const characterCount = useMemo(() => {
+          let count = 0
+          for (const _ of text) count += 1
+          return count
+        }, [text])
         const mobileToolsMenu = mobile && mobileToolsOpen
           ? h('div', { key: 'mobile-tools', className: 'dsh-files-mobile-tools', role: 'menu' }, [
             h('label', { key: 'encoding', className: 'dsh-files-mobile-tool-field' }, [
@@ -3023,6 +3033,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, t('edit')),
           ]),
           h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
+          h('span', {
+            key: 'char-count',
+            className: 'dsh-files-char-count',
+            title: t('panel.charCountTitle'),
+          }, `${characterCount} ${t('panel.charCount')}`),
           mobile
             ? h('div', {
               key: 'mobile-more',

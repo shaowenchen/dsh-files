@@ -3571,8 +3571,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         event.preventDefault()
         applyChatHeight(next)
       }
-      if (minimized) {
-        return h('button', {
+      const chatFab = minimized
+        ? h('button', {
           key: 'chat-fab',
           type: 'button',
           className: 'dsh-files-chat-fab',
@@ -3584,14 +3584,19 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           h(IconChat, { key: 'icon', size: 18 }),
           running ? h('span', { key: 'dot', className: 'dsh-files-chat-fab-dot' }) : null,
         ])
-      }
-      return h('section', {
+        : null
+      return h(React.Fragment, null, [
+        chatFab,
+        h('section', {
+        key: 'chat-panel',
         className: 'dsh-files-chat',
         ref: chatPanelRef,
         'data-resized': chatHeight !== null ? 'true' : undefined,
-        style: chatHeight !== null
-          ? { height: `${chatHeight}px`, maxHeight: '80%' }
-          : undefined,
+        style: minimized
+          ? { display: 'none' }
+          : (chatHeight !== null
+            ? { height: `${chatHeight}px`, maxHeight: '80%' }
+            : undefined),
       }, [
         h('div', {
           key: 'resizer',
@@ -3646,6 +3651,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         error !== '' || retainError !== ''
           ? h('div', { key: 'error', className: 'dsh-files-chat-error', role: 'alert' }, error || retainError)
           : null,
+      ]),
       ])
     }
 

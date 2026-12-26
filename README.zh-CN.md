@@ -72,8 +72,10 @@ Workspace 和浏览器保存的界面状态驱动。
 - 系统文件管理器打开命令：Linux 使用 `xdg-open` 或 `gio open`，macOS 使用 `open`，Windows 使用 `explorer.exe`。
 - Linux Trash（回收站）：可用时删除文件会先移入回收站。
 
-选中的 Workspace、打开的标签页、已展开目录和未保存草稿等浏览器状态保存在
-`localStorage` 的 `dsh.files.*` 键中。
+选中的 Workspace、打开的标签页、当前文件、已展开目录、文件树筛选和滚动位置、预览/
+编辑器滚动位置、预览/编辑模式、侧边栏折叠、大纲和对话高度、对话最小化状态和目标
+Session、沉浸布局以及未保存草稿等浏览器状态保存在 `localStorage` 的
+`dsh.files.*` 键中。切换到其他页面再返回时，会恢复这些编辑器状态。
 
 ## 用法
 

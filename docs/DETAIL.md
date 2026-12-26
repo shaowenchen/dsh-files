@@ -12,8 +12,11 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   Expand folders and click a file to open it. The page is independent of Sessions:
   switching workspaces only changes the opened folder, and the last opened
   Workspace, expanded folders, open tabs, active file, and chat target are
-  remembered in browser storage. Selecting another file or workspace asks before
-  discarding unsaved edits.
+  remembered in browser storage, along with tree filter and scroll position,
+  preview/editor scroll positions and view mode, collapsed sidebar, immersive
+  layout, outline/chat heights, chat minimized state, and mapped chat Session.
+  Switching to another page and back restores them. Selecting another file or
+  workspace asks before discarding unsaved edits.
 - **Directory browsing** uses the existing workspace file tree. Open it with the folder toggle in a file preview header, or open the built-in Files page. Clicking a file in the tree opens it in the current pane.
 - **Session file editor** — the Session view tabs include a **Files** tab, and the right sidebar guide offers the same **File editor** page scoped to the current Session. It reuses the tree, editor, previews, search, and file operations with the Session's working directory as the fixed root; the Workspace picker, Add workspace, and new-Session actions are hidden, so the directory cannot be switched. Tab, expanded-folder, and draft state is stored per Session; chat stays in the native Session view.
 - **Editing** uses CodeMirror 6 with syntax highlighting, line numbers, bracket matching, multiple cursors, undo/redo, indentation, autocomplete, and find/replace (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close buttons; each tab preserves its editor and undo state. `Ctrl/Cmd+S` saves the active file; content edits also auto-save once per second while dirty.

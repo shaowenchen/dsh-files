@@ -77,8 +77,12 @@ Optional host capabilities:
   macOS, and `explorer.exe` on Windows.
 - Linux Trash, when available, for recoverable file deletion.
 
-Browser state such as the selected Workspace, open tabs, expanded folders, and
-unsaved drafts is stored in `localStorage` under `dsh.files.*` keys.
+Browser state such as the selected Workspace, open tabs, active file, expanded
+folders, tree filter and scroll position, preview/editor scroll position,
+preview/edit view mode, sidebar collapse, outline/chat height, chat minimized
+state and target Session, immersive layout, and unsaved drafts is stored in
+`localStorage` under `dsh.files.*` keys. Switching to another page and returning
+restores the same editor state.
 
 ## Usage
 

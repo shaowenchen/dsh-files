@@ -59,6 +59,7 @@ import { go } from '@codemirror/lang-go'
     const CHAT_MINIMIZED_STORAGE_KEY = 'dsh.files.chatMinimized'
     const OUTLINE_HEIGHT_STORAGE_KEY = 'dsh.files.outlineHeight'
     const SIDEBAR_COLLAPSED_STORAGE_KEY = 'dsh.files.sidebarCollapsed'
+    const IMMERSIVE_STORAGE_KEY = 'dsh.files.immersive'
 
     const EDITOR_EXTENSIONS = [
       'md', 'markdown', 'txt', 'text', 'log',
@@ -2058,7 +2059,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [savedEncoding, setSavedEncoding] = useState('utf8')
         const [savedLineEnding, setSavedLineEnding] = useState('\n')
         const [absolutePath, setAbsolutePath] = useState('')
-        const [mode, setMode] = useState(isMarkdown ? 'preview' : 'edit')
+        const [mode, setMode] = useState(() => {
+          const stored = loadStoredFileMode(workspaceId, sessionId, path)
+          return stored !== '' ? stored : (isMarkdown ? 'preview' : 'edit')
+        })
         const [saving, setSaving] = useState(false)
         const [saveError, setSaveError] = useState('')
         const [stale, setStale] = useState(null)
@@ -2085,6 +2089,60 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           textareaRef.current = element
           bindScroll(element)
         }, [bindScroll])
+
+        const scrollKey = fileScrollStorageKey(workspaceId, sessionId, path)
+        const scrollStateRef = useRef(null)
+        if (scrollStateRef.current === null) {
+          scrollStateRef.current = loadStoredFileScroll(workspaceId, sessionId, path)
+        }
+        const scrollSaveTimerRef = useRef(null)
+        const persistFileScroll = useCallback(() => {
+          if (scrollKey === '' || scrollStateRef.current === null) return
+          saveStoredFileScroll(scrollKey, scrollStateRef.current)
+        }, [scrollKey])
+        const scheduleFileScrollSave = useCallback(() => {
+          if (scrollKey === '' || scrollSaveTimerRef.current) return
+          scrollSaveTimerRef.current = setTimeout(() => {
+            scrollSaveTimerRef.current = null
+            persistFileScroll()
+          }, 150)
+        }, [scrollKey, persistFileScroll])
+        useEffect(() => () => {
+          if (scrollSaveTimerRef.current) {
+            clearTimeout(scrollSaveTimerRef.current)
+            scrollSaveTimerRef.current = null
+          }
+          persistFileScroll()
+        }, [persistFileScroll])
+        useEffect(() => {
+          saveStoredFileMode(workspaceId, sessionId, path, mode)
+        }, [workspaceId, sessionId, path, mode])
+        useEffect(() => {
+          const element = previewScrollElement
+          if (!element || mode !== 'preview' || status !== 'ready' || scrollKey === '') return undefined
+          const stored = scrollStateRef.current
+          if (stored && stored.preview > 0) element.scrollTop = stored.preview
+          const onScroll = (event) => {
+            if (!scrollStateRef.current) return
+            scrollStateRef.current.preview = Math.max(0, Math.round(event.currentTarget.scrollTop))
+            scheduleFileScrollSave()
+          }
+          element.addEventListener('scroll', onScroll, { passive: true })
+          return () => element.removeEventListener('scroll', onScroll)
+        }, [previewScrollElement, mode, status, scrollKey, scheduleFileScrollSave])
+        useEffect(() => {
+          const element = editorScrollElement
+          if (!element || mode !== 'edit' || status !== 'ready' || scrollKey === '') return undefined
+          const stored = scrollStateRef.current
+          if (stored && stored.editor > 0) element.scrollTop = stored.editor
+          const onScroll = (event) => {
+            if (!scrollStateRef.current) return
+            scrollStateRef.current.editor = Math.max(0, Math.round(event.currentTarget.scrollTop))
+            scheduleFileScrollSave()
+          }
+          element.addEventListener('scroll', onScroll, { passive: true })
+          return () => element.removeEventListener('scroll', onScroll)
+        }, [editorScrollElement, mode, status, scrollKey, scheduleFileScrollSave])
 
         const dirty = text !== saved || encoding !== savedEncoding || lineEnding !== savedLineEnding
         const dirtyRef = useRef(dirty)
@@ -3423,6 +3481,165 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       }
     }
 
+    function treeFilterStorageKey(workspaceId) {
+      return `dsh.files.filter.${workspaceId}`
+    }
+
+    function loadStoredTreeFilter(workspaceId) {
+      try {
+        if (typeof window === 'undefined' || workspaceId === '') return ''
+        const value = window.localStorage.getItem(treeFilterStorageKey(workspaceId))
+        return typeof value === 'string' ? value.slice(0, 4096) : ''
+      } catch {
+        return ''
+      }
+    }
+
+    function treeScrollStorageKey(workspaceId) {
+      return `dsh.files.treeScroll.${workspaceId}`
+    }
+
+    function loadStoredTreeScroll(workspaceId) {
+      try {
+        if (typeof window === 'undefined' || workspaceId === '') return 0
+        const value = Number(window.localStorage.getItem(treeScrollStorageKey(workspaceId)))
+        return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+      } catch {
+        return 0
+      }
+    }
+
+    function chatTargetStorageKey(workspaceId) {
+      return `dsh.files.chatTarget.${workspaceId}`
+    }
+
+    function loadStoredChatTarget(workspaceId) {
+      try {
+        if (typeof window === 'undefined' || workspaceId === '') return { dir: '', label: '' }
+        const raw = window.localStorage.getItem(chatTargetStorageKey(workspaceId))
+        if (!raw) return { dir: '', label: '' }
+        const parsed = JSON.parse(raw)
+        return {
+          dir: parsed && typeof parsed.dir === 'string' ? parsed.dir.slice(0, 4096) : '',
+          label: parsed && typeof parsed.label === 'string' ? parsed.label.slice(0, 4096) : '',
+        }
+      } catch {
+        return { dir: '', label: '' }
+      }
+    }
+
+    function chatSessionsStorageKey() {
+      return 'dsh.files.chatSessions'
+    }
+
+    function loadStoredChatSessions() {
+      const sessions = new Map()
+      try {
+        if (typeof window === 'undefined') return sessions
+        const raw = window.localStorage.getItem(chatSessionsStorageKey())
+        if (!raw) return sessions
+        const parsed = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return sessions
+        const entries = Object.entries(parsed)
+        for (const [key, value] of entries.slice(-200)) {
+          if (typeof key === 'string' && key !== '' && typeof value === 'string' && value !== '') {
+            sessions.set(key, value)
+          }
+        }
+      } catch {
+        return new Map()
+      }
+      return sessions
+    }
+
+    function saveStoredChatSessions(sessions) {
+      try {
+        if (typeof window === 'undefined' || !(sessions instanceof Map)) return
+        const entries = Array.from(sessions.entries()).slice(-200)
+        window.localStorage.setItem(chatSessionsStorageKey(), JSON.stringify(Object.fromEntries(entries)))
+      } catch {
+        // Storage may be unavailable; the in-memory map still works for this mount.
+      }
+    }
+
+    function fileScrollStorageKey(workspaceId, sessionId, path) {
+      if (path === '') return ''
+      const scope = workspaceId !== ''
+        ? `w:${workspaceId}`
+        : sessionId !== ''
+          ? `s:${sessionId}`
+          : ''
+      if (scope === '') return ''
+      return `dsh.files.scroll.${scope}.${encodeURIComponent(path)}`
+    }
+
+    function fileModeStorageKey(workspaceId, sessionId, path) {
+      if (path === '') return ''
+      const scope = workspaceId !== ''
+        ? `w:${workspaceId}`
+        : sessionId !== ''
+          ? `s:${sessionId}`
+          : ''
+      if (scope === '') return ''
+      return `dsh.files.mode.${scope}.${encodeURIComponent(path)}`
+    }
+
+    function loadStoredFileMode(workspaceId, sessionId, path) {
+      try {
+        if (typeof window === 'undefined') return ''
+        const key = fileModeStorageKey(workspaceId, sessionId, path)
+        if (key === '') return ''
+        const value = window.localStorage.getItem(key)
+        return value === 'preview' || value === 'edit' ? value : ''
+      } catch {
+        return ''
+      }
+    }
+
+    function saveStoredFileMode(workspaceId, sessionId, path, mode) {
+      try {
+        if (typeof window === 'undefined') return
+        const key = fileModeStorageKey(workspaceId, sessionId, path)
+        if (key === '' || (mode !== 'preview' && mode !== 'edit')) return
+        window.localStorage.setItem(key, mode)
+      } catch {
+        // Storage may be unavailable; the mode still applies for this mount.
+      }
+    }
+
+    function loadStoredFileScroll(workspaceId, sessionId, path) {
+      try {
+        if (typeof window === 'undefined') return { preview: 0, editor: 0 }
+        const key = fileScrollStorageKey(workspaceId, sessionId, path)
+        if (key === '') return { preview: 0, editor: 0 }
+        const raw = window.localStorage.getItem(key)
+        if (!raw) return { preview: 0, editor: 0 }
+        const parsed = JSON.parse(raw)
+        return {
+          preview: parsed && Number.isFinite(parsed.preview) && parsed.preview > 0
+            ? Math.floor(parsed.preview)
+            : 0,
+          editor: parsed && Number.isFinite(parsed.editor) && parsed.editor > 0
+            ? Math.floor(parsed.editor)
+            : 0,
+        }
+      } catch {
+        return { preview: 0, editor: 0 }
+      }
+    }
+
+    function saveStoredFileScroll(key, scroll) {
+      try {
+        if (typeof window === 'undefined' || key === '') return
+        window.localStorage.setItem(key, JSON.stringify({
+          preview: Number.isFinite(scroll.preview) && scroll.preview > 0 ? Math.floor(scroll.preview) : 0,
+          editor: Number.isFinite(scroll.editor) && scroll.editor > 0 ? Math.floor(scroll.editor) : 0,
+        }))
+      } catch {
+        // Storage may be unavailable; scroll state still lives for this mount.
+      }
+    }
+
     function draftStorageKey(workspaceId, sessionId, path) {
       if (path === '') return ''
       const scope = workspaceId !== ''
@@ -3563,7 +3780,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         })
         const [headingTarget, setHeadingTarget] = useState(null)
-        const [immersive, setImmersive] = useState(false)
+        const [immersive, setImmersive] = useState(() => {
+          if (locked) return false
+          try {
+            if (typeof window === 'undefined') return false
+            return window.localStorage.getItem(IMMERSIVE_STORAGE_KEY) === 'true'
+          } catch {
+            return false
+          }
+        })
         const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
           try {
             if (typeof window === 'undefined') return false
@@ -3579,13 +3804,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         dirtyMapRef.current = dirtyMap
         const treeRef = useRef({})
         treeRef.current = tree
+        const treeElementRef = useRef(null)
         const treeSelectionRef = useRef(treeSelection)
         treeSelectionRef.current = treeSelection
         const treeAnchorRef = useRef(null)
         const outlinePanelRef = useRef(null)
         const outlineResizeDragRef = useRef(null)
         const visiblePathsRef = useRef([])
-        const chatSessionsRef = useRef(new Map())
+        const chatSessionsRef = useRef(null)
+        if (chatSessionsRef.current === null) chatSessionsRef.current = loadStoredChatSessions()
         const chatTargetKeyRef = useRef('')
         const headingTokenRef = useRef(0)
         const panelRef = useRef(null)
@@ -3630,6 +3857,16 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             // Storage may be unavailable; the state still applies for this mount.
           }
         }, [sidebarCollapsed])
+        useEffect(() => {
+          if (locked) return
+          try {
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(IMMERSIVE_STORAGE_KEY, immersive ? 'true' : 'false')
+            }
+          } catch {
+            // Storage may be unavailable; the state still applies for this mount.
+          }
+        }, [immersive, locked])
         const toggleImmersive = useCallback(async () => {
           const panel = panelRef.current
           if (immersive) {
@@ -3701,6 +3938,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           document.addEventListener('keydown', onKeyDown)
           return () => document.removeEventListener('keydown', onKeyDown)
         }, [immersive, toggleImmersive, confirmPending, dialog, menu, quickOpen, searchOpen])
+        useEffect(() => {
+          if (!immersive || locked || typeof document === 'undefined') return
+          const panel = panelRef.current
+          if (
+            !panel
+            || document.fullscreenElement
+            || typeof panel.requestFullscreen !== 'function'
+          ) return
+          try {
+            void panel.requestFullscreen().catch(() => {})
+          } catch {
+            // Native fullscreen may require a fresh user gesture; immersive layout still applies.
+          }
+        }, [])
         const treeGenRef = useRef(0)
         const tabCounterRef = useRef(0)
         const noticeTimerRef = useRef(null)
@@ -3855,6 +4106,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
           const restoredActive = restoredTabs.find(tab => tab.path === stored.active) || restoredTabs[0]
           const restoredExpanded = workspaceId !== '' ? loadStoredExpanded(workspaceId) : {}
+          const restoredTreeScroll = workspaceId !== '' ? loadStoredTreeScroll(workspaceId) : 0
           const restoredPriorityDirs = []
           if (restoredActive) {
             const parent = parentDirOf(restoredActive.path)
@@ -3895,9 +4147,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setSearchLoading(false)
           setSearchError('')
           setSearchSelected(0)
-          setTreeFilter('')
-          setChatDir(restoredActive ? parentDirOf(restoredActive.path) : '')
-          setChatLabel(restoredActive ? restoredActive.path : '')
+          setTreeFilter(workspaceId !== '' ? loadStoredTreeFilter(workspaceId) : '')
+          const restoredChatTarget = workspaceId !== '' ? loadStoredChatTarget(workspaceId) : { dir: '', label: '' }
+          setChatDir(restoredActive ? parentDirOf(restoredActive.path) : restoredChatTarget.dir)
+          setChatLabel(restoredActive ? restoredActive.path : restoredChatTarget.label)
           const emptyTreeSelection = new Set()
           treeSelectionRef.current = emptyTreeSelection
           setTreeSelection(emptyTreeSelection)
@@ -3923,6 +4176,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 if (generation !== treeGenRef.current) return
                 await Promise.all(dirs.slice(index, index + 8).map(dir => loadDir(dir)))
               }
+              if (generation !== treeGenRef.current) return
+              const applyScroll = () => {
+                const element = treeElementRef.current
+                if (element) element.scrollTop = restoredTreeScroll
+              }
+              if (typeof requestAnimationFrame === 'function') requestAnimationFrame(applyScroll)
+              else applyScroll()
             })()
           }
         }, [workspaceId, loadDir])
@@ -3937,6 +4197,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
           setChatSessionId(chatSessionsRef.current.get(chatTargetKey) || '')
         }, [chatTargetKey, workspaceId])
+
+        useEffect(() => {
+          if (locked || workspaceId === '' || tabsWorkspaceId !== workspaceId) return
+          try {
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(chatTargetStorageKey(workspaceId), JSON.stringify({
+                dir: chatDir,
+                label: chatLabel,
+              }))
+            }
+          } catch {
+            // Storage may be unavailable; the target still applies for this mount.
+          }
+        }, [locked, workspaceId, tabsWorkspaceId, chatDir, chatLabel])
 
         const watchExpandedKey = Object.keys(expanded).join('\u0000')
 
@@ -4132,6 +4406,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setTabs(nextTabs)
         }, [workspaceId, loadDir])
 
+        const updateTreeFilter = useCallback((value) => {
+          setTreeFilter(value)
+          try {
+            if (typeof window !== 'undefined' && workspaceId !== '') {
+              window.localStorage.setItem(treeFilterStorageKey(workspaceId), value)
+            }
+          } catch {
+            // Storage may be unavailable; the filter still applies for this mount.
+          }
+        }, [workspaceId])
+
         const toggleDir = useCallback((dir) => {
           const isOpen = expandedRef.current[dir] === true
           setExpanded(previous => {
@@ -4320,6 +4605,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (existing) return existing
           const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: chatDir })
           chatSessionsRef.current.set(key, data.sessionId)
+          saveStoredChatSessions(chatSessionsRef.current)
           if (sessionsService && typeof sessionsService.refresh === 'function') {
             try {
               await sessionsService.refresh()
@@ -5297,7 +5583,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 value: treeFilter,
                 placeholder: t('panel.filterTree'),
                 'aria-label': t('panel.filterTree'),
-                onChange: event => setTreeFilter(event.target.value),
+                onChange: event => updateTreeFilter(event.target.value),
               }),
               treeFilter !== ''
                 ? h('button', {
@@ -5306,7 +5592,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   className: 'dsh-files-filter-clear',
                   title: t('panel.clearFilter'),
                   'aria-label': t('panel.clearFilter'),
-                  onClick: () => setTreeFilter(''),
+                  onClick: () => updateTreeFilter(''),
                 }, h(IconClose, { size: 10 }))
                 : null,
             ])
@@ -5477,7 +5763,21 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           h('div', {
             key: 'tree',
             className: 'dsh-files-tree',
+            ref: treeElementRef,
             'data-drop-target': dragTarget === '' ? 'true' : undefined,
+            onScroll: (event) => {
+              if (workspaceId === '') return
+              try {
+                if (typeof window !== 'undefined') {
+                  window.localStorage.setItem(
+                    treeScrollStorageKey(workspaceId),
+                    String(Math.max(0, Math.floor(event.currentTarget.scrollTop))),
+                  )
+                }
+              } catch {
+                // Storage may be unavailable; the scroll position still applies for this mount.
+              }
+            },
             onContextMenu: (event) => {
               if (event.target !== event.currentTarget) return
               openMenu(event, '', 'directory')

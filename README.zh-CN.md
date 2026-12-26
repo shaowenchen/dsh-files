@@ -6,13 +6,21 @@ DeepSeek Harness 的文件编辑器。编辑器在右侧边栏中打开，使用
 
 仓库地址：<https://github.com/shaowenchen/dsh-files>
 
-## 截图
+## 效果
 
-![dsh-files 编辑器](docs/images/dsh-files-plugin.png)
+### 插件
 
-![会话中的 dsh-files 编辑器](docs/images/dsh-files-plugin-session.png)
+编辑器位于右侧边栏，直接读取工作区文件树：可以编辑文本文件，并预览 Markdown、PDF、图片和 Office 文档。
 
-![dsh-files 会话视图](docs/images/dsh-files-session.png)
+![Files 插件](docs/images/dsh-files-plugin.png)
+
+### 会话
+
+在会话中打开文件编辑器，与对话并排查看和修改文件。
+
+![会话中的 Files 插件](docs/images/dsh-files-plugin-session.png)
+
+![会话中的文件编辑](docs/images/dsh-files-session.png)
 
 ## 安装
 

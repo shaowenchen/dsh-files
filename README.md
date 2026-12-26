@@ -7,13 +7,21 @@ Markdown, PDF, images, and Office documents.
 
 Repository: <https://github.com/shaowenchen/dsh-files>
 
-## Screenshots
+## Overview
 
-![dsh-files editor](docs/images/dsh-files-plugin.png)
+### Plugin
 
-![dsh-files editor with a session](docs/images/dsh-files-plugin-session.png)
+The editor sits in the right sidebar and works directly with the workspace file tree: edit text files and preview Markdown, PDF, images and Office documents.
 
-![dsh-files session view](docs/images/dsh-files-session.png)
+![Files plugin](docs/images/dsh-files-plugin.png)
+
+### Session
+
+Open the editor inside a session to read and edit files side by side with the conversation.
+
+![Files plugin in a session](docs/images/dsh-files-plugin-session.png)
+
+![File editor in a session](docs/images/dsh-files-session.png)
 
 ## Install
 

@@ -716,7 +716,6 @@ a.dsh-files-icon-btn { text-decoration: none; }
 .dsh-files-outline-head { appearance: none; display: flex; align-items: center; gap: 6px; flex: none; width: 100%; box-sizing: border-box; padding: 8px 12px 4px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 16px; text-align: left; cursor: pointer; }
 .dsh-files-outline-head:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-outline-head:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
-.dsh-files-outline-mark { color: var(--dsw-alias-label-tertiary); font-weight: 600; }
 .dsh-files-outline-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; margin-left: auto; color: var(--dsw-alias-label-tertiary); pointer-events: none; }
 .dsh-files-outline-list { flex: 1; min-height: 0; overflow: auto; padding: 0 4px 6px; scrollbar-width: thin; }
 .dsh-files-outline-item { display: flex; align-items: center; width: 100%; min-width: 0; box-sizing: border-box; height: 26px; padding: 0 8px; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; text-align: left; cursor: pointer; }
@@ -7436,7 +7435,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'aria-expanded': outlineCollapsed ? 'false' : 'true',
               onClick: () => setOutlineCollapsed(value => !value),
             }, [
-              h('span', { key: 'mark', className: 'dsh-files-outline-mark' }, '#'),
               h('span', { key: 'label' }, t('panel.outline')),
               h('span', {
                 key: 'toggle',

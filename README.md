@@ -154,8 +154,8 @@ restores the same editor state.
   yields height to the on-screen keyboard through `visualViewport`. The toolbar
   is one row with Preview/Edit and More; encoding, line endings, decode,
   and open-in-browser sit in the More menu. Inline chat uses the fixed compact
-  bottom latest-round area with its native composer and status row; it can be
-  minimized or expanded into the full chat tab. Entering fullscreen with an open
+  bottom native composer with its status row; it can be minimized, expanded into
+  the full chat tab, or jumped to the session details. Entering fullscreen with an open
   file no longer opens the file tree
   automatically. The minimap is hidden, and the left header,
   touch targets, dialogs, and inputs are sized for phones. Immersive fullscreen
@@ -249,18 +249,18 @@ restores the same editor state.
   matching directory Session, and navigates to it. Each file tab's context menu
   also offers **Open session** for that file's folder.
 - **Inline chat entry**: the plugin file preview area has a bottom chat panel
-  fixed to the bottom of the preview. It shows only the latest conversation
-  round, auto-scrolled to the latest output, with the native DSH composer
-  directly below it. A fixed status row above it shows the turn status, an
-  auto-scrolling latest-output ticker, expand, and minimize buttons. The panel
-  height is resizable and remembered; minimizing collapses it into a floating
-  chat button whose state is also remembered. Expanding opens a dedicated
-  **Chat** tab with a chat icon in the file tab strip; that tab embeds the full
-  native DSH Conversation view and composer for the target Session (native turn
-  sending, stop while running, attachments, and model/access controls), while
-  file editing stays available in its own tabs. The chat stays in the plugin
-  entry and does not navigate to the Session page; when a chat turn finishes,
-  the file tree and open file tabs refresh automatically.
+  fixed to the bottom of the preview. A fixed status row shows the turn status,
+  an auto-scrolling latest-output ticker, expand, jump-to-session-details, and
+  minimize buttons; the native DSH composer sits directly below it, without a
+  separate transcript list. The panel height is resizable and remembered;
+  minimizing collapses it into a floating chat button whose state is also
+  remembered. Expanding opens a dedicated **Chat** tab with a chat icon in the
+  file tab strip; that tab embeds the full native DSH Conversation view and
+  composer for the target Session (native turn sending, stop while running,
+  attachments, and model/access controls), while file editing stays available in
+  its own tabs. The jump button opens the current Session details in the native
+  Session page. When a chat turn finishes, the file tree and open file tabs
+  refresh automatically.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.
 - Opening a common text or source file selects the **Editor** viewer, which shows

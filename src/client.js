@@ -3478,6 +3478,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
     async function handleChatWorkspaceSelected() {}
 
+    function isUnknownSessionError(error) {
+      const message = error instanceof Error ? error.message : String(error || '')
+      const code = error && typeof error === 'object' && typeof error.code === 'string' ? error.code : ''
+      return /unknown\s+session/i.test(message) || /unknown[-_]?session/i.test(code)
+    }
+
     function ChatPanel({
       t,
       workspaceId,
@@ -3495,6 +3501,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       mode = 'compact',
       onExpand,
       onOpenSessionDetail,
+      onSessionUnavailable,
     }) {
       const [sessionSnapshot, setSessionSnapshot] = useState(null)
       const [chatSnapshot, setChatSnapshot] = useState(null)
@@ -3547,6 +3554,22 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         let disposed = false
         let unsubscribeSession
         let unsubscribeChat
+        const handleRetainFailure = (caught) => {
+          if (disposed) return
+          if (isUnknownSessionError(caught)) {
+            setRetainError('')
+            setChatReference(null)
+            if (typeof onSessionUnavailable === 'function') {
+              try {
+                void onSessionUnavailable(sessionId)
+              } catch {
+                // Recovery is best effort; the error remains visible if it fails.
+              }
+            }
+            return
+          }
+          setRetainError(caught instanceof Error ? caught.message : String(caught))
+        }
         try {
           reference = sessionsService.retain(sessionId, {
             source: 'dshFilesChat',
@@ -3572,14 +3595,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 updateChat()
                 unsubscribeChat = chatSource.subscribe(updateChat)
               } catch (caught) {
-                if (!disposed) setRetainError(caught instanceof Error ? caught.message : String(caught))
+                handleRetainFailure(caught)
               }
             }).catch((caught) => {
-              if (!disposed) setRetainError(caught instanceof Error ? caught.message : String(caught))
+              handleRetainFailure(caught)
             })
           }
         } catch (caught) {
-          setRetainError(caught instanceof Error ? caught.message : String(caught))
+          handleRetainFailure(caught)
         }
         return () => {
           disposed = true
@@ -3587,7 +3610,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (typeof unsubscribeSession === 'function') unsubscribeSession()
           if (reference && typeof reference.release === 'function') reference.release()
         }
-      }, [sessionId, sessionsService, uiConversationService])
+      }, [sessionId, sessionsService, uiConversationService, onSessionUnavailable])
 
       useEffect(() => {
         if (
@@ -4412,6 +4435,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         if (chatSessionsRef.current === null) chatSessionsRef.current = loadStoredChatSessions()
         const chatTargetKeyRef = useRef('')
         const chatEnsureInFlightRef = useRef(null)
+        const chatRecoveryInFlightRef = useRef(null)
         const headingTokenRef = useRef(0)
         const panelRef = useRef(null)
         const expandedRef = useRef(expanded)
@@ -5284,14 +5308,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }
         createSessionInDirRef.current = createSessionInDir
 
-        const ensureChatSession = useCallback(async () => {
+        const ensureChatSession = useCallback(async (fresh = false) => {
           if (locked || workspaceId === '') throw new Error(t('panel.chatUnavailable'))
           const key = `${workspaceId}\u0000${chatDir}`
-          const existing = chatSessionsRef.current.get(key)
-          if (existing) return existing
-          if (chatEnsureInFlightRef.current) return chatEnsureInFlightRef.current
+          if (!fresh) {
+            const existing = chatSessionsRef.current.get(key)
+            if (existing) return existing
+            if (chatEnsureInFlightRef.current) return chatEnsureInFlightRef.current
+          }
           const pending = (async () => {
-            const data = await postJson(SESSION_ENDPOINT, { workspaceId, path: chatDir })
+            const data = await postJson(SESSION_ENDPOINT, {
+              workspaceId,
+              path: chatDir,
+              ...(fresh ? { fresh: true } : {}),
+            })
             chatSessionsRef.current.set(key, data.sessionId)
             saveStoredChatSessions(chatSessionsRef.current)
             if (sessionsService && typeof sessionsService.refresh === 'function') {
@@ -5304,13 +5334,36 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             if (chatTargetKeyRef.current === key) setChatSessionId(data.sessionId)
             return data.sessionId
           })()
-          chatEnsureInFlightRef.current = pending
+          if (!fresh) chatEnsureInFlightRef.current = pending
           try {
             return await pending
           } finally {
-            if (chatEnsureInFlightRef.current === pending) chatEnsureInFlightRef.current = null
+            if (!fresh && chatEnsureInFlightRef.current === pending) chatEnsureInFlightRef.current = null
           }
         }, [locked, workspaceId, chatDir, t, sessionsService])
+
+        const recoverChatSession = useCallback(async (staleSessionId) => {
+          if (locked || workspaceId === '' || typeof staleSessionId !== 'string' || staleSessionId === '') return ''
+          const key = `${workspaceId}\u0000${chatDir}`
+          const mapped = chatSessionsRef.current.get(key)
+          if (mapped && mapped !== staleSessionId) {
+            if (chatTargetKeyRef.current === key) setChatSessionId(mapped)
+            return mapped
+          }
+          if (chatRecoveryInFlightRef.current) return chatRecoveryInFlightRef.current
+          const pending = (async () => {
+            chatSessionsRef.current.delete(key)
+            saveStoredChatSessions(chatSessionsRef.current)
+            if (chatTargetKeyRef.current === key) setChatSessionId('')
+            return ensureChatSession(true)
+          })()
+          chatRecoveryInFlightRef.current = pending
+          try {
+            return await pending
+          } finally {
+            if (chatRecoveryInFlightRef.current === pending) chatRecoveryInFlightRef.current = null
+          }
+        }, [locked, workspaceId, chatDir, ensureChatSession])
 
         const openChatSessionDetail = useCallback(async () => {
           if (typeof openSession !== 'function') return
@@ -6958,6 +7011,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               sessionsService,
               uiConversationService,
               ensureSession: ensureChatSession,
+              onSessionUnavailable: recoverChatSession,
               onTurnComplete: refreshAfterChatTurn,
               renderFactorySlot,
               SessionProvider,
@@ -6988,6 +7042,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               sessionsService,
               uiConversationService,
               ensureSession: ensureChatSession,
+              onSessionUnavailable: recoverChatSession,
               onTurnComplete: refreshAfterChatTurn,
               renderFactorySlot,
               SessionProvider,
@@ -7009,6 +7064,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           sessionsService,
           uiConversationService,
           ensureChatSession,
+          recoverChatSession,
           openChatSessionDetail,
           refreshAfterChatTurn,
           renderFactorySlot,

@@ -75,7 +75,10 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   composer; minimizing collapses it into a floating chat button whose state is also
   remembered. Expanding opens a dedicated **Chat** tab with a chat icon in the
   file tab strip; the jump button opens the current Session details in the native
-  Session page.
+  Session page. If the remembered chat Session no longer exists (`unknown
+  session`), the stale mapping is cleared and a fresh Session is created through
+  the session endpoint with `fresh: true`, so the inline composer recovers
+  automatically.
   That tab embeds the native DSH `conversation.content` view and composer through
   the shared session provider, retaining the target directory Session with the
   conversation facet. It supports the native turn lifecycle (send, wait for the

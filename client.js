@@ -43,7 +43,8 @@ var Ny=Object.create;var ho=Object.defineProperty;var By=Object.getOwnPropertyDe
 .dsh-files-root { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden; outline: none; color: var(--dsw-alias-label-primary); background: transparent; font-family: var(--dsw-font-family, inherit); }
 .dsh-files-root { -webkit-user-select: text !important; user-select: text !important; }
 .dsh-files-panel { -webkit-user-select: text !important; user-select: text !important; }
-.dsh-files-root ::selection, .dsh-files-panel ::selection { background: rgba(59, 130, 246, .35); color: inherit; }
+.dsh-files-root, .dsh-files-panel { --dsh-files-selection-bg: rgba(59, 130, 246, .55); }
+.dsh-files-root ::selection, .dsh-files-panel ::selection { background: var(--dsh-files-selection-bg); color: inherit; }
 .dsh-files-pre, .dsh-files-md, .dsh-files-cm .cm-content, .dsh-files-chat-ticker, .dsh-files-chat-tab-pane, .dsh-files-chat-composer-area { -webkit-user-select: text !important; user-select: text !important; }
 .dsh-files-toolbar { display: flex; align-items: center; gap: 8px; flex: none; min-height: 38px; padding: 6px 10px; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
 .dsh-files-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); }
@@ -336,7 +337,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-gutterElement { padding: 0 8px 0 12px; }
 .dsh-files-cm .cm-activeLineGutter { background: transparent; color: var(--dsw-alias-label-secondary); }
 .dsh-files-cm .cm-activeLine { background: var(--dsw-alias-bg-layer-1); }
-.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background-color: rgba(59, 130, 246, .35) !important; }
+.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background-color: var(--dsh-files-selection-bg) !important; }
 .dsh-files-cm .cm-cursor, .dsh-files-cm .cm-dropCursor { border-left-color: var(--dsw-alias-label-primary); }
 .dsh-files-cm .cm-panels { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
 .dsh-files-cm .cm-search { font-size: 12px; padding: 5px 8px; }

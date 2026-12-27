@@ -2036,28 +2036,25 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (!target || typeof target.closest !== 'function' || target.closest('.cm-lineNumbers') === null) return
           const contentRect = view.contentDOM.getBoundingClientRect()
           const scrollerRect = view.scrollDOM.getBoundingClientRect()
-          const lineAt = (clientY) => {
+          const posAt = (clientX, clientY) => {
             const y = Math.min(Math.max(clientY, scrollerRect.top + 1), scrollerRect.bottom - 1)
-            const pos = view.posAtCoords({ x: contentRect.left + 2, y })
-            return pos === null ? null : view.state.doc.lineAt(pos)
+            const x = Math.max(contentRect.left + 2, clientX)
+            return view.posAtCoords({ x, y })
           }
-          const startLine = lineAt(event.clientY)
-          if (!startLine) return
+          const startPos = posAt(event.clientX, event.clientY)
+          if (startPos === null) return
           event.preventDefault()
           event.stopPropagation()
           view.focus()
+          const anchor = event.shiftKey ? view.state.selection.main.anchor : startPos
           const apply = (line) => {
-            if (!line) return
-            if (line.number >= startLine.number) {
-              view.dispatch({ selection: { anchor: startLine.from, head: line.to } })
-            } else {
-              view.dispatch({ selection: { anchor: startLine.to, head: line.from } })
-            }
+            if (line === null) return
+            view.dispatch({ selection: { anchor, head: line } })
           }
-          apply(startLine)
+          apply(startPos)
           const onMove = (moveEvent) => {
             if ((moveEvent.buttons & 1) === 0) return
-            apply(lineAt(moveEvent.clientY))
+            apply(posAt(moveEvent.clientX, moveEvent.clientY))
           }
           const onUp = () => {
             window.removeEventListener('mousemove', onMove)

@@ -115,8 +115,8 @@ restores the same editor state.
 3. Expand folders and click a file such as `src/example.ts` or `docs/guide.md`.
    Text files open in the **Editor**; Markdown files open in a rendered preview
    and can switch between **Preview** and **Edit**.
-4. Edit the file and press `Ctrl/Cmd+S` to save. If the file changed on disk,
-   choose to reload or overwrite.
+4. Edit the file; it auto-saves while dirty, or press `Ctrl/Cmd+S` to save
+   immediately. If the file changed on disk, choose to reload or overwrite.
 5. Use `Ctrl/Cmd+P` to jump to a file, or `Ctrl/Cmd+Shift+F` to search across the
    Workspace.
 6. Right-click a folder for **New session here**, **Open in file manager**,
@@ -173,7 +173,8 @@ restores the same editor state.
   icon actions whose text appears on hover; the mobile More menu keeps text
   labels for those actions. In Edit mode, selection works dragging forward,
   backward, or via Shift-click from the current caret; dragging in the
-  line-number gutter selects whole lines.
+  line-number gutter selects whole lines. The toolbar has no Save button;
+  auto-save runs while dirty and `Ctrl/Cmd+S` still saves immediately.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.

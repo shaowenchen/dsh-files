@@ -3195,16 +3195,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               mobileToolsMenu,
             ])
             : [desktopEncodingSelect, lineEndingSelect, reopenEncodingButton, openInBrowserLink],
-          h('button', {
-            key: 'save',
-            type: 'button',
-            className: 'dsh-files-save',
-            disabled: saving || !dirty || version === null || !writable,
-            onClick: () => {
-              setMobileToolsOpen(false)
-              void save()
-            },
-          }, saving ? t('saving') : t('save')),
         ])
 
         const banners = []

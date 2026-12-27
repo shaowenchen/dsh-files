@@ -4,7 +4,9 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 
 - **Compatibility** — supports DSH `>=0.3.0-rc.1 <0.5.0`. Session-scoped
   workspace authorization reads `WorkspaceFileScope.roots` on newer DSH and
-  falls back to the legacy `workspaceRoot` field where it is still provided.
+  falls back to the legacy `workspaceRoot` field where it is still provided;
+  Workspace-scoped routes resolve the default environment's main directory on
+  DSH 0.4 and fall back to the legacy `Workspace.path` field.
 
 ## What it does
 

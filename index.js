@@ -201,6 +201,19 @@ function fsFailure(error, currentVersion) {
   }
 }
 
+function workspaceMainDirectory(ctx, workspace) {
+  if (workspace === undefined) return undefined
+  const environments = ctx.workspaceRegistry && ctx.workspaceRegistry.environments
+  if (
+    workspace.defaultEnvironmentId !== undefined
+    && environments
+    && typeof environments.mainDirectory === 'function'
+  ) {
+    return environments.mainDirectory(workspace.defaultEnvironmentId)
+  }
+  return workspace.path
+}
+
 async function resolveAccessContext(ctx, body, signal, options = {}) {
   const workspaceId = cleanString(body.workspaceId, 512)
   if (workspaceId !== '') {
@@ -214,7 +227,10 @@ async function resolveAccessContext(ctx, body, signal, options = {}) {
     }
     let rootPath
     try {
-      rootPath = workspace.path
+      rootPath = workspaceMainDirectory(ctx, workspace)
+      if (typeof rootPath !== 'string' || rootPath === '') {
+        return { error: failure(500, 'workspace-unavailable', 'The Workspace has no main directory.') }
+      }
     } catch (error) {
       return {
         error: failure(500, 'workspace-unavailable', error instanceof Error ? error.message : String(error)),
@@ -1785,7 +1801,7 @@ async function handleCreateSession(ctx, request) {
   let root
   let directory
   try {
-    root = await realpath(workspace.path)
+    root = await realpath(workspaceMainDirectory(ctx, workspace))
     directory = await nodeExistingPath(root, dirPath === '' || dirPath === '.' ? '.' : dirPath)
     const info = await nodeStat(directory)
     if (!info.isDirectory()) {

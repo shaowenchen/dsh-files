@@ -65,7 +65,10 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   Sessions. A file tab's context menu also offers **Open session** for that
   file's folder.
 - **Inline chat entry** — the plugin entry's file preview area has a fixed compact
-  bottom chat area with the native DSH composer. The fixed row above it contains
+  bottom chat area with the native DSH composer. The composer is the same
+  `conversation.content` component used by the home/Session view, embedded with
+  its transcript views hidden, so there is no separate chat input implementation.
+  The fixed row above it contains
   the status indicator, an auto-scrolling latest-output ticker, expand,
   jump-to-session-details, and minimize buttons; there is no separate transcript
   list in this compact panel. The panel auto-sizes to the status row and

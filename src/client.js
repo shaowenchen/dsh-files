@@ -195,11 +195,8 @@ import { go } from '@codemirror/lang-go'
         'panel.chatTitle': '对话',
         'panel.chatMinimize': '收起为悬浮图标',
         'panel.chatRestore': '展开对话',
-        'panel.chatResize': '拖动调整对话高度',
         'panel.chatWorkspaceRoot': '工作区根目录',
         'panel.chatPlaceholder': '在当前目录开始对话…',
-        'panel.chatSend': '发送',
-        'panel.chatSending': '发送中…',
         'panel.chatRunning': '运行中…',
         'panel.chatReady': '就绪',
         'panel.chatIdle': '空闲',
@@ -207,10 +204,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatLoading': '正在加载对话…',
         'panel.chatExpand': '展开完整对话',
         'panel.openSessionDetail': '跳转到会话详情',
-        'panel.chatYou': '你',
         'panel.chatUnavailable': '会话服务不可用',
-        'panel.chatSendFailed': '发送失败',
-        'panel.chatFileContext': '当前打开的文件',
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
         'panel.outline': '标题',
@@ -381,11 +375,8 @@ import { go } from '@codemirror/lang-go'
         'panel.chatTitle': 'Chat',
         'panel.chatMinimize': 'Minimize to floating icon',
         'panel.chatRestore': 'Open chat',
-        'panel.chatResize': 'Drag to resize chat height',
         'panel.chatWorkspaceRoot': 'Workspace root',
         'panel.chatPlaceholder': 'Start a conversation in this folder…',
-        'panel.chatSend': 'Send',
-        'panel.chatSending': 'Sending…',
         'panel.chatRunning': 'Running…',
         'panel.chatReady': 'Ready',
         'panel.chatIdle': 'Idle',
@@ -393,10 +384,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatLoading': 'Loading conversation…',
         'panel.chatExpand': 'Open full chat',
         'panel.openSessionDetail': 'Open session details',
-        'panel.chatYou': 'You',
         'panel.chatUnavailable': 'Session service unavailable',
-        'panel.chatSendFailed': 'Failed to send',
-        'panel.chatFileContext': 'Open file',
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
         'panel.outline': 'Outline',
@@ -462,7 +450,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-root { -webkit-user-select: text; user-select: text; }
 .dsh-files-panel { -webkit-user-select: text; user-select: text; }
 .dsh-files-root ::selection, .dsh-files-panel ::selection { background: rgba(59, 130, 246, .35); background: var(--dsw-alias-bg-document-selection, rgba(59, 130, 246, .35)); color: inherit; }
-.dsh-files-pre, .dsh-files-md, .dsh-files-cm .cm-content, .dsh-files-chat-compact-body, .dsh-files-chat-ticker, .dsh-files-chat-tab-pane { -webkit-user-select: text; user-select: text; }
+.dsh-files-pre, .dsh-files-md, .dsh-files-cm .cm-content, .dsh-files-chat-ticker, .dsh-files-chat-tab-pane { -webkit-user-select: text; user-select: text; }
 .dsh-files-toolbar { display: flex; align-items: center; gap: 8px; flex: none; min-height: 38px; padding: 6px 10px; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
 .dsh-files-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-tab { appearance: none; border: none; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; padding: 4px 10px; border-radius: calc(var(--dsw-radius-sm) - 2px); cursor: pointer; transition: background .12s ease, color .12s ease; }
@@ -493,14 +481,6 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-chat-ticker::-webkit-scrollbar { display: none; }
 .dsh-files-chat-expand { appearance: none; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .dsh-files-chat-expand:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-.dsh-files-chat-compact-body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; padding: 6px 12px 8px; box-sizing: border-box; }
-.dsh-files-chat-compact-message { display: flex; align-items: flex-start; gap: 6px; flex: none; min-width: 0; font-size: 12px; line-height: 18px; }
-.dsh-files-chat-compact-message[data-role="user"] { color: var(--dsw-alias-label-secondary); }
-.dsh-files-chat-compact-message[data-role="assistant"] { color: var(--dsw-alias-label-primary); }
-.dsh-files-chat-compact-message[data-role="error"] { color: var(--dsw-alias-state-error-primary); }
-.dsh-files-chat-compact-label { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 18px; }
-.dsh-files-chat-compact-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.dsh-files-chat-compact-empty { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; }
 .dsh-files-chat-composer-area { display: flex; flex: none; flex-direction: column; min-height: 0; border-top: .5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); }
 .dsh-files-chat-composer-native { display: flex; flex: none; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
 .dsh-files-chat-composer-native [data-composer-seat] div:has(> [class*="_dock"]) { padding-bottom: 0 !important; }
@@ -509,11 +489,6 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-chat-tab-pane { flex-direction: column; }
 .dsh-files-tab-item[data-kind="chat"] .dsh-files-tab-icon { color: var(--dsw-alias-brand-primary); }
 @keyframes dsh-files-chat-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-.dsh-files-chat-resizer { position: absolute; z-index: 2; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; }
-.dsh-files-chat-resizer::after { content: ''; position: absolute; left: 50%; top: 2px; width: 36px; height: 2px; border-radius: 999px; transform: translateX(-50%); background: var(--dsw-alias-border-l2); opacity: .85; transition: background .12s ease, opacity .12s ease; }
-.dsh-files-chat-resizer:hover::after, .dsh-files-chat-resizer:focus-visible::after { background: var(--dsw-alias-state-business-primary); opacity: 1; }
-.dsh-files-chat-resizer:focus-visible { outline: none; }
-.dsh-files-chat-header { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; min-height: 20px; }
 .dsh-files-chat-minimize { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-tertiary); cursor: pointer; }
 .dsh-files-chat-minimize:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-chat-fab { position: absolute; right: 16px; bottom: 16px; z-index: 20; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: 50%; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
@@ -521,23 +496,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-chat-fab-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
 .dsh-files-chat-native { display: flex; flex: 1; width: 100%; min-width: 0; min-height: 0; }
 .dsh-files-chat-native > * { flex: 1; min-width: 0; min-height: 0; }
-.dsh-files-chat-title { flex: none; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
-.dsh-files-chat-target { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
-.dsh-files-chat-status { flex: none; font-size: 11.5px; color: var(--dsw-alias-brand-primary); }
-.dsh-files-chat-transcript { flex: 1 1 auto; min-height: 0; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 4px; }
-.dsh-files-chat[data-resized="true"] .dsh-files-chat-transcript { max-height: none; }
 .dsh-files-chat-placeholder { padding: 4px 2px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
-.dsh-files-chat-message { display: flex; min-width: 0; }
-.dsh-files-chat-message[data-role="user"] { justify-content: flex-end; }
-.dsh-files-chat-text { max-width: 88%; padding: 6px 9px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
-.dsh-files-chat-message[data-role="user"] .dsh-files-chat-text { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
-.dsh-files-chat-message[data-role="error"] .dsh-files-chat-text { padding-left: 0; padding-right: 0; background: transparent; color: var(--dsw-alias-state-error-primary); }
-.dsh-files-chat-composer { display: flex; align-items: flex-end; gap: 6px; flex: none; min-width: 0; }
-.dsh-files-chat-input { flex: 1; min-width: 0; min-height: 38px; max-height: 110px; box-sizing: border-box; padding: 8px 10px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; line-height: 1.5; outline: none; resize: vertical; }
-.dsh-files-chat-input:focus-visible { border-color: var(--dsw-alias-brand-primary); }
-.dsh-files-chat-input::placeholder { color: var(--dsw-alias-label-tertiary); }
-.dsh-files-chat-send { flex: none; height: 32px; padding: 0 12px; border: none; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, #fff); font: inherit; font-size: 12px; cursor: pointer; }
-.dsh-files-chat-send:disabled { opacity: .45; cursor: default; }
 .dsh-files-chat-error { flex: none; font-size: 11.5px; color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
 .dsh-files-save { appearance: none; display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 12px; border: none; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-button-primary-fill, var(--dsw-alias-brand-primary)); color: var(--dsw-alias-label-primary-foreground, #fff); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: background .12s ease, opacity .12s ease; }
 .dsh-files-save:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary)); }
@@ -626,7 +585,6 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen-input,
 .dsh-files-panel[data-mobile="true"] .dsh-files-search-field,
 .dsh-files-panel[data-mobile="true"] .dsh-files-dialog-input,
-.dsh-files-panel[data-mobile="true"] .dsh-files-chat-input,
 .dsh-files-panel[data-mobile="true"] .dsh-files-select-wrap select,
 .dsh-files-panel[data-mobile="true"] .dsh-files-panel-select { font-size: 16px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-tree-filter,
@@ -3651,6 +3609,22 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         && typeof renderFactorySlot === 'function'
         && typeof SessionProvider === 'function',
       )
+      const renderNativeConversation = (slots, { key, className, placeholderClassName }) => {
+        if (!canRenderNative) {
+          return h('div', { key, className: placeholderClassName },
+            typeof renderFactorySlot !== 'function' || typeof SessionProvider !== 'function'
+              ? t('panel.chatUnavailable')
+              : (retainError !== '' ? retainError : t('panel.chatLoading')))
+        }
+        return h('div', { key, className },
+          h(SessionProvider, { session: chatReference.reference },
+            renderFactorySlot('conversation.content', {
+              variant: 'embedded',
+              phase: 'active',
+              hero: false,
+              onWorkspaceSelected: handleChatWorkspaceSelected,
+            }, { slots })))
+      }
 
       if (mode === 'full') {
         return h('section', {
@@ -3658,19 +3632,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           className: 'dsh-files-chat dsh-files-chat-full',
           'aria-label': t('panel.chatTitle'),
         }, [
-          canRenderNative
-            ? h('div', { key: 'native', className: 'dsh-files-chat-native' },
-              h(SessionProvider, { session: chatReference.reference },
-                renderFactorySlot('conversation.content', {
-                  variant: 'embedded',
-                  phase: 'active',
-                  hero: false,
-                  onWorkspaceSelected: handleChatWorkspaceSelected,
-                }, { slots: CHAT_CONVERSATION_SLOTS })))
-            : h('div', { key: 'placeholder', className: 'dsh-files-chat-placeholder' },
-              typeof renderFactorySlot !== 'function' || typeof SessionProvider !== 'function'
-                ? t('panel.chatUnavailable')
-                : (retainError !== '' ? retainError : t('panel.chatLoading'))),
+          renderNativeConversation(CHAT_CONVERSATION_SLOTS, {
+            key: 'native',
+            className: 'dsh-files-chat-native',
+            placeholderClassName: 'dsh-files-chat-placeholder',
+          }),
           canRenderNative && retainError !== ''
             ? h('div', { key: 'error', className: 'dsh-files-chat-error', role: 'alert' }, retainError)
             : null,
@@ -3757,19 +3723,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }, h(IconMinimize, { size: 14 })),
         ]),
         h('div', { key: 'composer', className: 'dsh-files-chat-composer-area' },
-          canRenderNative
-            ? h('div', { key: 'composer-native', className: 'dsh-files-chat-composer-native' },
-              h(SessionProvider, { session: chatReference.reference },
-                renderFactorySlot('conversation.content', {
-                  variant: 'embedded',
-                  phase: 'active',
-                  hero: false,
-                  onWorkspaceSelected: handleChatWorkspaceSelected,
-                }, { slots: CHAT_COMPOSER_ONLY_SLOTS })))
-            : h('div', { key: 'placeholder', className: 'dsh-files-chat-composer-placeholder' },
-              typeof renderFactorySlot !== 'function' || typeof SessionProvider !== 'function'
-                ? t('panel.chatUnavailable')
-                : (retainError !== '' ? retainError : t('panel.chatLoading')))),
+          renderNativeConversation(CHAT_COMPOSER_ONLY_SLOTS, {
+            key: 'composer-native',
+            className: 'dsh-files-chat-composer-native',
+            placeholderClassName: 'dsh-files-chat-composer-placeholder',
+          })),
       ]),
       ])
     }

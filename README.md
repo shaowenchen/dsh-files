@@ -252,7 +252,8 @@ restores the same editor state.
   fixed to the bottom of the preview. A fixed status row shows the turn status,
   an auto-scrolling latest-output ticker, expand, jump-to-session-details, and
   minimize buttons; the native DSH composer sits directly below it, without a
-  separate transcript list. The panel auto-sizes to the status row and composer;
+  separate transcript list, reusing the same native conversation composer as
+  the home/Session view. The panel auto-sizes to the status row and composer;
   minimizing collapses it into a floating chat button whose state is also
   remembered. Expanding opens a dedicated **Chat** tab with a chat icon in the
   file tab strip; that tab embeds the full native DSH Conversation view and

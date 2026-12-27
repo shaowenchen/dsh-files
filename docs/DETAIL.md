@@ -2,6 +2,10 @@
 
 This plugin adds an editable file view to the right sidebar of the DSH Web UI.
 
+- **Compatibility** — supports DSH `>=0.3.0-rc.1 <0.5.0`. Session-scoped
+  workspace authorization reads `WorkspaceFileScope.roots` on newer DSH and
+  falls back to the legacy `workspaceRoot` field where it is still provided.
+
 ## What it does
 
 - **Left sidebar page** — the sidebar gains a **File editor** entry. The page has a

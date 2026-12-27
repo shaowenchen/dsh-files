@@ -79,7 +79,7 @@ dsh plugin --profile web remove dsh-files
 
 ## Requirements
 
-- DSH `^0.3.0-rc.4`
+- DSH `>=0.3.0-rc.1 <0.5.0`
 - Node.js `>= 22`
 
 ## Configuration

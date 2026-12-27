@@ -264,10 +264,16 @@ async function resolveAccessContext(ctx, body, signal, options = {}) {
       return { error: failure(403, 'read-only', 'The Session is in read-only mode.') }
     }
   }
+  const rootPath = Array.isArray(scope.roots) && scope.roots.length > 0 && typeof scope.roots[0].rootDir === 'string'
+    ? scope.roots[0].rootDir
+    : scope.workspaceRoot
+  if (typeof rootPath !== 'string' || rootPath === '') {
+    return { error: failure(500, 'scope-unavailable', 'The Session workspace scope is unavailable.') }
+  }
   return {
     workspaceId: '',
     sessionId,
-    rootPath: scope.workspaceRoot,
+    rootPath,
     policy,
     live: live !== undefined,
   }

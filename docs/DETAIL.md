@@ -14,7 +14,7 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   Workspace, expanded folders, open tabs, active file, and chat target are
   remembered in browser storage, along with tree filter and scroll position,
   preview/editor scroll positions and view mode, collapsed sidebar, immersive
-  layout, outline height, chat height and minimized state, and mapped chat Session.
+  layout, outline height, chat minimized state, and mapped chat Session.
   The directory sidebar width is draggable within 220–560px (capped at 42% of
   the panel), double-click resets it, and the width persists. The mobile drawer
   has the same handle, is capped at 88vw, and stores its own width. Switching to
@@ -68,8 +68,8 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   bottom chat area with the native DSH composer. The fixed row above it contains
   the status indicator, an auto-scrolling latest-output ticker, expand,
   jump-to-session-details, and minimize buttons; there is no separate transcript
-  list in this compact panel. The panel height is resizable and remembered;
-  minimizing collapses it into a floating chat button whose state is also
+  list in this compact panel. The panel auto-sizes to the status row and
+  composer; minimizing collapses it into a floating chat button whose state is also
   remembered. Expanding opens a dedicated **Chat** tab with a chat icon in the
   file tab strip; the jump button opens the current Session details in the native
   Session page.

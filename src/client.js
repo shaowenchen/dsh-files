@@ -3497,20 +3497,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const [chatReference, setChatReference] = useState(null)
       const tickerRef = useRef(null)
       const turnWasRunningRef = useRef(false)
-      const chatPanelRef = useRef(null)
-      const resizeDragRef = useRef(null)
-      const [chatHeight, setChatHeight] = useState(() => {
-        if (mode !== 'compact') return null
-        try {
-          if (typeof window === 'undefined') return null
-          const raw = window.localStorage.getItem(CHAT_HEIGHT_STORAGE_KEY)
-          if (raw === null) return null
-          const parsed = Number(raw)
-          return Number.isFinite(parsed) && parsed >= 160 ? Math.round(parsed) : null
-        } catch {
-          return null
-        }
-      })
       const chatMinimizedKey = mobile === true
         ? `${CHAT_MINIMIZED_STORAGE_KEY}.mobile`
         : CHAT_MINIMIZED_STORAGE_KEY
@@ -3527,15 +3513,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       })
 
       useEffect(() => {
-        if (mode !== 'compact' || chatHeight === null) return
+        if (mode !== 'compact') return
         try {
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem(CHAT_HEIGHT_STORAGE_KEY, String(chatHeight))
-          }
+          if (typeof window !== 'undefined') window.localStorage.removeItem(CHAT_HEIGHT_STORAGE_KEY)
         } catch {
           // Storage may be unavailable; the height still applies for this mount.
         }
-      }, [chatHeight, mode])
+      }, [mode])
 
       useEffect(() => {
         if (mode !== 'compact') return
@@ -3661,63 +3645,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         if (element) element.scrollLeft = element.scrollWidth
       }, [tickerText])
 
-      const maxChatHeight = () => {
-        const panel = chatPanelRef.current
-        const parent = panel ? panel.parentElement : null
-        const parentHeight = parent
-          ? parent.getBoundingClientRect().height
-          : (typeof window !== 'undefined' ? window.innerHeight : 0)
-        return Math.max(160, Math.floor(parentHeight * 0.8))
-      }
-      const applyChatHeight = (height) => {
-        setChatHeight(Math.round(Math.min(maxChatHeight(), Math.max(160, height))))
-      }
-      const onResizeStart = (event) => {
-        if (event.button !== undefined && event.button !== 0) return
-        const panel = chatPanelRef.current
-        if (!panel) return
-        event.preventDefault()
-        resizeDragRef.current = {
-          pointerId: event.pointerId,
-          startY: event.clientY,
-          startHeight: panel.getBoundingClientRect().height,
-        }
-        try {
-          event.currentTarget.setPointerCapture(event.pointerId)
-        } catch {
-          // Pointer capture is best effort.
-        }
-      }
-      const onResizeMove = (event) => {
-        const drag = resizeDragRef.current
-        if (!drag || drag.pointerId !== event.pointerId) return
-        applyChatHeight(drag.startHeight - (event.clientY - drag.startY))
-      }
-      const onResizeEnd = (event) => {
-        const drag = resizeDragRef.current
-        if (!drag || drag.pointerId !== event.pointerId) return
-        resizeDragRef.current = null
-        try {
-          event.currentTarget.releasePointerCapture(event.pointerId)
-        } catch {
-          // Pointer capture may already be released.
-        }
-      }
-      const onResizeKeyDown = (event) => {
-        const panel = chatPanelRef.current
-        if (!panel) return
-        const current = panel.getBoundingClientRect().height
-        const step = event.shiftKey ? 40 : 16
-        let next
-        if (event.key === 'ArrowUp') next = current + step
-        else if (event.key === 'ArrowDown') next = current - step
-        else if (event.key === 'Home') next = 160
-        else if (event.key === 'End') next = maxChatHeight()
-        else return
-        event.preventDefault()
-        applyChatHeight(next)
-      }
-
       const canRenderNative = Boolean(
         chatReference
         && chatReference.sessionId === sessionId
@@ -3776,33 +3703,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         chatFab,
         h('section', {
         key: 'chat-panel',
-        ref: chatPanelRef,
         className: 'dsh-files-chat dsh-files-chat-compact',
         'data-running': running ? 'true' : undefined,
         'aria-label': t('panel.chatTitle'),
-        style: minimized
-          ? { display: 'none' }
-          : (chatHeight !== null
-            ? { height: `${chatHeight}px`, maxHeight: '80%' }
-            : undefined),
+        style: minimized ? { display: 'none' } : undefined,
       }, [
-        h('div', {
-          key: 'resizer',
-          className: 'dsh-files-chat-resizer',
-          role: 'separator',
-          'aria-orientation': 'horizontal',
-          'aria-label': t('panel.chatResize'),
-          'aria-valuemin': 160,
-          'aria-valuemax': Math.round(maxChatHeight()),
-          'aria-valuenow': chatHeight !== null ? Math.round(chatHeight) : undefined,
-          tabIndex: 0,
-          title: t('panel.chatResize'),
-          onPointerDown: onResizeStart,
-          onPointerMove: onResizeMove,
-          onPointerUp: onResizeEnd,
-          onPointerCancel: onResizeEnd,
-          onKeyDown: onResizeKeyDown,
-        }),
         h('div', { key: 'status-row', className: 'dsh-files-chat-status-row' }, [
           h('span', { key: 'status', className: 'dsh-files-chat-status-left', title: statusText }, [
             h('span', {

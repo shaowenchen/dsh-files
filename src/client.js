@@ -33,7 +33,7 @@ import { xml } from '@codemirror/lang-xml'
 import { yaml } from '@codemirror/lang-yaml'
 import { go } from '@codemirror/lang-go'
     const h = React.createElement
-    const { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } = React
+    const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useDeferredValue } = React
 
     const PLUGIN_ID = 'dsh-files'
     const NS = 'dshFiles'
@@ -681,8 +681,9 @@ a.dsh-files-icon-btn { text-decoration: none; }
 .dsh-files-icon-btn:disabled { opacity: .45; cursor: default; }
 .dsh-files-panel-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-left { position: relative; display: flex; flex-direction: column; flex: none; width: var(--dsh-files-sidebar-width, clamp(240px, 24vw, 340px)); max-width: 42%; min-height: 0; border-right: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-sizing: border-box; }
-.dsh-files-left[data-collapsed="true"] { width: 32px; max-width: none; align-items: center; }
+.dsh-files-left[data-collapsed="true"] { width: var(--dsh-files-sidebar-collapsed-width, 32px); max-width: none; align-items: stretch; }
 .dsh-files-left[data-collapsed="true"] > :not(.dsh-files-sidebar-expand) { display: none; }
+.dsh-files-left[data-collapsed="true"] .dsh-files-sidebar-expand { width: 100%; height: 34px; margin-top: 0; padding: 0 10px; border-radius: 0; border-bottom: .5px solid var(--dsw-alias-border-l2); box-sizing: border-box; justify-content: flex-start; }
 .dsh-files-sidebar-expand { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 28px; margin-top: 8px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .dsh-files-sidebar-expand:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-sidebar-resizer { position: absolute; z-index: 8; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; touch-action: none; }
@@ -5000,6 +5001,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             return false
           }
         })
+        const [collapsedSidebarWidth, setCollapsedSidebarWidth] = useState(32)
+        const tabsBarRef = useRef(null)
         const [sidebarWidth, setSidebarWidth] = useState(() => {
           try {
             if (typeof window === 'undefined') return null
@@ -5035,6 +5038,26 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
         const mobile = dshMobile || narrowViewport
         const activeSidebarWidth = mobile ? mobileSidebarWidth : sidebarWidth
+        useLayoutEffect(() => {
+          if (!sidebarCollapsed || mobile) return undefined
+          const bar = tabsBarRef.current
+          if (!bar) {
+            setCollapsedSidebarWidth(32)
+            return undefined
+          }
+          const measure = () => {
+            const active = bar.querySelector('.dsh-files-tab-item[aria-selected="true"]')
+            const width = active ? Math.round(active.getBoundingClientRect().width) : 0
+            setCollapsedSidebarWidth(width > 0 ? width : 32)
+          }
+          measure()
+          if (typeof ResizeObserver === 'undefined') return undefined
+          const observer = new ResizeObserver(measure)
+          observer.observe(bar)
+          const active = bar.querySelector('.dsh-files-tab-item[aria-selected="true"]')
+          if (active) observer.observe(active)
+          return () => observer.disconnect()
+        }, [sidebarCollapsed, mobile, tabs, activeTabKey, chatTabActive])
         const openChatTab = useCallback(() => {
           setChatTabOpen(true)
           setChatTabActive(true)
@@ -7444,9 +7467,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           key: 'left',
           className: 'dsh-files-left',
           'data-collapsed': !mobile && sidebarCollapsed ? 'true' : undefined,
-          style: activeSidebarWidth !== null
-            ? { '--dsh-files-sidebar-width': `${activeSidebarWidth}px` }
-            : undefined,
+          style: {
+            ...(activeSidebarWidth !== null
+              ? { '--dsh-files-sidebar-width': `${activeSidebarWidth}px` }
+              : {}),
+            ...(!mobile && sidebarCollapsed
+              ? { '--dsh-files-sidebar-collapsed-width': `${collapsedSidebarWidth}px` }
+              : {}),
+          },
         }, [
           !mobile && sidebarCollapsed
             ? h('button', {
@@ -7547,6 +7575,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             key: 'tabs',
             className: 'dsh-files-tabs',
             role: 'tablist',
+            ref: tabsBarRef,
           }, [...tabs.map(tab => {
             const isActive = tab.key === activeTabKey && !chatTabActive
             const isDirty = dirtyMap[tab.key] === true

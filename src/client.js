@@ -148,6 +148,7 @@ import { go } from '@codemirror/lang-go'
         'panel.cut': '剪切',
         'panel.paste': '粘贴',
         'panel.closeTab': '关闭标签页',
+        'panel.closeChatTab': '关闭对话标签页',
         'panel.reloadTab': '重新载入标签页',
         'panel.closeOthers': '关闭其他标签页',
         'panel.closeRight': '关闭右侧标签页',
@@ -333,6 +334,7 @@ import { go } from '@codemirror/lang-go'
         'panel.cut': 'Cut',
         'panel.paste': 'Paste',
         'panel.closeTab': 'Close tab',
+        'panel.closeChatTab': 'Close chat tab',
         'panel.reloadTab': 'Reload tab',
         'panel.closeOthers': 'Close other tabs',
         'panel.closeRight': 'Close tabs to the right',
@@ -3079,7 +3081,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           key: 'line-ending-select',
           className: 'dsh-files-format-select',
           value: lineEnding,
-          title: t('panel.lineEnding'),
+          title: `${t('panel.lineEnding')}: ${lineEndingDisplayName(lineEnding)}`,
           'aria-label': t('panel.lineEnding'),
           onChange: event => setLineEnding(event.target.value),
         }, [
@@ -3800,7 +3802,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           onKeyDown: onResizeKeyDown,
         }),
         h('div', { key: 'status-row', className: 'dsh-files-chat-status-row' }, [
-          h('span', { key: 'status', className: 'dsh-files-chat-status-left' }, [
+          h('span', { key: 'status', className: 'dsh-files-chat-status-left', title: statusText }, [
             h('span', {
               key: 'dot',
               className: 'dsh-files-chat-status-dot',
@@ -6980,8 +6982,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 key: 'close',
                 type: 'button',
                 className: 'dsh-files-tab-close',
-                title: t('panel.closeTab'),
-                'aria-label': t('panel.closeTab'),
+                title: t('panel.closeChatTab'),
+                'aria-label': t('panel.closeChatTab'),
                 onClick: (event) => {
                   event.stopPropagation()
                   closeChatTab()

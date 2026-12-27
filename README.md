@@ -171,7 +171,9 @@ restores the same editor state.
   and chat output, using a consistent blue selection highlight. The desktop
   toolbar keeps encoding selection, decode-with-encoding, and open-in-browser as
   icon actions whose text appears on hover; the mobile More menu keeps text
-  labels for those actions.
+  labels for those actions. In Edit mode, selection works dragging forward,
+  backward, or via Shift-click from the current caret; dragging in the
+  line-number gutter selects whole lines.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.

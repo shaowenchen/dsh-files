@@ -769,7 +769,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-scroller { font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; overflow: auto; }
 .dsh-files-cm .cm-content { caret-color: var(--dsw-alias-label-primary); padding: 12px 0; }
 .dsh-files-cm .cm-line { padding: 0 16px 0 8px; }
-.dsh-files-cm .cm-gutters { background: transparent; border: none; color: var(--dsw-alias-label-tertiary); }
+.dsh-files-cm .cm-gutters { background: transparent; border: none; color: var(--dsw-alias-label-tertiary); -webkit-user-select: none; user-select: none; }
 .dsh-files-cm .cm-gutterElement { padding: 0 8px 0 12px; }
 .dsh-files-cm .cm-activeLineGutter { background: transparent; color: var(--dsw-alias-label-secondary); }
 .dsh-files-cm .cm-activeLine { background: var(--dsw-alias-bg-layer-1); }
@@ -2030,6 +2030,43 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }),
         })
         viewRef.current = view
+        const onGutterMouseDown = (event) => {
+          if (event.button !== 0) return
+          const target = event.target
+          if (!target || typeof target.closest !== 'function' || target.closest('.cm-lineNumbers') === null) return
+          const contentRect = view.contentDOM.getBoundingClientRect()
+          const scrollerRect = view.scrollDOM.getBoundingClientRect()
+          const lineAt = (clientY) => {
+            const y = Math.min(Math.max(clientY, scrollerRect.top + 1), scrollerRect.bottom - 1)
+            const pos = view.posAtCoords({ x: contentRect.left + 2, y })
+            return pos === null ? null : view.state.doc.lineAt(pos)
+          }
+          const startLine = lineAt(event.clientY)
+          if (!startLine) return
+          event.preventDefault()
+          event.stopPropagation()
+          view.focus()
+          const apply = (line) => {
+            if (!line) return
+            if (line.number >= startLine.number) {
+              view.dispatch({ selection: { anchor: startLine.from, head: line.to } })
+            } else {
+              view.dispatch({ selection: { anchor: startLine.to, head: line.from } })
+            }
+          }
+          apply(startLine)
+          const onMove = (moveEvent) => {
+            if ((moveEvent.buttons & 1) === 0) return
+            apply(lineAt(moveEvent.clientY))
+          }
+          const onUp = () => {
+            window.removeEventListener('mousemove', onMove)
+            window.removeEventListener('mouseup', onUp)
+          }
+          window.addEventListener('mousemove', onMove)
+          window.addEventListener('mouseup', onUp)
+        }
+        view.dom.addEventListener('mousedown', onGutterMouseDown, true)
         if (typeof onScrollElementRef.current === 'function') {
           onScrollElementRef.current(view.scrollDOM)
         }
@@ -2037,6 +2074,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (typeof onScrollElementRef.current === 'function') {
             onScrollElementRef.current(null)
           }
+          view.dom.removeEventListener('mousedown', onGutterMouseDown, true)
           view.destroy()
           viewRef.current = null
         }

@@ -14,7 +14,7 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   Workspace, expanded folders, open tabs, active file, and chat target are
   remembered in browser storage, along with tree filter and scroll position,
   preview/editor scroll positions and view mode, collapsed sidebar, immersive
-  layout, outline height, and mapped chat Session.
+  layout, outline height, chat height and minimized state, and mapped chat Session.
   The directory sidebar width is draggable within 220–560px (capped at 42% of
   the panel), double-click resets it, and the width persists. The mobile drawer
   has the same handle, is capped at 88vw, and stores its own width. Switching to
@@ -22,7 +22,7 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   workspace asks before discarding unsaved edits.
 - **Directory browsing** uses the existing workspace file tree. Open it with the folder toggle in a file preview header, or open the built-in Files page. Clicking a file in the tree opens it in the current pane.
 - **Session file editor** — the Session view tabs include a **Files** tab, and the right sidebar guide offers the same **File editor** page scoped to the current Session. Session-scoped editors omit the redundant internal title bar to maximize canvas height; fullscreen and mobile file-tree controls are floating buttons at the panel edge. The view reuses the tree, editor, previews, search, and file operations with the Session's working directory as the fixed root; the Workspace picker, Add workspace, and new-Session actions are hidden, so the directory cannot be switched. Tab, expanded-folder, and draft state is stored per Session; chat stays in the native Session view.
-- **Mobile layout** — narrow viewports use an overlay file-tree drawer opened from the panel header, with a floating sidebar button in immersive fullscreen; selecting a file or tapping the backdrop closes it. On phones the editor uses a 16px font with the line-number gutter hidden and focuses when Edit is selected; a `visualViewport` listener pads the panel so the on-screen keyboard does not cover the editor. The toolbar becomes one row (Preview/Edit, More, Save) and encoding, line ending, decode, and open-in-browser controls live in the More menu. Inline chat uses the fixed compact bottom latest-round area with its status row; expanding opens the full chat tab. Fullscreen no longer auto-opens the tree when a file is open, the minimap is hidden, and touch targets, menu items and inputs are enlarged. Immersive fullscreen is a fixed `100dvh` viewport layer with safe-area insets and stays in the mobile layout when the phone rotates to landscape.
+- **Mobile layout** — narrow viewports use an overlay file-tree drawer opened from the panel header, with a floating sidebar button in immersive fullscreen; selecting a file or tapping the backdrop closes it. On phones the editor uses a 16px font with the line-number gutter hidden and focuses when Edit is selected; a `visualViewport` listener pads the panel so the on-screen keyboard does not cover the editor. The toolbar becomes one row (Preview/Edit, More) and encoding, line ending, decode, and open-in-browser controls live in the More menu. Inline chat uses the fixed compact bottom latest-round area with its native composer and status row; it can be minimized or expanded into the full chat tab. Fullscreen no longer auto-opens the tree when a file is open, the minimap is hidden, and touch targets, menu items and inputs are enlarged. Immersive fullscreen is a fixed `100dvh` viewport layer with safe-area insets and stays in the mobile layout when the phone rotates to landscape.
 - **Editing** uses CodeMirror 6 with syntax highlighting, line numbers, bracket matching, multiple cursors, undo/redo, indentation, autocomplete, and find/replace (`Ctrl/Cmd+F`). Open files stay in tabs with dirty indicators and close buttons; each tab preserves its editor and undo state. `Ctrl/Cmd+S` saves the active file; content edits also auto-save once per second while dirty, and the toolbar has no Save button. The editor toolbar shows the current character count and updates as the text changes, broken down into Chinese and English character counts. Left-button drag selection works across characters and multiple lines in Edit, Markdown/plain preview, and chat output, using a consistent blue selection highlight; dragging from links or images starts a text selection instead of a native drag. Edit selection works forward, backward, and via Shift-click from the current caret; dragging in the line-number gutter also follows the pointer position for character-level selection rather than whole-line snapping. Desktop encoding selection, decode-with-encoding, and open-in-browser actions are icon buttons whose labels appear on hover; the mobile More menu keeps text labels.
 - **Minimap** — text previews and the code editor render a compact minimap on the right side of the file pane. Clicking or dragging it, or using the mouse wheel, arrow keys, Page Up/Page Down, Home, or End, scrolls the active viewport quickly.
 - **Tab actions** — right-click an open file tab for **Close tab**, **Close other tabs**, **Close tabs to the right**, and **Close all tabs**; closing dirty tabs uses the in-panel confirmation.
@@ -66,9 +66,12 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   file's folder.
 - **Inline chat entry** — the plugin entry's file preview area has a fixed compact
   bottom chat area showing only the latest conversation round (auto-scrolled to
-  the latest output) with no input box. The fixed row above it contains the
-  status indicator, an auto-scrolling latest-output ticker, and an expand button.
-  Expanding opens a dedicated **Chat** tab with a chat icon in the file tab strip.
+  the latest output), with the native DSH composer directly below it. The fixed
+  row above it contains the status indicator, an auto-scrolling latest-output
+  ticker, expand, and minimize buttons. The panel height is resizable and
+  remembered; minimizing collapses it into a floating chat button whose state is
+  also remembered. Expanding opens a dedicated **Chat** tab with a chat icon in
+  the file tab strip.
   That tab embeds the native DSH `conversation.content` view and composer through
   the shared session provider, retaining the target directory Session with the
   conversation facet. It supports the native turn lifecycle (send, wait for the

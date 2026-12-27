@@ -177,6 +177,13 @@ restores the same editor state.
   line-number gutter uses the pointer position for character-level selection
   rather than whole-line snapping. The toolbar has no Save button;
   auto-save runs while dirty and `Ctrl/Cmd+S` still saves immediately.
+- **Find and replace**: the editor toolbar has a find button and a winc-style
+  floating bar at the top-right of the edit area. `Ctrl/Cmd+F` opens find,
+  `Ctrl/Cmd+R` opens replace, `F3` / `Ctrl/Cmd+G` and `Shift+F3` /
+  `Shift+Ctrl/Cmd+G` move between matches, and `Escape` closes it. The bar
+  supports match count, case-sensitive, whole-word, regex, previous/next,
+  expandable replace row, replace one/all, and select-all-matches. Opening find
+  from Markdown or plain preview switches to Edit mode so the same bar is used.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.

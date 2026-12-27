@@ -1,9 +1,23 @@
 import * as React from 'react'
 import { FileTypeIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { basicSetup } from 'codemirror'
-import { Compartment, EditorState } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
+import { Compartment, EditorState, Prec } from '@codemirror/state'
+import { EditorView, keymap, runScopeHandlers } from '@codemirror/view'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import {
+  SearchQuery,
+  closeSearchPanel,
+  findNext,
+  findPrevious,
+  getSearchQuery,
+  openSearchPanel,
+  replaceAll,
+  replaceNext,
+  search,
+  searchPanelOpen,
+  selectMatches,
+  setSearchQuery,
+} from '@codemirror/search'
 import { tags } from '@lezer/highlight'
 import { javascript } from '@codemirror/lang-javascript'
 import { html } from '@codemirror/lang-html'
@@ -204,6 +218,19 @@ import { go } from '@codemirror/lang-go'
         'panel.chatLoading': '正在加载对话…',
         'panel.chatExpand': '展开完整对话',
         'panel.openSessionDetail': '跳转到会话详情',
+        'panel.find': '查找',
+        'panel.replace': '替换',
+        'panel.findNext': '下一个匹配',
+        'panel.findPrevious': '上一个匹配',
+        'panel.replaceOne': '替换当前',
+        'panel.matchCase': '区分大小写',
+        'panel.wholeWord': '全词匹配',
+        'panel.useRegex': '正则表达式',
+        'panel.toggleReplace': '展开/收起替换',
+        'panel.closeFind': '关闭查找',
+        'panel.findNoResults': '无结果',
+        'panel.findInvalidRegex': '正则表达式无效',
+        'panel.selectAllMatches': '选中全部匹配',
         'panel.chatUnavailable': '会话服务不可用',
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
@@ -384,6 +411,19 @@ import { go } from '@codemirror/lang-go'
         'panel.chatLoading': 'Loading conversation…',
         'panel.chatExpand': 'Open full chat',
         'panel.openSessionDetail': 'Open session details',
+        'panel.find': 'Find',
+        'panel.replace': 'Replace',
+        'panel.findNext': 'Next match',
+        'panel.findPrevious': 'Previous match',
+        'panel.replaceOne': 'Replace',
+        'panel.matchCase': 'Match case',
+        'panel.wholeWord': 'Whole word',
+        'panel.useRegex': 'Regular expression',
+        'panel.toggleReplace': 'Toggle replace',
+        'panel.closeFind': 'Close find',
+        'panel.findNoResults': 'No results',
+        'panel.findInvalidRegex': 'Invalid regular expression',
+        'panel.selectAllMatches': 'Select all matches',
         'panel.chatUnavailable': 'Session service unavailable',
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
@@ -512,6 +552,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-editor { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; border: none; outline: none; background: transparent; color: var(--dsw-alias-label-primary); font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; padding: 16px 20px; tab-size: 2; overflow: auto; }
 .dsh-files-pre { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 16px 20px; white-space: pre; font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-primary); cursor: text; }
 .dsh-files-md { flex: 1; min-height: 0; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; overflow: auto; padding: 20px 28px 40px; white-space: normal; font-size: 14px; line-height: 1.7; color: var(--dsw-alias-label-primary); cursor: text; }
+.dsh-files-pre:focus, .dsh-files-md:focus { outline: none; }
 .dsh-files-md > :first-child { margin-top: 0; }
 .dsh-files-md h1, .dsh-files-md h2, .dsh-files-md h3, .dsh-files-md h4, .dsh-files-md h5, .dsh-files-md h6 { margin: 1.1em 0 .5em; font-weight: 600; line-height: 1.35; }
 .dsh-files-md h1 { font-size: 1.6em; }
@@ -580,6 +621,16 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-content { padding: 8px 0 max(120px, 35vh); }
 .dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-line { padding: 0 14px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-tooltip { font-size: 14px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-panels-top { top: 4px; right: 4px; width: calc(100% - 8px); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .cm-panels-bottom { bottom: 4px; right: 4px; width: calc(100% - 8px); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar { gap: 4px; padding: 6px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar-row { gap: 2px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar-input { height: 32px; font-size: 16px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar-input { min-width: 0; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar-btn { height: 30px; min-width: 24px; padding: 0 2px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar-expand { padding: 0; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar-count { min-width: 24px; max-width: 64px; font-size: 10px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-cm .dsh-files-findbar-separator { margin: 0; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-md { padding: 16px 16px 40px; font-size: 15px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-pre { padding: 12px 14px; font-size: 14px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-tree-filter,
@@ -745,8 +796,30 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-activeLine { background: var(--dsw-alias-bg-layer-1); }
 .dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background-color: var(--dsh-files-selection-bg) !important; }
 .dsh-files-cm .cm-cursor, .dsh-files-cm .cm-dropCursor { border-left-color: var(--dsw-alias-label-primary); }
-.dsh-files-cm .cm-panels { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
+.dsh-files-cm .cm-panels { background: transparent; color: var(--dsw-alias-label-primary); border: 0; }
+.dsh-files-cm .cm-panels-top, .dsh-files-cm .cm-panels-bottom { position: absolute; right: 8px; left: auto; z-index: 60; width: min(520px, calc(100% - 16px)); }
+.dsh-files-cm .cm-panels-top { top: 8px; }
+.dsh-files-cm .cm-panels-bottom { bottom: 8px; }
 .dsh-files-cm .cm-search { font-size: 12px; padding: 5px 8px; }
+.dsh-files-cm .dsh-files-findbar { display: flex; flex-direction: column; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-panel); color: var(--dsw-alias-label-primary); font-family: var(--dsw-font-family, inherit); font-size: 12px; }
+.dsh-files-cm .dsh-files-findbar-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.dsh-files-cm .dsh-files-findbar-input { flex: 1; min-width: 60px; height: 26px; box-sizing: border-box; padding: 0 7px; border: .5px solid var(--dsw-alias-border-l2); border-radius: 5px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; }
+.dsh-files-cm .dsh-files-findbar-input:focus-visible { border-color: var(--dsw-alias-state-business-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent); }
+.dsh-files-cm .dsh-files-findbar-input::placeholder { color: var(--dsw-alias-label-tertiary); }
+.dsh-files-cm .dsh-files-findbar-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; flex: none; height: 24px; min-width: 24px; padding: 0 5px; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.dsh-files-cm .dsh-files-findbar-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dsh-files-cm .dsh-files-findbar-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: inset 0 0 0 .5px var(--dsw-alias-border-l2); }
+.dsh-files-cm .dsh-files-findbar-count { flex: none; min-width: 34px; max-width: 110px; overflow: hidden; text-align: right; text-overflow: ellipsis; color: var(--dsw-alias-label-secondary); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dsh-files-cm .dsh-files-findbar-count[data-state="error"] { color: var(--dsw-alias-state-error-primary); }
+.dsh-files-cm .dsh-files-findbar-separator { flex: none; width: .5px; height: 18px; margin: 0 2px; background: var(--dsw-alias-border-l2); }
+.dsh-files-cm .dsh-files-findbar-expand { padding: 0; }
+.dsh-files-cm .dsh-files-findbar-chevron { display: inline-flex; font-size: 16px; line-height: 1; transform: rotate(0deg); transition: transform .12s ease; }
+.dsh-files-cm .dsh-files-findbar-expand[aria-expanded="true"] .dsh-files-findbar-chevron { transform: rotate(90deg); }
+.dsh-files-cm .dsh-files-findbar-action { padding: 0 8px; }
+.dsh-files-cm .dsh-files-findbar-replace-row[hidden] { display: none; }
+.dsh-files-cm .dsh-files-findbar-replace-row .dsh-files-findbar-input { min-width: 80px; }
+.dsh-files-cm .cm-searchMatch { background: rgba(250, 204, 21, .35); border-radius: 2px; }
+.dsh-files-cm .cm-searchMatch-selected { background: rgba(250, 204, 21, .72); box-shadow: inset 0 0 0 1px rgba(180, 130, 0, .65); }
 .dsh-files-cm .cm-textfield { height: 26px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; }
 .dsh-files-cm .cm-button { height: 26px; padding: 0 8px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .dsh-files-cm .cm-tooltip { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
@@ -1922,6 +1995,421 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return []
     }
 
+    function makeFindElement(tag, properties = {}, children = []) {
+      const node = document.createElement(tag)
+      for (const [key, value] of Object.entries(properties)) {
+        if (value === undefined || value === null) continue
+        if (key === 'className') node.className = value
+        else if (key === 'text') node.textContent = value
+        else if (key === 'attributes') {
+          for (const [name, attr] of Object.entries(value)) node.setAttribute(name, attr)
+        } else if (key === 'on') {
+          for (const [name, handler] of Object.entries(value)) node.addEventListener(name, handler)
+        } else if (key in node) node[key] = value
+        else node.setAttribute(key, value)
+      }
+      for (const child of children) {
+        if (child === null || child === undefined) continue
+        node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child)
+      }
+      return node
+    }
+
+    function sameSearchQuery(left, right) {
+      return Boolean(left && right
+        && left.search === right.search
+        && left.caseSensitive === right.caseSensitive
+        && left.wholeWord === right.wholeWord
+        && left.regexp === right.regexp
+        && left.replace === right.replace)
+    }
+
+    class EditorSearchPanel {
+      constructor(view, t) {
+        this.view = view
+        this.t = t
+        this.query = getSearchQuery(view.state)
+        this.options = {
+          caseSensitive: this.query.caseSensitive,
+          wholeWord: this.query.wholeWord,
+          regexp: this.query.regexp,
+        }
+        this.replaceOpen = false
+        this.canReplace = !view.state.readOnly
+        this.countTimer = null
+        this.destroyed = false
+        this.build()
+        this.setQuery(this.query)
+        this.dom.__dshOpenFind = () => {
+          this.setReplaceOpen(false)
+          this.focusSearch()
+        }
+        this.dom.__dshOpenReplace = () => {
+          if (!this.canReplace) return
+          this.setReplaceOpen(true)
+          this.focusReplace()
+        }
+        this.scheduleCount()
+      }
+
+      get top() { return true }
+      get pos() { return 70 }
+
+      build() {
+        const t = this.t
+        this.expandButton = makeFindElement('button', {
+          className: 'dsh-files-findbar-btn dsh-files-findbar-expand',
+          type: 'button',
+          title: t('panel.toggleReplace'),
+          attributes: { 'aria-label': t('panel.toggleReplace'), 'aria-expanded': 'false' },
+          on: { click: () => this.setReplaceOpen(!this.replaceOpen) },
+        }, [
+          makeFindElement('span', { className: 'dsh-files-findbar-chevron', text: '›' }),
+        ])
+        this.searchInput = makeFindElement('input', {
+          className: 'dsh-files-findbar-input',
+          type: 'text',
+          placeholder: t('panel.find'),
+          attributes: {
+            name: 'search',
+            'aria-label': t('panel.find'),
+            'main-field': 'true',
+            autocomplete: 'off',
+            autocapitalize: 'off',
+            autocorrect: 'off',
+            spellcheck: 'false',
+          },
+          on: { input: () => this.commit(), keydown: event => this.onKeyDown(event) },
+        })
+        this.countElement = makeFindElement('span', {
+          className: 'dsh-files-findbar-count',
+          attributes: { 'aria-live': 'polite' },
+        })
+        this.optionButtons = {
+          caseSensitive: this.buildOption('caseSensitive', 'Aa', `${t('panel.matchCase')} (Alt+C)`),
+          wholeWord: this.buildOption('wholeWord', 'W', `${t('panel.wholeWord')} (Alt+W)`),
+          regexp: this.buildOption('regexp', '.*', `${t('panel.useRegex')} (Alt+R)`),
+        }
+        this.prevButton = makeFindElement('button', {
+          className: 'dsh-files-findbar-btn',
+          type: 'button',
+          title: `${t('panel.findPrevious')} (Shift+F3 / Ctrl+Shift+G)`,
+          attributes: { 'aria-label': t('panel.findPrevious') },
+          text: '↑',
+          on: { click: () => { findPrevious(this.view) } },
+        })
+        this.nextButton = makeFindElement('button', {
+          className: 'dsh-files-findbar-btn',
+          type: 'button',
+          title: `${t('panel.findNext')} (F3 / Ctrl+G)`,
+          attributes: { 'aria-label': t('panel.findNext') },
+          text: '↓',
+          on: { click: () => { findNext(this.view) } },
+        })
+        this.closeButton = makeFindElement('button', {
+          className: 'dsh-files-findbar-btn',
+          type: 'button',
+          title: t('panel.closeFind'),
+          attributes: { 'aria-label': t('panel.closeFind') },
+          text: '×',
+          on: { click: () => closeSearchPanel(this.view) },
+        })
+        this.replaceInput = makeFindElement('input', {
+          className: 'dsh-files-findbar-input',
+          type: 'text',
+          placeholder: t('panel.replace'),
+          attributes: {
+            name: 'replace',
+            'aria-label': t('panel.replace'),
+            autocomplete: 'off',
+            autocapitalize: 'off',
+            autocorrect: 'off',
+            spellcheck: 'false',
+          },
+          on: { input: () => this.commit(), keydown: event => this.onKeyDown(event) },
+        })
+        this.replaceButton = makeFindElement('button', {
+          className: 'dsh-files-findbar-btn dsh-files-findbar-action',
+          type: 'button',
+          title: `${t('panel.replaceOne')} (Ctrl+Shift+1)`,
+          attributes: { 'aria-label': t('panel.replaceOne') },
+          text: t('panel.replaceOne'),
+          on: { click: () => { replaceNext(this.view) } },
+        })
+        this.replaceAllButton = makeFindElement('button', {
+          className: 'dsh-files-findbar-btn dsh-files-findbar-action',
+          type: 'button',
+          title: `${t('panel.replaceAll')} (Ctrl+Alt+Enter)`,
+          attributes: { 'aria-label': t('panel.replaceAll') },
+          text: t('panel.replaceAll'),
+          on: { click: () => { replaceAll(this.view) } },
+        })
+        this.replaceRow = makeFindElement('div', {
+          className: 'dsh-files-findbar-row dsh-files-findbar-replace-row',
+          hidden: true,
+        }, [this.replaceInput, this.replaceButton, this.replaceAllButton])
+        const firstRow = makeFindElement('div', { className: 'dsh-files-findbar-row' }, [
+          this.expandButton,
+          this.searchInput,
+          this.countElement,
+          this.optionButtons.caseSensitive,
+          this.optionButtons.wholeWord,
+          this.optionButtons.regexp,
+          makeFindElement('span', {
+            className: 'dsh-files-findbar-separator',
+            attributes: { 'aria-hidden': 'true' },
+          }),
+          this.prevButton,
+          this.nextButton,
+          this.closeButton,
+        ])
+        this.dom = makeFindElement('div', {
+          className: 'cm-search dsh-files-findbar',
+          attributes: { role: 'search', 'aria-label': t('panel.find') },
+          on: { keydown: event => this.onKeyDown(event) },
+        }, [firstRow, this.replaceRow])
+        if (!this.canReplace) {
+          this.expandButton.hidden = true
+          this.replaceRow.hidden = true
+        }
+      }
+
+      buildOption(name, label, title) {
+        return makeFindElement('button', {
+          className: 'dsh-files-findbar-btn dsh-files-findbar-option',
+          type: 'button',
+          title,
+          attributes: { 'aria-label': title, 'aria-pressed': 'false' },
+          text: label,
+          on: { click: () => this.toggleOption(name) },
+        })
+      }
+
+      focusSearch() {
+        this.searchInput.focus()
+        this.searchInput.select()
+      }
+
+      focusReplace() {
+        this.replaceInput.focus()
+        this.replaceInput.select()
+      }
+
+      setReplaceOpen(open) {
+        if (!this.canReplace) return
+        this.replaceOpen = open
+        this.replaceRow.hidden = !open
+        this.expandButton.setAttribute('aria-expanded', open ? 'true' : 'false')
+      }
+
+      toggleOption(name) {
+        this.options[name] = !this.options[name]
+        this.syncOptions()
+        this.commit()
+      }
+
+      syncOptions() {
+        for (const [name, button] of Object.entries(this.optionButtons)) {
+          button.setAttribute('aria-pressed', this.options[name] ? 'true' : 'false')
+        }
+      }
+
+      currentQueryFromInputs() {
+        return new SearchQuery({
+          search: this.searchInput.value,
+          caseSensitive: this.options.caseSensitive,
+          wholeWord: this.options.wholeWord,
+          regexp: this.options.regexp,
+          literal: Boolean(this.query && this.query.literal),
+          replace: this.replaceInput.value,
+        })
+      }
+
+      commit() {
+        const next = this.currentQueryFromInputs()
+        if (!sameSearchQuery(next, this.query)) {
+          this.query = next
+          this.view.dispatch({ effects: setSearchQuery.of(next) })
+        }
+        this.scheduleCount()
+      }
+
+      setQuery(query) {
+        this.query = query
+        if (this.searchInput.value !== query.search) this.searchInput.value = query.search
+        if (this.replaceInput.value !== query.replace) this.replaceInput.value = query.replace
+        this.options = {
+          caseSensitive: query.caseSensitive,
+          wholeWord: query.wholeWord,
+          regexp: query.regexp,
+        }
+        this.syncOptions()
+      }
+
+      onKeyDown(event) {
+        if (event.isComposing) return
+        if (runScopeHandlers(this.view, event, 'search-panel')) {
+          event.preventDefault()
+          return
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          closeSearchPanel(this.view)
+          this.view.focus()
+          return
+        }
+        if (event.key === 'Enter' && event.target === this.searchInput) {
+          event.preventDefault()
+          ;(event.shiftKey ? findPrevious : findNext)(this.view)
+          return
+        }
+        if (event.key === 'Enter' && event.target === this.replaceInput) {
+          event.preventDefault()
+          replaceNext(this.view)
+          return
+        }
+        if (event.altKey && !event.ctrlKey && !event.metaKey) {
+          const key = event.key.toLowerCase()
+          if (key === 'c' || key === 'w' || key === 'r') {
+            event.preventDefault()
+            this.toggleOption(key === 'c' ? 'caseSensitive' : key === 'w' ? 'wholeWord' : 'regexp')
+          }
+        }
+      }
+
+      scheduleCount() {
+        if (this.destroyed) return
+        if (this.countTimer) clearTimeout(this.countTimer)
+        this.countTimer = setTimeout(() => {
+          this.countTimer = null
+          this.updateCount()
+        }, 80)
+      }
+
+      updateCount() {
+        const query = getSearchQuery(this.view.state)
+        let text = ''
+        let state = ''
+        if (query.search !== '') {
+          if (!query.valid) {
+            text = this.t('panel.findInvalidRegex')
+            state = 'error'
+          } else {
+            let total = 0
+            let current = 0
+            let limited = false
+            const head = this.view.state.selection.main.head
+            try {
+              const cursor = query.getCursor(this.view.state)
+              for (let next = cursor.next(); !next.done; next = cursor.next()) {
+                if (total >= 1000) {
+                  limited = true
+                  break
+                }
+                total += 1
+                if (next.value.from <= head && head <= next.value.to) current = total
+              }
+            } catch {
+              text = this.t('panel.findInvalidRegex')
+              state = 'error'
+            }
+            if (text === '') {
+              if (total === 0) {
+                text = this.t('panel.findNoResults')
+                state = 'error'
+              } else {
+                const suffix = limited ? '+' : ''
+                text = current > 0 ? `${current}/${total}${suffix}` : `${total}${suffix}`
+              }
+            }
+          }
+        }
+        this.countElement.textContent = text
+        if (state === '') this.countElement.removeAttribute('data-state')
+        else this.countElement.setAttribute('data-state', state)
+      }
+
+      update(update) {
+        const query = getSearchQuery(update.state)
+        const changed = !sameSearchQuery(query, this.query)
+        if (changed) this.setQuery(query)
+        if (changed || update.docChanged || update.selectionSet) this.scheduleCount()
+      }
+
+      mount() {
+        this.focusSearch()
+      }
+
+      destroy() {
+        this.destroyed = true
+        if (this.countTimer) clearTimeout(this.countTimer)
+        this.countTimer = null
+      }
+    }
+
+    function ensureSearchPanel(view) {
+      if (!searchPanelOpen(view.state)) openSearchPanel(view)
+      return true
+    }
+
+    function openFindPanel(view) {
+      ensureSearchPanel(view)
+      const panel = view.dom.querySelector('.dsh-files-findbar')
+      if (panel && typeof panel.__dshOpenFind === 'function') panel.__dshOpenFind()
+      else setTimeout(() => {
+        const mounted = view.dom.querySelector('.dsh-files-findbar')
+        if (mounted && typeof mounted.__dshOpenFind === 'function') mounted.__dshOpenFind()
+      }, 0)
+      return true
+    }
+
+    function openSearchReplacePanel(view) {
+      ensureSearchPanel(view)
+      const expand = () => {
+        const panel = view.dom.querySelector('.dsh-files-findbar')
+        if (panel && typeof panel.__dshOpenReplace === 'function') {
+          panel.__dshOpenReplace()
+          return true
+        }
+        return false
+      }
+      if (!expand()) setTimeout(expand, 0)
+      return true
+    }
+
+    function toggleSearchOption(view, option) {
+      ensureSearchPanel(view)
+      const query = getSearchQuery(view.state)
+      const next = new SearchQuery({
+        search: query.search,
+        caseSensitive: option === 'caseSensitive' ? !query.caseSensitive : query.caseSensitive,
+        wholeWord: option === 'wholeWord' ? !query.wholeWord : query.wholeWord,
+        regexp: option === 'regexp' ? !query.regexp : query.regexp,
+        replace: query.replace,
+        literal: Boolean(query.literal),
+      })
+      view.dispatch({ effects: setSearchQuery.of(next) })
+      return true
+    }
+
+    function runFindAction(view, action) {
+      ensureSearchPanel(view)
+      return action(view)
+    }
+
+    function searchKeymapExtension() {
+      return Prec.high(keymap.of([
+        { key: 'Mod-f', run: openFindPanel, scope: 'editor search-panel' },
+        { key: 'Mod-r', run: openSearchReplacePanel, scope: 'editor search-panel' },
+        { key: 'Alt-c', run: view => toggleSearchOption(view, 'caseSensitive'), scope: 'editor search-panel' },
+        { key: 'Alt-w', run: view => toggleSearchOption(view, 'wholeWord'), scope: 'editor search-panel' },
+        { key: 'Alt-r', run: view => toggleSearchOption(view, 'regexp'), scope: 'editor search-panel' },
+        { key: 'Alt-Enter', run: view => runFindAction(view, selectMatches), scope: 'editor search-panel' },
+        { key: 'Mod-Shift-1', run: view => runFindAction(view, replaceNext), scope: 'editor search-panel' },
+        { key: 'Mod-Alt-Enter', run: view => runFindAction(view, replaceAll), scope: 'editor search-panel' },
+      ]))
+    }
+
     function CodeEditor({
       value,
       path,
@@ -1938,6 +2426,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       revealHeadingToken,
       onScrollElement,
       handleRef,
+      t,
     }) {
       const hostRef = useRef(null)
       const viewRef = useRef(null)
@@ -1964,6 +2453,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             doc: value,
             extensions: [
               basicSetup,
+              search({ top: true, createPanel: view => new EditorSearchPanel(view, t) }),
+              searchKeymapExtension(),
               languageCompartment.current.of(languageExtensionForPath(path)),
               wrapCompartment.current.of(wrap ? EditorView.lineWrapping : []),
               readOnlyCompartment.current.of([
@@ -2139,6 +2630,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       useEffect(() => {
         if (!handleRef) return undefined
         handleRef.current = {
+          openSearch: (replace = false) => {
+            const view = viewRef.current
+            if (!view) return false
+            if (replace) openSearchReplacePanel(view)
+            else openFindPanel(view)
+            return true
+          },
           focus: () => {
             const view = viewRef.current
             if (!view) return
@@ -2523,6 +3021,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const loaderRef = useRef(null)
         const forceReloadRef = useRef(false)
         const editorFocusRef = useRef(null)
+        const pendingFindRef = useRef(null)
         const mobileToolsRef = useRef(null)
         const draftTimerRef = useRef(null)
         const onDirtyChangeRef = useRef(onDirtyChange)
@@ -3026,13 +3525,46 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           return () => clearInterval(timer)
         }, [dirty, writable, status, version, stale, userEdited])
 
+        useEffect(() => {
+          if (mode !== 'edit' || pendingFindRef.current === null) return undefined
+          const replace = pendingFindRef.current
+          pendingFindRef.current = null
+          const frame = requestAnimationFrame(() => {
+            editorFocusRef.current?.openSearch?.(replace)
+          })
+          return () => cancelAnimationFrame(frame)
+        }, [mode])
+
+        const openFindBar = useCallback((replace = false) => {
+          if (mode === 'edit') {
+            editorFocusRef.current?.openSearch?.(replace)
+            return
+          }
+          pendingFindRef.current = replace
+          setMode('edit')
+        }, [mode])
+
         const onRootKeyDown = useCallback((event) => {
           if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
             event.preventDefault()
             event.stopPropagation()
             if (!confirmPending) save()
+            return
           }
-        }, [save, confirmPending])
+          if (
+            !event.defaultPrevented
+            && (event.metaKey || event.ctrlKey)
+            && !event.altKey
+            && !event.shiftKey
+          ) {
+            const key = event.key.toLowerCase()
+            if (key === 'f' || key === 'r') {
+              event.preventDefault()
+              event.stopPropagation()
+              openFindBar(key === 'r')
+            }
+          }
+        }, [save, confirmPending, openFindBar])
 
         const onTextareaKeyDown = useCallback((event) => {
           if (
@@ -3185,6 +3717,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               },
             }, t('edit')),
           ]),
+          h('button', {
+            key: 'find',
+            type: 'button',
+            className: 'dsh-files-icon-btn',
+            title: `${t('panel.find')} (Ctrl/Cmd+F, Ctrl/Cmd+R)`,
+            'aria-label': t('panel.find'),
+            onClick: () => openFindBar(false),
+          }, h(IconSearch, { size: 15 })),
           h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
           h('span', {
             key: 'char-count',
@@ -3304,6 +3844,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             revealHeadingToken: headingTarget && headingTarget.path === path ? headingTarget.token : 0,
             onScrollElement: setEditorScrollElement,
             handleRef: editorFocusRef,
+            t,
           }))
           const previewPane = mode === 'edit'
             ? null
@@ -3311,11 +3852,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               ? h('div', { key: 'md-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('div', {
                   className: 'dsh-files-md',
+                  tabIndex: -1,
                   ref: bindScroll,
                 }, markdown))
               : h('div', { key: 'pre-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('pre', {
                   className: 'dsh-files-pre',
+                  tabIndex: -1,
                   ref: bindScroll,
                 }, text))
           body = h('div', { className: 'dsh-files-body' }, [

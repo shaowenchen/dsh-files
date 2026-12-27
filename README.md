@@ -270,8 +270,8 @@ restores the same editor state.
   and **Edit** in the editor toolbar. Preview renders the current draft. When a
   Markdown file is active, a heading outline is docked to the bottom of the file
   tree and grows upward; drag its top edge (or use the arrow keys) to adjust its
-  height, which is remembered in the browser. Its header chevron collapses or
-  expands it (also remembered). Clicking a heading scrolls Preview or Edit to
+  height, which is remembered in the browser. Clicking anywhere on the outline
+  header collapses or expands it (also remembered). Clicking a heading scrolls Preview or Edit to
   that line.
 - **Fullscreen editing**: with a file open, use the header's fullscreen button to
   enter an immersive view. It keeps the folder sidebar visible (which can be

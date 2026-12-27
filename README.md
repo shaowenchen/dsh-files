@@ -184,6 +184,12 @@ restores the same editor state.
   supports match count, case-sensitive, whole-word, regex, previous/next,
   expandable replace row, replace one/all, and select-all-matches. Opening find
   from Markdown or plain preview switches to Edit mode so the same bar is used.
+- **Deleted files and directories**: deleting an open file or its parent folder
+  from the file tree keeps the tab, preserves its content, and marks it
+  **Deleted** instead of closing it; external deletion behaves the same way.
+  Auto-save pauses while deleted, and a manual save recreates the file (and its
+  parent folders). If the current directory disappears, the directory context
+  repeatedly rolls back to the next parent until it reaches an existing folder.
 - **Minimap**: text previews and the code editor show a compact minimap on the
   right side of the file pane. Click or drag it, or use the mouse wheel, arrow
   keys, Page Up/Page Down, Home, and End to scroll quickly.

@@ -429,8 +429,11 @@ async function handleWrite(ctx, request) {
   }
 
   const stat = await statTarget(fs, target, request.signal)
-  if (stat.error !== undefined) return fsFailure(stat.error)
-  const info = stat.info
+  let info = stat.info
+  if (stat.error !== undefined) {
+    if (stat.error?.code !== 'ENOENT' && stat.error?.code !== 'FS_NOT_FOUND') return fsFailure(stat.error)
+    info = undefined
+  }
   if (info === undefined) {
     try {
       const root = await realpath(access.rootPath)

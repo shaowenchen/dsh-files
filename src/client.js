@@ -122,6 +122,7 @@ import { go } from '@codemirror/lang-go'
         staleConflict: '文件已在磁盘上变化，本次保存未写入。',
         retry: '重试',
         'error.notFound': '文件不存在，可能已被移动或删除。',
+        'panel.fileDeleted': '文件已被删除，内容保留在当前标签页中；保存可重新创建文件。',
         'error.notText': '该文件不是可读取的 UTF-8 文本。',
         'error.tooLarge': '文件超过编辑器的 4 MiB 上限。',
         'error.outsideWorkspace': '文件不在当前会话工作区内，不能通过编辑器保存。',
@@ -315,6 +316,7 @@ import { go } from '@codemirror/lang-go'
         staleConflict: 'The file changed on disk. Your save was not applied.',
         retry: 'Retry',
         'error.notFound': 'The file does not exist or was moved.',
+        'panel.fileDeleted': 'This file was deleted. Its content remains in this tab; saving recreates it.',
         'error.notText': 'This file is not readable UTF-8 text.',
         'error.tooLarge': 'The file exceeds the 4 MiB editor limit.',
         'error.outsideWorkspace': 'The file is outside the Session workspace and cannot be saved from the editor.',
@@ -835,6 +837,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-tab-icon { display: inline-flex; flex: none; color: var(--dsw-alias-label-tertiary); }
 .dsh-files-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-files-tab-dirty { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-label-primary); }
+.dsh-files-tab-deleted { flex: none; padding: 1px 4px; border-radius: 4px; color: var(--dsw-alias-state-error-primary); font-size: 10px; line-height: 14px; white-space: nowrap; }
+.dsh-files-tab-item[data-deleted="true"] .dsh-files-tab-name { color: var(--dsw-alias-label-tertiary); text-decoration: line-through; }
 .dsh-files-tab-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .dsh-files-tab-close:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-panes { display: flex; flex: 1; min-width: 0; min-height: 0; }
@@ -3012,6 +3016,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           externalToken = 0,
           active = true,
           reloadToken = 0,
+          deleted = false,
+          onDeletedChange,
         } = props
         const isMarkdown = /\.(md|markdown)$/i.test(path)
         const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
@@ -3028,9 +3034,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         onDirtyChangeRef.current = onDirtyChange
         const onOutlineChangeRef = useRef(onOutlineChange)
         onOutlineChangeRef.current = onOutlineChange
+        const onDeletedChangeRef = useRef(onDeletedChange)
+        onDeletedChangeRef.current = onDeletedChange
 
         const [status, setStatus] = useState('loading')
         const [error, setError] = useState(null)
+        const [localDeleted, setLocalDeleted] = useState(false)
+        const isDeleted = deleted || localDeleted
+        const isDeletedRef = useRef(isDeleted)
+        isDeletedRef.current = isDeleted
         const [text, setText] = useState('')
         const [saved, setSaved] = useState('')
         const [version, setVersion] = useState(null)
@@ -3189,6 +3201,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }
             const data = await postJson(READ_ENDPOINT, readBody, controller.signal)
             if (controller.signal.aborted) return
+            setLocalDeleted(false)
+            if (isDeletedRef.current && typeof onDeletedChangeRef.current === 'function') {
+              onDeletedChangeRef.current(false)
+            }
             setWritable(data.writable !== false)
             setWriteReason(typeof data.reason === 'string' ? data.reason : '')
             const responseEncoding = typeof data.encoding === 'string' && data.encoding !== '' ? data.encoding : 'utf8'
@@ -3288,6 +3304,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           } catch (caught) {
             if (caught && caught.name === 'AbortError') return
             if (controller.signal.aborted) return
+            if (isMissingFileError(caught)) {
+              setLocalDeleted(true)
+              if (typeof onDeletedChangeRef.current === 'function') onDeletedChangeRef.current(true)
+              setStale(null)
+              setSaveError('')
+              if (versionRef.current !== null) {
+                setStatus('ready')
+                setError(null)
+                if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
+                  rendererRef.current.loaded(versionRef.current)
+                }
+                return
+              }
+            }
             setStatus('error')
             setError({ code: caught && caught.code, message: errorMessage(t, caught) })
             if (rendererRef.current && typeof rendererRef.current.failed === 'function') {
@@ -3314,6 +3344,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setSavedEncoding('utf8')
           setSavedLineEnding('\n')
           setAbsolutePath('')
+          setLocalDeleted(false)
           setStale(null)
           setSaveError('')
           setDraftRecovered(false)
@@ -3323,6 +3354,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           setError(null)
           setStatus('loading')
         }, [path])
+
+        useEffect(() => {
+          if (!deleted) setLocalDeleted(false)
+        }, [deleted])
 
         useEffect(() => {
           if (revision === undefined) return
@@ -3482,6 +3517,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             setSavedLineEnding(lineEnding)
             setStale(null)
             setDraftRecovered(false)
+            setLocalDeleted(false)
+            if (isDeletedRef.current && typeof onDeletedChangeRef.current === 'function') {
+              onDeletedChangeRef.current(false)
+            }
             draftStateRef.current = { ...draftStateRef.current, dirty: false }
             clearStoredDraft(workspaceId, sessionId, path)
             if (rendererRef.current && typeof rendererRef.current.loaded === 'function') {
@@ -3516,14 +3555,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             || status !== 'ready'
             || version === null
             || stale !== null
+            || isDeleted
             || !userEdited
           ) return undefined
           const timer = setInterval(() => {
-            if (!dirtyRef.current || savingRef.current || !writableRef.current || staleRef.current !== null) return
+            if (!dirtyRef.current || savingRef.current || !writableRef.current || staleRef.current !== null || isDeletedRef.current) return
             void saveRef.current?.()
           }, 1000)
           return () => clearInterval(timer)
-        }, [dirty, writable, status, version, stale, userEdited])
+        }, [dirty, writable, status, version, stale, userEdited, isDeleted])
 
         useEffect(() => {
           if (mode !== 'edit' || pendingFindRef.current === null) return undefined
@@ -3790,6 +3830,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               : null,
           ]))
         }
+        if (isDeleted && version !== null) {
+          banners.push(h('div', {
+            key: 'deleted',
+            className: 'dsh-files-banner',
+            'data-tone': 'warn',
+            role: 'status',
+          }, [
+            h('span', { key: 'text' }, t('panel.fileDeleted')),
+            h('button', { key: 'reload', type: 'button', onClick: reloadFromDisk }, t('reloadFromDisk')),
+          ]))
+        }
         if (saveError !== '') {
           banners.push(h('div', {
             key: 'save-error',
@@ -4025,6 +4076,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const message = error instanceof Error ? error.message : String(error || '')
       const code = error && typeof error === 'object' && typeof error.code === 'string' ? error.code : ''
       return /unknown\s+session/i.test(message) || /unknown[-_]?session/i.test(code)
+    }
+
+    function isMissingFileError(error) {
+      return Boolean(error && (
+        error.status === 404
+        || error.code === 'not-found'
+        || error.code === 'not-directory'
+      ))
     }
 
     function ChatPanel({
@@ -4828,6 +4887,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const workspace = workspaces.find(item => item.workspaceId === workspaceId) || workspaces[0]
         const rootPath = locked ? lockedRootPath : (workspace ? workspace.path : '')
         const requestScope = locked ? { sessionId: lockedSessionId } : { workspaceId }
+        const requestScopeRef = useRef(requestScope)
+        requestScopeRef.current = requestScope
         const draftScopeWorkspaceId = locked ? '' : workspaceId
         const draftScopeSessionId = locked ? lockedSessionId : ''
 
@@ -4871,6 +4932,35 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [treeSelection, setTreeSelection] = useState(new Set())
         const [chatDir, setChatDir] = useState('')
         const [chatLabel, setChatLabel] = useState('')
+        const chatDirRef = useRef('')
+        chatDirRef.current = chatDir
+
+        const resolveExistingDirectory = useCallback(async (startDir) => {
+          let dir = typeof startDir === 'string' ? startDir : ''
+          let guard = 0
+          while (dir !== '' && guard < 256) {
+            try {
+              await postJson(LIST_ENDPOINT, { ...requestScopeRef.current, path: dir })
+              return dir
+            } catch (caught) {
+              if (!isMissingFileError(caught)) return dir
+            }
+            dir = parentDirOf(dir)
+            guard += 1
+          }
+          return ''
+        }, [])
+
+        const settleChatDirectory = useCallback(async (startDir) => {
+          const target = typeof startDir === 'string' ? startDir : ''
+          const resolved = await resolveExistingDirectory(target)
+          if (resolved !== target && chatDirRef.current === target) {
+            setChatDir(resolved)
+            setChatLabel(resolved)
+          }
+          return resolved
+        }, [resolveExistingDirectory])
+
         const [chatSessionId, setChatSessionId] = useState('')
         const [outlineByTab, setOutlineByTab] = useState({})
         const [outlineHeight, setOutlineHeight] = useState(() => {
@@ -5526,6 +5616,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   const change = JSON.parse(event.data)
                   const changedPath = change && typeof change.path === 'string' ? change.path : ''
                   schedule(changedPath)
+                  if (
+                    changedPath !== ''
+                    && (chatDirRef.current === changedPath || chatDirRef.current.startsWith(changedPath + '/'))
+                  ) {
+                    void settleChatDirectory(chatDirRef.current)
+                  }
                   if (changedPath === '') return
                   const affected = tabsRef.current.filter(tab => (
                     tab.path === changedPath
@@ -5559,7 +5655,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             if (source) source.close()
             if (timer) clearTimeout(timer)
           }
-        }, [workspaceId, loadDir, watchExpandedKey])
+        }, [workspaceId, loadDir, watchExpandedKey, settleChatDirectory])
 
         useEffect(() => {
           if (workspaceId === '' || tabsWorkspaceId !== workspaceId) return
@@ -5688,10 +5784,21 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           void revealPath(filePath)
           const existing = tabsRef.current.find(tab => tab.path === filePath)
           if (existing) {
-            if (line) {
-              const nextTabs = tabsRef.current.map(tab => tab.key === existing.key
-                ? { ...tab, line, lineToken: (tab.lineToken || 0) + 1 }
-                : tab)
+            let changed = false
+            const nextTabs = tabsRef.current.map(tab => {
+              if (tab.key !== existing.key) return tab
+              let next = tab
+              if (tab.deleted === true) {
+                next = { ...next, deleted: false, externalToken: (next.externalToken || 0) + 1 }
+                changed = true
+              }
+              if (line) {
+                next = { ...next, line, lineToken: (next.lineToken || 0) + 1 }
+                changed = true
+              }
+              return next
+            })
+            if (changed) {
               tabsRef.current = nextTabs
               setTabs(nextTabs)
             }
@@ -5783,26 +5890,32 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }
 
-        const closeTabsUnder = (prefix, includeDirty = true) => {
+        const setTabDeleted = useCallback((key, value) => {
           const oldTabs = tabsRef.current
-          const removed = oldTabs.filter(tab => (
-            (tab.path === prefix || tab.path.startsWith(prefix + '/'))
-            && (includeDirty || dirtyMapRef.current[tab.key] !== true)
-          ))
-          if (removed.length === 0) return
-          for (const tab of removed) clearStoredDraft(draftScopeWorkspaceId, draftScopeSessionId, tab.path)
-          const firstIndex = oldTabs.findIndex(tab => removed.includes(tab))
-          const remaining = oldTabs.filter(tab => !removed.includes(tab))
-          tabsRef.current = remaining
-          setTabs(remaining)
-          const nextDirty = { ...dirtyMapRef.current }
-          for (const tab of removed) delete nextDirty[tab.key]
-          dirtyMapRef.current = nextDirty
-          setDirtyMap(nextDirty)
-          if (removed.some(tab => tab.key === activeTabKey)) {
-            const next = remaining[Math.min(firstIndex, remaining.length - 1)]
-            setActiveTabKey(next ? next.key : '')
-          }
+          let changed = false
+          const nextTabs = oldTabs.map(tab => {
+            if (tab.key !== key || (tab.deleted === true) === value) return tab
+            changed = true
+            return { ...tab, deleted: value }
+          })
+          if (!changed) return
+          tabsRef.current = nextTabs
+          setTabs(nextTabs)
+          if (value) void settleChatDirectory(chatDirRef.current)
+        }, [settleChatDirectory])
+
+        const markTabsDeletedUnder = (prefix) => {
+          const oldTabs = tabsRef.current
+          let changed = false
+          const nextTabs = oldTabs.map(tab => {
+            if (tab.path !== prefix && !tab.path.startsWith(prefix + '/')) return tab
+            if (tab.deleted === true) return tab
+            changed = true
+            return { ...tab, deleted: true }
+          })
+          if (!changed) return
+          tabsRef.current = nextTabs
+          setTabs(nextTabs)
         }
 
         const selectWorkspace = async (nextId) => {
@@ -6197,7 +6310,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           for (const target of targets) {
             try {
               const data = await postJson(DELETE_ENDPOINT, { ...requestScope, path: target })
-              closeTabsUnder(target, false)
+              markTabsDeletedUnder(target)
               removedTargets.push(target)
               if (data && data.trashed) trashedCount += 1
               else deletedCount += 1
@@ -6208,6 +6321,19 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const directories = new Set(targets.map(parentDirOf))
           for (const directory of directories) await loadDir(directory)
           if (removedTargets.length > 0) {
+            setExpanded(previous => {
+              let changed = false
+              const next = {}
+              for (const [dir, open] of Object.entries(previous)) {
+                if (removedTargets.some(target => dir === target || dir.startsWith(target + '/'))) {
+                  changed = true
+                  continue
+                }
+                next[dir] = open
+              }
+              return changed ? next : previous
+            })
+            void settleChatDirectory(chatDirRef.current)
             const nextSelection = new Set()
             for (const selected of treeSelectionRef.current) {
               if (!removedTargets.some(target => selected === target || selected.startsWith(target + '/'))) {
@@ -7424,13 +7550,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }, [...tabs.map(tab => {
             const isActive = tab.key === activeTabKey && !chatTabActive
             const isDirty = dirtyMap[tab.key] === true
+            const isDeleted = tab.deleted === true
             return h('div', {
               key: tab.key,
               role: 'tab',
               className: 'dsh-files-tab-item',
               'aria-selected': isActive,
               'data-active': isActive ? 'true' : 'false',
-              title: tab.path,
+              'data-deleted': isDeleted ? 'true' : undefined,
+              title: isDeleted ? `${tab.path} · ${t('panel.deleted')}` : tab.path,
               onClick: () => {
                 setChatTabActive(false)
                 setActiveTabKey(tab.key)
@@ -7455,6 +7583,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, [
               h('span', { key: 'icon', className: 'dsh-files-tab-icon' }, h(FileTypeIcon, { path: tab.path, size: 14 })),
               h('span', { key: 'name', className: 'dsh-files-tab-name' }, baseNameOf(tab.path)),
+              isDeleted
+                ? h('span', { key: 'deleted', className: 'dsh-files-tab-deleted', title: t('panel.deleted') }, t('panel.deleted'))
+                : null,
               isDirty
                 ? h('span', { key: 'dirty', className: 'dsh-files-tab-dirty', title: t('unsaved') })
                 : null,
@@ -7533,6 +7664,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 headingTarget: headingTarget && headingTarget.tabKey === tab.key ? headingTarget : null,
                 externalToken: tab.externalToken || 0,
                 reloadToken: tab.reloadToken || 0,
+                deleted: tab.deleted === true,
+                onDeletedChange: (value) => setTabDeleted(tab.key, value),
                 active,
                 mobile,
               }))
@@ -7619,6 +7752,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           handleOutlineChange,
           headingTarget,
           setTabDirty,
+          setTabDeleted,
           closeTab,
           openChatTab,
           closeChatTab,

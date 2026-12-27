@@ -447,10 +447,10 @@ import { go } from '@codemirror/lang-go'
 
     const STYLES = `
 .dsh-files-root { display: flex; flex-direction: column; flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; box-sizing: border-box; overflow: hidden; outline: none; color: var(--dsw-alias-label-primary); background: transparent; font-family: var(--dsw-font-family, inherit); }
-.dsh-files-root { -webkit-user-select: text; user-select: text; }
-.dsh-files-panel { -webkit-user-select: text; user-select: text; }
+.dsh-files-root { -webkit-user-select: text !important; user-select: text !important; }
+.dsh-files-panel { -webkit-user-select: text !important; user-select: text !important; }
 .dsh-files-root ::selection, .dsh-files-panel ::selection { background: rgba(59, 130, 246, .35); color: inherit; }
-.dsh-files-pre, .dsh-files-md, .dsh-files-cm .cm-content, .dsh-files-chat-ticker, .dsh-files-chat-tab-pane { -webkit-user-select: text; user-select: text; }
+.dsh-files-pre, .dsh-files-md, .dsh-files-cm .cm-content, .dsh-files-chat-ticker, .dsh-files-chat-tab-pane, .dsh-files-chat-composer-area { -webkit-user-select: text !important; user-select: text !important; }
 .dsh-files-toolbar { display: flex; align-items: center; gap: 8px; flex: none; min-height: 38px; padding: 6px 10px; border-bottom: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
 .dsh-files-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); }
 .dsh-files-tab { appearance: none; border: none; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; line-height: 18px; padding: 4px 10px; border-radius: calc(var(--dsw-radius-sm) - 2px); cursor: pointer; transition: background .12s ease, color .12s ease; }
@@ -2032,7 +2032,53 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           window.addEventListener('mousemove', onMove)
           window.addEventListener('mouseup', onUp)
         }
+        const onTextMouseDown = (event) => {
+          if (event.button !== 0 || event.shiftKey || event.detail > 1) return
+          const target = event.target
+          if (!target || typeof target.closest !== 'function') return
+          if (target.closest('.cm-gutters, button, a, input, textarea, select')) return
+          if (target.closest('.cm-content') === null) return
+          const startPos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+          if (startPos === null) return
+          const existing = view.state.selection.main
+          if (!existing.empty && startPos >= existing.from && startPos < existing.to) return
+          let manual = false
+          let done = false
+          const cleanup = () => {
+            window.removeEventListener('mousemove', onMove)
+            window.removeEventListener('mouseup', onUp)
+          }
+          const onMove = (moveEvent) => {
+            if (done) return
+            if ((moveEvent.buttons & 1) === 0) {
+              done = true
+              cleanup()
+              return
+            }
+            if (!manual) {
+              const moved = Math.abs(moveEvent.clientX - event.clientX) >= 3
+                || Math.abs(moveEvent.clientY - event.clientY) >= 3
+              if (!moved) return
+              if (!view.state.selection.main.empty) {
+                done = true
+                cleanup()
+                return
+              }
+              manual = true
+              view.focus()
+            }
+            const head = view.posAtCoords({ x: moveEvent.clientX, y: moveEvent.clientY })
+            if (head !== null) view.dispatch({ selection: { anchor: startPos, head } })
+          }
+          const onUp = () => {
+            done = true
+            cleanup()
+          }
+          window.addEventListener('mousemove', onMove)
+          window.addEventListener('mouseup', onUp)
+        }
         view.dom.addEventListener('mousedown', onGutterMouseDown, true)
+        view.dom.addEventListener('mousedown', onTextMouseDown, true)
         if (typeof onScrollElementRef.current === 'function') {
           onScrollElementRef.current(view.scrollDOM)
         }
@@ -2041,6 +2087,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             onScrollElementRef.current(null)
           }
           view.dom.removeEventListener('mousedown', onGutterMouseDown, true)
+          view.dom.removeEventListener('mousedown', onTextMouseDown, true)
           view.destroy()
           viewRef.current = null
         }
@@ -3264,13 +3311,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 h('div', {
                   className: 'dsh-files-md',
                   ref: bindScroll,
-                  onDragStart: event => event.preventDefault(),
                 }, markdown))
               : h('div', { key: 'pre-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('pre', {
                   className: 'dsh-files-pre',
                   ref: bindScroll,
-                  onDragStart: event => event.preventDefault(),
                 }, text))
           body = h('div', { className: 'dsh-files-body' }, [
             h('div', { key: 'editor-area', className: 'dsh-files-editor-area' }, [

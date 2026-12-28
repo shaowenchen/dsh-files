@@ -2144,6 +2144,39 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       ])
     }
 
+    function RecycleBinConfigPage({ view, t, configForm }) {
+      const [snapshot, setSnapshot] = useState(() => {
+        try {
+          return configForm && typeof configForm.getSnapshot === 'function'
+            ? configForm.getSnapshot()
+            : undefined
+        } catch {
+          return undefined
+        }
+      })
+      useEffect(() => {
+        if (!configForm || typeof configForm.getSnapshot !== 'function') return undefined
+        const update = () => {
+          try {
+            setSnapshot(configForm.getSnapshot())
+          } catch {
+            // Keep the last accepted snapshot when the mirror is unavailable.
+          }
+        }
+        update()
+        return typeof configForm.subscribe === 'function'
+          ? configForm.subscribe(update)
+          : undefined
+      }, [configForm])
+      const form = configForm && snapshot
+        ? {
+          state: snapshot,
+          mutate: (ops, revision) => configForm.mutate(ops, revision),
+        }
+        : undefined
+      return h(RecycleBinSettings, { view, t, form })
+    }
+
     function useConfirmDialog(t) {
       const [state, setState] = useState(null)
       const resolverRef = useRef(null)
@@ -8934,11 +8967,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           key: PLUGIN_ID,
           locale: NS,
         }, EditorBody)))
-        ctx.effect(() => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-          name: 'plugins.row.config',
-          key: 'dsh-files#dsh-files',
+        ctx.effect(() => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: PLUGIN_ID,
           locale: NS,
-        }, RecycleBinSettings)))
+          inject: () => ({ configForm: recycleConfigForm }),
+        }, RecycleBinConfigPage)))
 
         let layout
         try {

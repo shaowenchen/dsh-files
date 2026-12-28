@@ -82,7 +82,7 @@ dsh plugin --profile web remove dsh-files
 
 ## 配置
 
-插件提供一个可选配置 **显示回收站**，位于 Plugins → Files → Configure。
+插件提供一个可选配置 **显示回收站**，位于 Plugins → Files → Settings。
 它控制目录列表是否在最后显示 `.recycle`；隐藏时删除的文件和文件夹仍会移入该目录。
 安装 bundle 会自动添加 profile 条目，编辑器由所选 Workspace 和浏览器保存的界面状态驱动。
 

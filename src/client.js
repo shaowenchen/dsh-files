@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { FileTypeIcon } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { FileTypeIcon, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { basicSetup } from 'codemirror'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { EditorView, keymap, runScopeHandlers } from '@codemirror/view'
@@ -155,6 +155,9 @@ import { go } from '@codemirror/lang-go'
         confirm: '确定',
         'panel.rename': '重命名',
         'panel.delete': '删除',
+        'panel.showRecycleBin': '显示回收站',
+        'panel.showRecycleBinHint': '删除的文件和文件夹会移入当前工作目录下的 .recycle，并在目录列表最后显示。',
+        'panel.settingSaveFailed': '保存设置失败。',
         'panel.copyPath': '复制路径',
         'panel.copyRelativePath': '复制相对路径',
         'panel.newFile': '新建文件',
@@ -350,6 +353,9 @@ import { go } from '@codemirror/lang-go'
         confirm: 'Confirm',
         'panel.rename': 'Rename',
         'panel.delete': 'Delete',
+        'panel.showRecycleBin': 'Show recycle bin',
+        'panel.showRecycleBinHint': 'Move deleted files and folders into .recycle under the workspace root and list it last in the tree.',
+        'panel.settingSaveFailed': 'Could not save the setting.',
         'panel.copyPath': 'Copy path',
         'panel.copyRelativePath': 'Copy relative path',
         'panel.newFile': 'New file',
@@ -2073,6 +2079,69 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }, confirmLabel),
         ]),
       ]))
+    }
+
+    function RecycleBinSettings({ view, form, t }) {
+      const snapshot = form && form.state
+      const configured = snapshot && snapshot.value
+        ? snapshot.value.showRecycleBin !== false
+        : true
+      const [value, setValue] = useState(configured)
+      const [busy, setBusy] = useState(false)
+      const [failed, setFailed] = useState(false)
+      useEffect(() => {
+        if (snapshot && snapshot.value) setValue(snapshot.value.showRecycleBin !== false)
+      }, [snapshot && snapshot.value ? snapshot.value.showRecycleBin : undefined])
+      if (view === 'summary') return t('panel.showRecycleBinHint')
+      const disabled = busy || !form || !snapshot || snapshot.status !== 'ready' || !snapshot.writable
+      const change = async (next) => {
+        if (!form || !snapshot) return
+        setFailed(false)
+        setBusy(true)
+        try {
+          const accepted = await form.mutate(
+            [{ op: 'set', path: ['showRecycleBin'], value: next }],
+            snapshot.revision,
+          )
+          if (accepted) setValue(next)
+          else setFailed(true)
+        } catch {
+          setFailed(true)
+        } finally {
+          setBusy(false)
+        }
+      }
+      return h('div', {
+        style: {
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '24px',
+          padding: '12px 0',
+        },
+      }, [
+        h('div', { key: 'copy', style: { minWidth: 0 } }, [
+          h('div', { key: 'title', style: { fontSize: '13px', fontWeight: 600, lineHeight: '20px' } }, t('panel.showRecycleBin')),
+          h('div', {
+            key: 'hint',
+            style: { marginTop: '4px', color: 'var(--dsw-alias-label-secondary)', fontSize: '12px', lineHeight: '18px' },
+          }, t('panel.showRecycleBinHint')),
+          failed
+            ? h('div', {
+              key: 'error',
+              role: 'alert',
+              style: { marginTop: '4px', color: 'var(--dsw-alias-state-error-primary)', fontSize: '12px' },
+            }, t('panel.settingSaveFailed'))
+            : null,
+        ]),
+        h(Switch, {
+          key: 'switch',
+          checked: value,
+          label: t('panel.showRecycleBin'),
+          disabled,
+          onChange: change,
+        }),
+      ])
     }
 
     function useConfirmDialog(t) {
@@ -5258,6 +5327,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           lockedSessionId = '',
           lockedRootPath = '',
           composerOverlay = false,
+          recycleConfigForm,
         } = props
         const locked = lockedSessionId !== ''
         const dshMobile = useMobile()
@@ -5266,6 +5336,27 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           title: t('unsavedChangesTitle'),
           confirmLabel: t('discardChanges'),
         }), [askConfirm, t])
+        const [showRecycleBin, setShowRecycleBin] = useState(() => {
+          try {
+            return recycleConfigForm?.getSnapshot?.().value?.showRecycleBin !== false
+          } catch {
+            return true
+          }
+        })
+        useEffect(() => {
+          if (!recycleConfigForm || typeof recycleConfigForm.getSnapshot !== 'function') return undefined
+          const update = () => {
+            try {
+              setShowRecycleBin(recycleConfigForm.getSnapshot().value?.showRecycleBin !== false)
+            } catch {
+              // Keep the last known value if the configuration mirror is unavailable.
+            }
+          }
+          update()
+          return typeof recycleConfigForm.subscribe === 'function'
+            ? recycleConfigForm.subscribe(update)
+            : undefined
+        }, [recycleConfigForm])
         const workspaceSnapshot = useWorkspaces(state => state)
         const workspaces = locked
           ? (lockedRootPath === ''
@@ -7344,7 +7435,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               }, h(IconRefresh, { size: 16 })),
             ]))
           }
-          const entries = visibleEntries(node)
+          let entries = visibleEntries(node)
+          if (dir === '') {
+            const recycleEntry = entries.find(entry => entry.name === '.recycle')
+            if (recycleEntry) {
+              if (!showRecycleBin) {
+                entries = entries.filter(entry => entry.name !== '.recycle')
+              } else {
+                entries = [
+                  ...entries.filter(entry => entry.name !== '.recycle'),
+                  recycleEntry,
+                ]
+              }
+            }
+          }
           if (entries.length === 0) {
             if (node.status === 'loading') {
               rows.push(h('div', {
@@ -8810,10 +8914,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       }
     }
 
-    export const inject = ['slots', 'locale', 'documentPreviews']
+    export const inject = ['slots', 'locale', 'documentPreviews', 'configForms']
     export function apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, TRANSLATIONS))
         const t = ctx.locale.bind(NS)
+        const recycleConfigForm = typeof ctx.configForms?.get === 'function' ? ctx.configForms.get('dsh-files') : undefined
         ctx.effect(() => ctx.documentPreviews.register({
           id: PLUGIN_ID,
           extensions: EDITOR_EXTENSIONS,
@@ -8829,6 +8934,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           key: PLUGIN_ID,
           locale: NS,
         }, EditorBody)))
+        ctx.effect(() => ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+          name: 'plugins.row.config',
+          key: 'dsh-files#dsh-files',
+          locale: NS,
+        }, RecycleBinSettings)))
 
         let layout
         try {
@@ -8907,6 +9017,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           openSession,
           sessionsService,
           uiConversationService,
+          recycleConfigForm,
         }))))
 
         const SESSION_TAB_ID = 'dsh-files'
@@ -8921,6 +9032,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             lockedSessionId: sessionId,
             lockedRootPath: cwd || '',
             composerOverlay: props.composerOverlay === true,
+            recycleConfigForm,
           })
         }
         function SessionConversationFilesTab(props) {

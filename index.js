@@ -9,6 +9,7 @@ import { watch as fsWatch, createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import * as chardet from 'chardet'
 import iconv from 'iconv-lite'
+import Schema from '@deepseek-ai/schemastery'
 
 const execFileAsync = promisify(execFile)
 
@@ -20,6 +21,11 @@ const MAX_OFFICE_BYTES = 50 * 1024 * 1024
 const MAX_PATH_LENGTH = 4096
 
 export const inject = ['connection', 'fs', 'workspaceFiles', 'sandboxPolicy', 'workspaceRegistry', 'sessionController', 'officeKit']
+
+export const Config = Schema.object({
+  showRecycleBin: Schema.boolean().default(true).volatile()
+    .description('Show the .recycle folder at the end of the workspace file tree.'),
+})
 
 /**
  * Register the editor's read and write routes on the authenticated API channel.
@@ -566,13 +572,21 @@ async function handleList(ctx, request) {
   if (info === undefined) return failure(404, 'not-found', 'The directory does not exist.')
   if (info.type !== 'directory') return failure(400, 'not-directory', 'The path is not a directory.')
 
+  const directoryPath = fs.processPath(target)
+  if (dirPath === '') {
+    try {
+      await mkdir(resolve(directoryPath, '.recycle'), { recursive: true })
+    } catch {
+      // A read-only workspace can still be listed without a recycle bin.
+    }
+  }
+
   let entries
   try {
     entries = await fs.listDir(target, request.signal)
   } catch (error) {
     return fsFailure(error)
   }
-  const directoryPath = fs.processPath(target)
   const detailedEntries = []
   for (let index = 0; index < entries.length; index += 64) {
     const batch = entries.slice(index, index + 64)
@@ -877,6 +891,42 @@ async function moveToTrash(targetPath) {
   }
 }
 
+async function moveToRecycle(root, targetPath, relativePath) {
+  try {
+    const recycleRoot = resolve(root, '.recycle')
+    if (!isNodeInside(root, recycleRoot) || recycleRoot === root) return false
+    let destination = resolve(recycleRoot, typeof relativePath === 'string' && relativePath !== '' ? relativePath : basename(targetPath))
+    if (!isNodeInside(recycleRoot, destination) || destination === recycleRoot) {
+      destination = resolve(recycleRoot, basename(targetPath))
+    }
+    const destinationDir = dirname(destination)
+    const base = basename(destination)
+    let candidate = destination
+    let suffix = 2
+    while (await nodeOccupied(candidate)) {
+      candidate = resolve(destinationDir, `${base}.${suffix}`)
+      suffix += 1
+    }
+    await mkdir(destinationDir, { recursive: true })
+    try {
+      await nodeRename(targetPath, candidate)
+    } catch (error) {
+      if (error?.code !== 'EXDEV') throw error
+      await cp(targetPath, candidate, {
+        recursive: true,
+        force: false,
+        errorOnExist: true,
+        preserveTimestamps: true,
+        dereference: false,
+      })
+      await rm(targetPath, { recursive: true, force: false })
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 function nodeFailure(error) {
   const code = typeof error?.code === 'string' ? error.code : ''
   const message = error instanceof Error ? error.message : String(error)
@@ -989,9 +1039,20 @@ async function handleDelete(ctx, request) {
   } catch (error) {
     return nodeFailure(error)
   }
+  const relativeTarget = relative(root, targetReal).split(sep).join('/')
+  const recycleRoot = resolve(root, '.recycle')
+  if (targetReal === recycleRoot) {
+    return failure(400, 'bad-request', 'The recycle bin cannot be deleted.')
+  }
+  const inRecycle = targetReal.startsWith(recycleRoot + sep)
   const type = stat.info.type === 'directory' ? 'directory' : 'file'
-  if ((type === 'directory' || type === 'file') && await moveToTrash(targetReal)) {
-    return json(200, { deleted: true, trashed: true, type })
+  if (!inRecycle && (type === 'directory' || type === 'file')) {
+    if (await moveToRecycle(root, targetReal, relativeTarget)) {
+      return json(200, { deleted: true, trashed: true, recycle: true, type })
+    }
+    if (await moveToTrash(targetReal)) {
+      return json(200, { deleted: true, trashed: true, type })
+    }
   }
   if (stat.info.type === 'directory') {
     try {

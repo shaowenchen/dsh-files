@@ -84,9 +84,11 @@ dsh plugin --profile web remove dsh-files
 
 ## Configuration
 
-No plugin-specific settings are required. Installing the bundle adds the profile
-entry automatically, and the editor is driven by the selected Workspace and
-browser-stored UI state.
+The plugin adds one optional setting, **Show recycle bin**, under
+Plugins → Files → Configure. It controls whether `.recycle` is listed last in
+the workspace tree; deleted files and folders still move there when hidden.
+Installing the bundle adds the profile entry automatically, and the editor is
+driven by the selected Workspace and browser-stored UI state.
 
 Optional host capabilities:
 
@@ -96,7 +98,7 @@ Optional host capabilities:
 - A system file manager opener: `xdg-open` or `gio open` on Linux, `open` on
   macOS, and `explorer.exe` on Windows.
 - `zip` on the Host for folder downloads (files download directly).
-- Linux Trash, when available, for recoverable file deletion.
+- Linux Trash as a fallback when the workspace `.recycle` folder cannot be used.
 
 Browser state such as the selected Workspace, open tabs, active file, expanded
 folders, tree filter and scroll position, preview/editor scroll position,
@@ -229,6 +231,11 @@ restores the same editor state.
   list of watched directories every 1.5 seconds as a fallback for filesystems
   where `fs.watch` emits no events, so the left tree updates without a manual
   refresh.
+- **Recycle bin**: deleted files and folders move to `.recycle` under the
+  current workspace root, preserving their relative paths. The folder is
+  created at the root, listed last by default, and can be hidden with the
+  **Show recycle bin** plugin setting. Deleting inside `.recycle` removes items
+  permanently; the recycle bin folder itself cannot be deleted.
 - **Tree filter**: the filter field above the tree keeps files whose names contain
   the query, along with the expanded parent folders needed to show them.
 - **File type icons**: the file tree, tabs, and quick-open results use distinct
@@ -246,9 +253,9 @@ restores the same editor state.
   dominant CRLF/LF/CR line ending. The editor toolbar lets you choose the save
   encoding and line ending, or decode the file again with the selected encoding.
 - **Recovery and delete**: unsaved editor drafts are kept in browser storage and
-  restored after a reload; deleting moves files to the Linux Trash when
-  available, closes clean tabs, and keeps dirty tabs so their text can still be
-  saved back. Destructive, discard, and Replace all confirmations use an in-panel
+  restored after a reload; deleting moves files and folders to the workspace
+  `.recycle` folder, keeps tabs open with a Deleted status, and lets a manual
+  save recreate the file. Destructive, discard, and Replace all confirmations use an in-panel
   dialog instead of `window.confirm`, which browsers or embedded webviews may
   suppress.
 - **New session from a folder**: right-click a folder (or the Workspace root) and

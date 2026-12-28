@@ -237,9 +237,11 @@ restores the same editor state.
   list of watched directories every 1.5 seconds as a fallback for filesystems
   where `fs.watch` emits no events, so the left tree updates without a manual
   refresh.
-- **Recycle bin**: deleted files and folders move to `.recycle` under the
-  current workspace root, preserving their relative paths. The folder is
-  created at the root, shown by default, and can be hidden with the
+- **Recycle bin**: deleted files and folders move to `.recycle` under the root
+  of the Workspace that owns the current Session (or the selected Workspace),
+  preserving their relative paths. Session file views share that Workspace
+  recycle bin instead of creating one in each Session directory. The folder is
+  created at the Workspace root, shown by default, and can be hidden with the
   **Show recycle bin** plugin setting. Deleting inside `.recycle` removes items
   permanently; the recycle bin folder itself cannot be deleted.
 - **Tree filter**: the filter field above the tree keeps files whose names contain

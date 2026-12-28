@@ -222,6 +222,33 @@ function workspaceMainDirectory(ctx, workspace) {
   return workspace.path
 }
 
+function recycleWorkspaceRoot(ctx, sessionId, sessionRoot) {
+  const registry = ctx.workspaceRegistry
+  if (!registry || typeof registry.list !== 'function') return sessionRoot
+  let workspaces
+  try {
+    workspaces = registry.list()
+  } catch {
+    return sessionRoot
+  }
+  if (!Array.isArray(workspaces)) return sessionRoot
+  for (const workspace of workspaces) {
+    if (!workspace || !Array.isArray(workspace.sessionIds) || !workspace.sessionIds.includes(sessionId)) {
+      continue
+    }
+    let candidate
+    try {
+      candidate = workspaceMainDirectory(ctx, workspace)
+    } catch {
+      candidate = undefined
+    }
+    if (typeof candidate !== 'string' || candidate === '') continue
+    const root = resolve(candidate)
+    if (isNodeInside(root, resolve(sessionRoot))) return root
+  }
+  return sessionRoot
+}
+
 async function resolveAccessContext(ctx, body, signal, options = {}) {
   const workspaceId = cleanString(body.workspaceId, 512)
   if (workspaceId !== '') {
@@ -248,6 +275,7 @@ async function resolveAccessContext(ctx, body, signal, options = {}) {
     return {
       workspaceId,
       rootPath,
+      workspaceRootPath: rootPath,
       policy: {
         ...base,
         mode: 'workspace-write',
@@ -298,6 +326,7 @@ async function resolveAccessContext(ctx, body, signal, options = {}) {
     workspaceId: '',
     sessionId,
     rootPath,
+    workspaceRootPath: recycleWorkspaceRoot(ctx, sessionId, rootPath),
     policy,
     live: live !== undefined,
   }
@@ -574,10 +603,9 @@ async function handleList(ctx, request) {
   if (info === undefined) return failure(404, 'not-found', 'The directory does not exist.')
   if (info.type !== 'directory') return failure(400, 'not-directory', 'The path is not a directory.')
 
-  const directoryPath = fs.processPath(target)
   if (dirPath === '') {
     try {
-      await mkdir(resolve(directoryPath, '.recycle'), { recursive: true })
+      await mkdir(resolve(access.workspaceRootPath || access.rootPath, '.recycle'), { recursive: true })
     } catch {
       // A read-only workspace can still be listed without a recycle bin.
     }
@@ -1031,25 +1059,34 @@ async function handleDelete(ctx, request) {
   if (stat.info === undefined) return failure(404, 'not-found', 'The file no longer exists.')
 
   let root
+  let recycleBase
   let targetReal
   try {
     root = await realpath(auth.rootPath)
+    try {
+      recycleBase = await realpath(auth.workspaceRootPath || auth.rootPath)
+    } catch {
+      recycleBase = root
+    }
     targetReal = await nodeNewPath(root, filePath)
     if (targetReal === root) {
       return failure(400, 'bad-request', 'The Workspace root cannot be deleted.')
     }
+    if (!isNodeInside(recycleBase, targetReal)) recycleBase = root
   } catch (error) {
     return nodeFailure(error)
   }
-  const relativeTarget = relative(root, targetReal).split(sep).join('/')
-  const recycleRoot = resolve(root, '.recycle')
+  const relativeTarget = isNodeInside(recycleBase, targetReal)
+    ? relative(recycleBase, targetReal).split(sep).join('/')
+    : ''
+  const recycleRoot = resolve(recycleBase, '.recycle')
   if (targetReal === recycleRoot) {
     return failure(400, 'bad-request', 'The recycle bin cannot be deleted.')
   }
   const inRecycle = targetReal.startsWith(recycleRoot + sep)
   const type = stat.info.type === 'directory' ? 'directory' : 'file'
   if (!inRecycle && (type === 'directory' || type === 'file')) {
-    if (await moveToRecycle(root, targetReal, relativeTarget)) {
+    if (await moveToRecycle(recycleBase, targetReal, relativeTarget)) {
       return json(200, { deleted: true, trashed: true, recycle: true, type })
     }
     if (await moveToTrash(targetReal)) {

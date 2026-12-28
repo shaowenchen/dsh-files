@@ -156,7 +156,7 @@ import { go } from '@codemirror/lang-go'
         'panel.rename': '重命名',
         'panel.delete': '删除',
         'panel.showRecycleBin': '显示回收站',
-        'panel.showRecycleBinHint': '删除的文件和文件夹会移入当前工作目录下的 .recycle，并可在目录列表中显示或隐藏。',
+        'panel.showRecycleBinHint': '删除的文件和文件夹会移入当前 Workspace 根目录下的 .recycle，并可在目录列表中显示或隐藏。',
         'panel.showSessionFiles': '在会话中显示文件',
         'panel.showSessionFilesHint': '控制 Session 标签栏中的“文件”标签页是否显示；不影响独立的文件面板和右侧栏文件编辑器。',
         'panel.settingSaveFailed': '保存设置失败。',

@@ -42,3 +42,27 @@ test('new-entry text menu and later features remain present', () => {
   }
   assert.ok(host.includes('recycleWorkspaceRoot'))
 })
+
+test('dense action areas share a clear hover highlight', () => {
+  assert.ok(source.includes(
+    '--dsh-files-action-hover: var(--dsw-alias-interactive-bg-hover-accent, var(--dsw-alias-interactive-bg-hover))',
+  ))
+  assert.ok(source.includes(
+    '.dsh-files-menu-item:hover, .dsh-files-menu-item:focus-visible { background: var(--dsh-files-action-hover); outline: none; }',
+  ))
+  for (const selector of [
+    '.dsh-files-tab:hover',
+    '.dsh-files-icon-btn:hover:not(:disabled)',
+    '.dsh-files-btn-ghost:hover',
+    '.dsh-files-tree-row:hover',
+    '.dsh-files-tab-item:hover',
+    '.dsh-files-search-toggle:hover',
+    '.dsh-files-quickopen-item:hover',
+    '.dsh-files-search-item:hover',
+    '.dsh-files-tree-status button:hover',
+    '.dsh-files-mobile-sidebar-fab:hover',
+    '.dsh-files-panel-select:hover',
+  ]) {
+    assert.ok(source.includes(selector), `missing hover rule: ${selector}`)
+  }
+})

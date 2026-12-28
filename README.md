@@ -137,7 +137,7 @@ restores the same editor state.
   folders, open tabs, and active file, and confines writes to it. The directory
   sidebar width can be dragged between 220px and 560px (also capped at 42% of
   the panel) and is remembered; double-click its handle to reset. Its default
-  width is capped at 280px. The icon row above the tree combines New file and
+  width is capped at 240px. The icon row above the tree combines New file and
   New folder into one menu button, and the sidebar collapse button sits at the
   top-right of the tree header. When the
   sidebar is collapsed to the narrow rail, the rail width tracks the width of

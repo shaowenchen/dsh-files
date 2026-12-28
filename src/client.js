@@ -156,7 +156,7 @@ import { go } from '@codemirror/lang-go'
         'panel.rename': '重命名',
         'panel.delete': '删除',
         'panel.showRecycleBin': '显示回收站',
-        'panel.showRecycleBinHint': '删除的文件和文件夹会移入当前工作目录下的 .recycle，并在目录列表最后显示。',
+        'panel.showRecycleBinHint': '删除的文件和文件夹会移入当前工作目录下的 .recycle，并可在目录列表中显示或隐藏。',
         'panel.settingSaveFailed': '保存设置失败。',
         'panel.copyPath': '复制路径',
         'panel.copyRelativePath': '复制相对路径',
@@ -354,7 +354,7 @@ import { go } from '@codemirror/lang-go'
         'panel.rename': 'Rename',
         'panel.delete': 'Delete',
         'panel.showRecycleBin': 'Show recycle bin',
-        'panel.showRecycleBinHint': 'Move deleted files and folders into .recycle under the workspace root and list it last in the tree.',
+        'panel.showRecycleBinHint': 'Move deleted files and folders into .recycle under the workspace root and show or hide it in the tree.',
         'panel.settingSaveFailed': 'Could not save the setting.',
         'panel.copyPath': 'Copy path',
         'panel.copyRelativePath': 'Copy relative path',
@@ -7469,18 +7469,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             ]))
           }
           let entries = visibleEntries(node)
-          if (dir === '') {
-            const recycleEntry = entries.find(entry => entry.name === '.recycle')
-            if (recycleEntry) {
-              if (!showRecycleBin) {
-                entries = entries.filter(entry => entry.name !== '.recycle')
-              } else {
-                entries = [
-                  ...entries.filter(entry => entry.name !== '.recycle'),
-                  recycleEntry,
-                ]
-              }
-            }
+          if (dir === '' && !showRecycleBin) {
+            entries = entries.filter(entry => entry.name !== '.recycle')
           }
           if (entries.length === 0) {
             if (node.status === 'loading') {

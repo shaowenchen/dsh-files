@@ -24,7 +24,7 @@ export const inject = ['connection', 'fs', 'workspaceFiles', 'sandboxPolicy', 'w
 
 export const Config = Schema.object({
   showRecycleBin: Schema.boolean().default(true).volatile()
-    .description('Show the .recycle folder at the end of the workspace file tree.'),
+    .description('Show the .recycle folder in the workspace file tree.'),
 })
 
 /**

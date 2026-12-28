@@ -85,8 +85,8 @@ dsh plugin --profile web remove dsh-files
 ## Configuration
 
 The plugin adds one optional setting, **Show recycle bin**, under
-Plugins → Files → Settings. It controls whether `.recycle` is listed last in
-the workspace tree; deleted files and folders still move there when hidden.
+Plugins → Files → Settings. It controls whether `.recycle` is shown in the
+workspace tree; deleted files and folders still move there when hidden.
 Installing the bundle adds the profile entry automatically, and the editor is
 driven by the selected Workspace and browser-stored UI state.
 
@@ -233,7 +233,7 @@ restores the same editor state.
   refresh.
 - **Recycle bin**: deleted files and folders move to `.recycle` under the
   current workspace root, preserving their relative paths. The folder is
-  created at the root, listed last by default, and can be hidden with the
+  created at the root, shown by default, and can be hidden with the
   **Show recycle bin** plugin setting. Deleting inside `.recycle` removes items
   permanently; the recycle bin folder itself cannot be deleted.
 - **Tree filter**: the filter field above the tree keeps files whose names contain

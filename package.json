@@ -40,7 +40,8 @@
     "dsh": ">=0.3.0-rc.1 <0.5.0"
   },
   "scripts": {
-    "build": "node scripts/build-client.mjs"
+    "build": "node scripts/build-client.mjs",
+    "test": "node --test"
   },
   "dsh": {
     "manifestVersion": 1,

@@ -144,10 +144,9 @@ restores the same editor state.
   folders, open tabs, and active file, and confines writes to it. The directory
   sidebar width can be dragged between 220px and 560px (also capped at 42% of
   the panel) and is remembered; double-click its handle to reset. Its default
-  width is capped at 240px. The icon row above the tree has a single new-entry
-  icon that opens a dialog where File or Folder is selected, and the sidebar
-  collapse button sits at the top-right of the tree header. User-facing actions
-  are icon buttons with English hover labels and `aria-label` text. When the
+  width is capped at 240px. The icon row above the tree combines New file and
+  New folder into one menu button, and the sidebar collapse button sits at the
+  top-right of the tree header. When the
   sidebar is collapsed to the narrow rail, the rail width tracks the width of
   the active top file tab, and the expand header aligns with the 34px tab row.
   The mobile
@@ -167,8 +166,8 @@ restores the same editor state.
   closes after opening a file or tapping the backdrop. The editor uses a 16px
   font, hides line numbers, and focuses when Edit is selected; the editor area
   yields height to the on-screen keyboard through `visualViewport`. The toolbar
-  is one row with icon-only Preview/Edit and More controls; encoding, line
-  endings, decode, and open-in-browser sit in the More menu. Inline chat uses the fixed compact
+  is one row with Preview/Edit and More; encoding, line endings, decode,
+  and open-in-browser sit in the More menu. Inline chat uses the fixed compact
   bottom native composer with its status row; it can be minimized, expanded into
   the full chat tab, or jumped to the session details. Entering fullscreen with an open
   file no longer opens the file tree
@@ -185,10 +184,9 @@ restores the same editor state.
   English character counts. Left-button drag selection
   works across characters and multiple lines in Edit, Markdown/plain preview,
   and chat output, using a consistent blue selection highlight. The desktop
-  toolbar keeps encoding, line ending, decode-with-encoding, and open-in-browser
-  as icon actions whose English labels appear on hover; the mobile More menu
-  uses the same icon actions, with field labels for encoding and line ending.
-  In Edit mode, selection works dragging forward,
+  toolbar keeps encoding selection, decode-with-encoding, and open-in-browser as
+  icon actions whose text appears on hover; the mobile More menu keeps text
+  labels for those actions. In Edit mode, selection works dragging forward,
   backward, or via Shift-click from the current caret; dragging in the
   line-number gutter uses the pointer position for character-level selection
   rather than whole-line snapping. The toolbar has no Save button;

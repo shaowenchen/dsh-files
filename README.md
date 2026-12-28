@@ -288,9 +288,10 @@ restores the same editor state.
   composer for the target Session (native turn sending, stop while running,
   attachments, and model/access controls), while file editing stays available in
   its own tabs. The jump button opens the current Session details in the native
-  Session page. If a remembered chat Session no longer exists (`unknown
-  session`), the stale mapping is cleared and a fresh Session is created
-  automatically so the inline composer recovers. When a chat turn finishes, the file tree and open file tabs
+  Session page. If a remembered chat Session no longer exists, was removed, or
+  has been archived, the stale mapping is cleared and a fresh Session is created
+  automatically so the inline composer recovers; archived Sessions cannot run
+  anyway. When a chat turn finishes, the file tree and open file tabs
   refresh automatically.
 - The built-in workspace file tree (the folder toggle in a preview header, or the
   built-in Files page) browses directories.

@@ -4597,9 +4597,14 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
     async function handleChatWorkspaceSelected() {}
 
     function isUnknownSessionError(error) {
-      const message = error instanceof Error ? error.message : String(error || '')
+      const message = error && typeof error === 'object' && typeof error.message === 'string'
+        ? error.message
+        : (error instanceof Error ? error.message : String(error || ''))
       const code = error && typeof error === 'object' && typeof error.code === 'string' ? error.code : ''
-      return /unknown\s+session/i.test(message) || /unknown[-_]?session/i.test(code)
+      return /unknown\s+session/i.test(message)
+        || /session\/not-found/i.test(code)
+        || /unknown[-_]?session/i.test(code)
+        || /\bsession\b\s+(?:"[^"]*"\s+)?(?:is\s+)?(?:not\s+found|unavailable|removed)\b/i.test(message)
     }
 
     function isMissingFileError(error) {
@@ -4617,6 +4622,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       chatDir,
       chatLabel,
       sessionId,
+      sessionArchived = false,
       sessionsService,
       uiConversationService,
       ensureSession,
@@ -4633,6 +4639,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const [chatSnapshot, setChatSnapshot] = useState(null)
       const [retainError, setRetainError] = useState('')
       const [chatReference, setChatReference] = useState(null)
+      const [chatReady, setChatReady] = useState(false)
       const tickerRef = useRef(null)
       const turnWasRunningRef = useRef(false)
       const chatMinimizedKey = mobile === true
@@ -4675,26 +4682,41 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         setSessionSnapshot(null)
         setChatSnapshot(null)
         setRetainError('')
+        setChatReady(false)
         if (sessionId === '' || !sessionsService) return undefined
         let reference
         let disposed = false
         let unsubscribeSession
         let unsubscribeChat
+        const recoverSession = () => {
+          if (typeof onSessionUnavailable !== 'function') {
+            if (!disposed) setRetainError(t('panel.chatUnavailable'))
+            return
+          }
+          try {
+            const recovery = onSessionUnavailable(sessionId)
+            if (recovery && typeof recovery.catch === 'function') {
+              recovery.catch((caught) => {
+                if (!disposed) setRetainError(caught instanceof Error ? caught.message : String(caught))
+              })
+            }
+          } catch (caught) {
+            if (!disposed) setRetainError(caught instanceof Error ? caught.message : String(caught))
+          }
+        }
         const handleRetainFailure = (caught) => {
           if (disposed) return
           if (isUnknownSessionError(caught)) {
             setRetainError('')
             setChatReference(null)
-            if (typeof onSessionUnavailable === 'function') {
-              try {
-                void onSessionUnavailable(sessionId)
-              } catch {
-                // Recovery is best effort; the error remains visible if it fails.
-              }
-            }
+            recoverSession()
             return
           }
           setRetainError(caught instanceof Error ? caught.message : String(caught))
+        }
+        if (sessionArchived) {
+          recoverSession()
+          return undefined
         }
         try {
           reference = sessionsService.retain(sessionId, {
@@ -4710,7 +4732,11 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           unsubscribeSession = sessionFace.subscribe(updateSession)
           if (reference.ready && typeof reference.ready.then === 'function') {
             reference.ready.then(() => {
-              if (disposed || !uiConversationService) return
+              if (disposed) return
+              if (!uiConversationService) {
+                setRetainError(t('panel.chatUnavailable'))
+                return
+              }
               try {
                 const conversation = uiConversationService.binding(reference.binding)
                 conversation.activate('chat')
@@ -4720,12 +4746,15 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 }
                 updateChat()
                 unsubscribeChat = chatSource.subscribe(updateChat)
+                if (!disposed) setChatReady(true)
               } catch (caught) {
                 handleRetainFailure(caught)
               }
             }).catch((caught) => {
               handleRetainFailure(caught)
             })
+          } else {
+            setChatReady(true)
           }
         } catch (caught) {
           handleRetainFailure(caught)
@@ -4736,7 +4765,30 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (typeof unsubscribeSession === 'function') unsubscribeSession()
           if (reference && typeof reference.release === 'function') reference.release()
         }
-      }, [sessionId, sessionsService, uiConversationService, onSessionUnavailable])
+      }, [sessionId, sessionArchived, sessionsService, uiConversationService, onSessionUnavailable, t])
+
+      const sessionUnavailable = Boolean(
+        sessionSnapshot
+        && chatReference
+        && chatReference.sessionId === sessionId
+        && (
+          sessionSnapshot.removed
+          || (sessionSnapshot.openState === 'error' && isUnknownSessionError(sessionSnapshot.openError))
+        ),
+      )
+      useEffect(() => {
+        if (!sessionUnavailable || sessionId === '' || typeof onSessionUnavailable !== 'function') return
+        try {
+          const recovery = onSessionUnavailable(sessionId)
+          if (recovery && typeof recovery.catch === 'function') {
+            recovery.catch((caught) => {
+              setRetainError(caught instanceof Error ? caught.message : String(caught))
+            })
+          }
+        } catch (caught) {
+          setRetainError(caught instanceof Error ? caught.message : String(caught))
+        }
+      }, [sessionUnavailable, sessionId, onSessionUnavailable])
 
       useEffect(() => {
         if (
@@ -4802,6 +4854,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const canRenderNative = Boolean(
         chatReference
         && chatReference.sessionId === sessionId
+        && chatReady
         && typeof renderFactorySlot === 'function'
         && typeof SessionProvider === 'function',
       )
@@ -6105,6 +6158,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
         const chatTargetKey = `${workspaceId}\u0000${chatDir}`
         chatTargetKeyRef.current = chatTargetKey
+        const chatSessionArchived = chatSessionId !== ''
+          && Array.isArray(workspaceSnapshot.archivedSessionIds)
+          && workspaceSnapshot.archivedSessionIds.includes(chatSessionId)
 
         useEffect(() => {
           if (workspaceId === '') {
@@ -8266,6 +8322,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               chatDir,
               chatLabel,
               sessionId: chatSessionId,
+              sessionArchived: chatSessionArchived,
               sessionsService,
               uiConversationService,
               ensureSession: ensureChatSession,
@@ -8297,6 +8354,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               chatDir,
               chatLabel,
               sessionId: chatSessionId,
+              sessionArchived: chatSessionArchived,
               sessionsService,
               uiConversationService,
               ensureSession: ensureChatSession,

@@ -24,7 +24,10 @@ This plugin adds an editable file view to the right sidebar of the DSH Web UI.
   The directory sidebar width is draggable within 220–560px (capped at 42% of
   the panel), double-click resets it, and the width persists. When collapsed to
   the narrow rail, the rail width tracks the active top file tab, and the
-  expand header aligns with the 34px tab row. The mobile drawer
+  expand header aligns with the 34px tab row. The default width is capped at
+  280px. The icon row above the tree combines New file and New folder into one
+  menu button, and the sidebar collapse button is at the top-right of the tree
+  header. The mobile drawer
   has the same handle, is capped at 88vw, and stores its own width. Switching to
   another page and back restores them. Selecting another file or
   workspace asks before discarding unsaved edits.

@@ -136,7 +136,10 @@ restores the same editor state.
   independent of Sessions and remembers the last opened Workspace, expanded
   folders, open tabs, and active file, and confines writes to it. The directory
   sidebar width can be dragged between 220px and 560px (also capped at 42% of
-  the panel) and is remembered; double-click its handle to reset. When the
+  the panel) and is remembered; double-click its handle to reset. Its default
+  width is capped at 280px. The icon row above the tree combines New file and
+  New folder into one menu button, and the sidebar collapse button sits at the
+  top-right of the tree header. When the
   sidebar is collapsed to the narrow rail, the rail width tracks the width of
   the active top file tab, and the expand header aligns with the 34px tab row.
   The mobile

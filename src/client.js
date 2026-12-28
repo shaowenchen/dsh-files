@@ -159,6 +159,7 @@ import { go } from '@codemirror/lang-go'
         'panel.copyRelativePath': '复制相对路径',
         'panel.newFile': '新建文件',
         'panel.newFolder': '新建文件夹',
+        'panel.newFileOrFolder': '新建文件或文件夹',
         'panel.copy': '复制',
         'panel.cut': '剪切',
         'panel.paste': '粘贴',
@@ -353,6 +354,7 @@ import { go } from '@codemirror/lang-go'
         'panel.copyRelativePath': 'Copy relative path',
         'panel.newFile': 'New file',
         'panel.newFolder': 'New folder',
+        'panel.newFileOrFolder': 'New file or folder',
         'panel.copy': 'Copy',
         'panel.cut': 'Cut',
         'panel.paste': 'Paste',
@@ -587,7 +589,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-immersive-exit { position: absolute; top: 6px; right: 8px; z-index: 70; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); cursor: pointer; }
 .dsh-files-immersive-exit:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .dsh-files-panel[data-mobile="true"]:not([data-immersive="true"]) { position: relative; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.dsh-files-panel[data-mobile="true"] .dsh-files-left { position: absolute; top: 0; left: 0; bottom: 0; width: min(var(--dsh-files-sidebar-width, 320px), 88vw); max-width: 88vw; height: 100%; z-index: 60; box-shadow: var(--dsw-elevation-panel); }
+.dsh-files-panel[data-mobile="true"] .dsh-files-left { position: absolute; top: 0; left: 0; bottom: 0; width: min(var(--dsh-files-sidebar-width, 280px), 88vw); max-width: 88vw; height: 100%; z-index: 60; box-shadow: var(--dsw-elevation-panel); }
 .dsh-files-panel[data-mobile="true"] .dsh-files-sidebar-resizer { right: -6px; width: 12px; }
 .dsh-files-panel[data-mobile="true"]:not([data-mobile-sidebar-open="true"]) .dsh-files-left { display: none; }
 .dsh-files-mobile-backdrop { position: absolute; inset: 0; z-index: 55; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .38)); }
@@ -595,6 +597,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: 48px; padding: 0 8px; gap: 4px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-icon-btn { width: 36px; height: 36px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-left-meta .dsh-files-icon-btn { width: 32px; height: 32px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-left-meta .dsh-files-new-menu-btn { width: 38px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-left-head-top .dsh-files-icon-btn { width: 32px; height: 32px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-tabs { height: 42px; }
 .dsh-files-panel[data-mobile="true"][data-immersive="true"] .dsh-files-tabs { padding-left: 52px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-tab-item { max-width: 170px; }
@@ -679,8 +683,11 @@ a.dsh-files-icon-btn { text-decoration: none; }
 .dsh-files-icon-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-icon-btn[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .dsh-files-icon-btn:disabled { opacity: .45; cursor: default; }
+.dsh-files-icon-btn.dsh-files-new-menu-btn { width: 38px; gap: 1px; }
+.dsh-files-new-menu-plus { display: inline-flex; }
+.dsh-files-new-menu-caret { display: inline-flex; color: var(--dsw-alias-label-tertiary); transform: rotate(90deg); }
 .dsh-files-panel-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
-.dsh-files-left { position: relative; display: flex; flex-direction: column; flex: none; width: var(--dsh-files-sidebar-width, clamp(240px, 24vw, 340px)); max-width: 42%; min-height: 0; border-right: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-sizing: border-box; }
+.dsh-files-left { position: relative; display: flex; flex-direction: column; flex: none; width: var(--dsh-files-sidebar-width, clamp(220px, 20vw, 280px)); max-width: 42%; min-height: 0; border-right: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-sizing: border-box; }
 .dsh-files-left[data-collapsed="true"] { width: var(--dsh-files-sidebar-collapsed-width, 32px); max-width: none; align-items: stretch; }
 .dsh-files-left[data-collapsed="true"] > :not(.dsh-files-sidebar-expand) { display: none; }
 .dsh-files-left[data-collapsed="true"] .dsh-files-sidebar-expand { width: 100%; height: 34px; margin-top: 0; padding: 0 10px; border-radius: 0; border-bottom: .5px solid var(--dsw-alias-border-l2); box-sizing: border-box; justify-content: flex-start; }
@@ -691,6 +698,7 @@ a.dsh-files-icon-btn { text-decoration: none; }
 .dsh-files-sidebar-resizer:hover::after, .dsh-files-sidebar-resizer:focus-visible::after { background: var(--dsw-alias-state-business-primary); opacity: 1; }
 .dsh-files-sidebar-resizer:focus-visible { outline: none; }
 .dsh-files-left-head { display: flex; flex-direction: column; gap: 6px; flex: none; padding: 12px 10px 8px; border-bottom: .5px solid var(--dsw-alias-border-l1); }
+.dsh-files-left-head-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 .dsh-files-tree-filter-wrap { position: relative; display: flex; min-width: 0; }
 .dsh-files-tree-filter { width: 100%; height: 28px; box-sizing: border-box; padding: 0 26px 0 9px; border: .5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none; }
 .dsh-files-tree-filter:focus-visible { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
@@ -6243,6 +6251,22 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           })
         }, [])
 
+        const openNewMenu = useCallback((event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          const rect = event.currentTarget.getBoundingClientRect()
+          const width = 220
+          const height = 96
+          const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+          const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
+          setMenu({
+            x: Math.min(rect.left, Math.max(8, viewWidth - width - 8)),
+            y: Math.min(rect.bottom + 4, Math.max(8, viewHeight - height - 8)),
+            path: '',
+            kind: 'new',
+          })
+        }, [])
+
         const remapTreeSelection = (oldPath, newPath) => {
           const previous = treeSelectionRef.current
           if (previous.size === 0) return
@@ -7112,7 +7136,25 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         ])
 
         const controls = h('div', { key: 'controls', className: 'dsh-files-left-head' }, [
-          h('div', { key: 'label', className: 'dsh-files-field-label' }, locked ? t('panel.currentDirectory') : t('panel.workspace')),
+          h('div', { key: 'head-top', className: 'dsh-files-left-head-top' }, [
+            h('div', { key: 'label', className: 'dsh-files-field-label' }, locked ? t('panel.currentDirectory') : t('panel.workspace')),
+            workspace
+              ? h('button', {
+                key: 'collapse-sidebar',
+                type: 'button',
+                className: 'dsh-files-icon-btn',
+                title: t('panel.collapseSidebar'),
+                'aria-label': t('panel.collapseSidebar'),
+                onClick: () => {
+                  if (mobile) setMobileSidebarOpen(false)
+                  else setSidebarCollapsed(true)
+                },
+              }, h('span', {
+                key: 'icon',
+                style: { display: 'inline-flex', transform: 'rotate(180deg)' },
+              }, h(IconChevron, { size: 12 })))
+              : null,
+          ]),
           locked
             ? null
             : h('div', { key: 'workspace-row', className: 'dsh-files-workspace-row' }, [
@@ -7183,21 +7225,18 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 onClick: openProjectSearch,
               }, h(IconSearch, { size: 15 })),
               h('button', {
-                key: 'new-file',
+                key: 'new-entry',
                 type: 'button',
-                className: 'dsh-files-icon-btn',
-                title: t('panel.newFile'),
-                'aria-label': t('panel.newFile'),
-                onClick: () => openNewFileDialog(''),
-              }, h(IconPlus, { size: 15 })),
-              h('button', {
-                key: 'new-folder',
-                type: 'button',
-                className: 'dsh-files-icon-btn',
-                title: t('panel.newFolder'),
-                'aria-label': t('panel.newFolder'),
-                onClick: () => openNewFolderDialog(''),
-              }, h(IconFolder, { size: 15 })),
+                className: 'dsh-files-icon-btn dsh-files-new-menu-btn',
+                title: t('panel.newFileOrFolder'),
+                'aria-label': t('panel.newFileOrFolder'),
+                'aria-haspopup': 'menu',
+                'aria-expanded': menu !== null && menu.kind === 'new',
+                onClick: openNewMenu,
+              }, [
+                h('span', { key: 'plus', className: 'dsh-files-new-menu-plus' }, h(IconPlus, { size: 15 })),
+                h('span', { key: 'caret', className: 'dsh-files-new-menu-caret' }, h(IconChevron, { size: 10 })),
+              ]),
               locked
                 ? null
                 : h('button', {
@@ -7210,20 +7249,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                     void createSessionInDir(sessionTargetDir)
                   },
                 }, h(IconSession, { size: 15 })),
-              h('button', {
-                key: 'collapse-sidebar',
-                type: 'button',
-                className: 'dsh-files-icon-btn',
-                title: t('panel.collapseSidebar'),
-                'aria-label': t('panel.collapseSidebar'),
-                onClick: () => {
-                  if (mobile) setMobileSidebarOpen(false)
-                  else setSidebarCollapsed(true)
-                },
-              }, h('span', {
-                key: 'icon',
-                style: { display: 'inline-flex', transform: 'rotate(180deg)' },
-              }, h(IconChevron, { size: 12 }))),
             ])
             : null,
           workspace
@@ -7810,7 +7835,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const separator = (key) => items.push(h('div', { key, className: 'dsh-files-menu-sep' }))
           const clipboardMatches = fileClipboard !== null && fileClipboard.workspaceId === workspaceId
           const multiSelection = menu.path !== '' && treeSelection.has(menu.path) && treeSelection.size > 1
-          if (menu.kind === 'file') {
+          if (menu.kind === 'new') {
+            addItem('new-file', t('panel.newFile'), () => openNewFileDialog(''))
+            addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(''))
+          } else if (menu.kind === 'file') {
             addItem('open', t('panel.open'), () => openFile(menu.path))
             addItem('reveal', t('panel.openInFileManager'), () => {
               void openInFileManager(parentDirOf(menu.path))

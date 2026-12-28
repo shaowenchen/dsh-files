@@ -82,8 +82,11 @@ dsh plugin --profile web remove dsh-files
 
 ## 配置
 
-插件提供一个可选配置 **显示回收站**，位于 Plugins → Files → Settings。
-它控制目录列表是否在最后显示 `.recycle`；隐藏时删除的文件和文件夹仍会移入该目录。
+插件在 Plugins → Files → Settings 提供两个可选配置：
+
+- **显示回收站**：控制目录列表是否显示 `.recycle`；隐藏时删除的文件和文件夹仍会移入该目录。
+- **在会话中显示文件**：控制 Session 视图标签栏是否显示 **Files** 标签页；隐藏后，独立的 Files 面板和右侧栏 **File editor** 仍可使用。
+
 安装 bundle 会自动添加 profile 条目，编辑器由所选 Workspace 和浏览器保存的界面状态驱动。
 
 可选的 Host 侧能力：
@@ -131,8 +134,9 @@ dsh plugin --profile web remove dsh-files
   页面操作统一使用图标按钮，并带英文 hover 标签和 `aria-label`。侧边栏折叠为窄条后，窄条宽度与顶部当前文件标签宽度保持一致，
   展开按钮所在行与 34px 的标签栏对齐。移动端文件树抽屉也支持拖动宽度，最大不超过
   88vw，并单独记忆宽度。
-- **Session 文件编辑器**：Session 视图标签栏中提供 **Files** 标签页，右侧边栏的
-  引导页也提供相同的 **File editor** 页面。会话内编辑器省略了冗余的内部标题栏，
+- **Session 文件编辑器**：Session 视图标签栏可显示 **Files** 标签页（默认显示，可通过
+  **在会话中显示文件** 控制），右侧边栏的引导页也提供相同的 **File editor** 页面。
+  会话内编辑器省略了冗余的内部标题栏，
   把画布高度释放出来；全屏和移动端文件树入口改为悬浮在面板边缘。它会浏览、预览和
   编辑该 Session 工作目录下的文件，并隐藏 Workspace 选择器、**Add workspace** 和
   新建 Session 操作，因此不能切换目录；对话仍在原生 Session 视图中进行。

@@ -84,9 +84,14 @@ dsh plugin --profile web remove dsh-files
 
 ## Configuration
 
-The plugin adds one optional setting, **Show recycle bin**, under
-Plugins → Files → Settings. It controls whether `.recycle` is shown in the
-workspace tree; deleted files and folders still move there when hidden.
+The plugin adds two optional settings under Plugins → Files → Settings:
+
+- **Show recycle bin** controls whether `.recycle` is shown in the workspace
+  tree; deleted files and folders still move there when hidden.
+- **Show Files in sessions** controls whether the **Files** tab appears in
+  Session view tabs. The standalone Files page and right-sidebar **File editor**
+  remain available when the tab is hidden.
+
 Installing the bundle adds the profile entry automatically, and the editor is
 driven by the selected Workspace and browser-stored UI state.
 
@@ -148,9 +153,10 @@ restores the same editor state.
   The mobile
   file-tree drawer has the same resize handle, capped at 88vw, with its own
   remembered width.
-- **Session file editor**: the Session view tabs include a **Files** tab, and the
-  right sidebar guide offers the same **File editor** page scoped to the current
-  Session. The session-scoped editor omits its redundant internal title bar to
+- **Session file editor**: Session view tabs can include a **Files** tab (shown
+  by default and controlled by **Show Files in sessions**), and the right sidebar
+  guide offers the same **File editor** page scoped to the current Session.
+  The session-scoped editor omits its redundant internal title bar to
   preserve canvas height, with fullscreen and mobile file-tree controls floating
   at the panel edge. It browses, previews, and edits files under the Session's
   working directory with the Workspace picker, **Add workspace**, and new Session

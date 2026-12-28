@@ -236,7 +236,8 @@ restores the same editor state.
   filesystem watcher cannot observe them. The watch stream also polls the entry
   list of watched directories every 1.5 seconds as a fallback for filesystems
   where `fs.watch` emits no events, so the left tree updates without a manual
-  refresh.
+  refresh. Directory events reload only the affected loaded folders, and a
+  root-level change refreshes the root instead of every expanded folder.
 - **Recycle bin**: deleted files and folders move to `.recycle` under the root
   of the Workspace that owns the current Session (or the selected Workspace),
   preserving their relative paths. Session file views share that Workspace

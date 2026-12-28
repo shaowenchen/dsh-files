@@ -6224,9 +6224,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           let closed = false
           const pendingPaths = new Set()
           let refreshAll = false
-          const schedule = (changedPath) => {
-            if (typeof changedPath !== 'string' || changedPath === '') refreshAll = true
-            else pendingPaths.add(changedPath)
+          const schedule = (changedPath, forceRefreshAll = false) => {
+            if (forceRefreshAll) refreshAll = true
+            pendingPaths.add(typeof changedPath === 'string' ? changedPath : '')
             if (timer) clearTimeout(timer)
             timer = setTimeout(() => {
               timer = null
@@ -6268,8 +6268,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 fileIndexStaleRef.current = true
                 try {
                   const change = JSON.parse(event.data)
-                  const changedPath = change && typeof change.path === 'string' ? change.path : ''
-                  schedule(changedPath)
+                  const hasPath = Boolean(change && typeof change.path === 'string')
+                  const changedPath = hasPath ? change.path : ''
+                  schedule(changedPath, !hasPath)
                   if (
                     changedPath !== ''
                     && (chatDirRef.current === changedPath || chatDirRef.current.startsWith(changedPath + '/'))
@@ -6292,7 +6293,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   tabsRef.current = nextTabs
                   setTabs(nextTabs)
                 } catch {
-                  schedule('')
+                  schedule('', true)
                 }
               }
               source.onerror = () => {

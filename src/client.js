@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { FileTypeIcon, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { FileTypeIcon, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { basicSetup } from 'codemirror'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import { EditorView, keymap, runScopeHandlers } from '@codemirror/view'
@@ -34,6 +34,45 @@ import { yaml } from '@codemirror/lang-yaml'
 import { go } from '@codemirror/lang-go'
     const h = React.createElement
     const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useDeferredValue } = React
+
+    function tipLabel(title, tip, fallback) {
+      if (typeof tip === 'string' && tip !== '') return tip
+      if (typeof title === 'string' && title !== '') return title
+      return typeof fallback === 'string' ? fallback : ''
+    }
+
+    function withTooltip(label, child) {
+      if (typeof label !== 'string' || label === '' || typeof Tooltip !== 'function') return child
+      return h(Tooltip, {
+        label,
+        side: 'bottom',
+        delayMs: 250,
+        portal: true,
+        maxWidth: 320,
+      }, child)
+    }
+
+    function TooltipButton({ title, tip, children, ...props }) {
+      const label = tipLabel(title, tip, props['aria-label'])
+      const buttonProps = {
+        ...props,
+        'aria-label': props['aria-label'] || label || undefined,
+      }
+      if (label !== '' && typeof Tooltip !== 'function') buttonProps.title = label
+      const button = h('button', buttonProps, children)
+      return withTooltip(label, button)
+    }
+
+    function TooltipLink({ title, tip, children, ...props }) {
+      const label = tipLabel(title, tip, props['aria-label'])
+      const linkProps = {
+        ...props,
+        'aria-label': props['aria-label'] || label || undefined,
+      }
+      if (label !== '' && typeof Tooltip !== 'function') linkProps.title = label
+      const link = h('a', linkProps, children)
+      return withTooltip(label, link)
+    }
 
     const PLUGIN_ID = 'dsh-files'
     const NS = 'dshFiles'
@@ -3068,7 +3107,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
           h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
           h('div', { key: 'zoom', className: 'dsh-files-image-zoom' }, [
-            h('button', {
+            h(TooltipButton, {
               key: 'out',
               type: 'button',
               className: 'dsh-files-image-zoom-btn',
@@ -3077,7 +3116,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               onClick: () => zoomBy(1 / 1.25),
             }, '−'),
             h('span', { key: 'value', className: 'dsh-files-image-zoom-value' }, `${Math.max(1, Math.round(fitScale * zoom * 100))}%`),
-            h('button', {
+            h(TooltipButton, {
               key: 'in',
               type: 'button',
               className: 'dsh-files-image-zoom-btn',
@@ -3085,7 +3124,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'aria-label': t('panel.zoomIn'),
               onClick: () => zoomBy(1.25),
             }, '+'),
-            h('button', {
+            h(TooltipButton, {
               key: 'fit',
               type: 'button',
               className: 'dsh-files-image-zoom-btn',
@@ -3093,7 +3132,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'aria-label': t('panel.zoomFit'),
               onClick: () => setZoom(1),
             }, t('panel.zoomFit')),
-            h('button', {
+            h(TooltipButton, {
               key: 'actual',
               type: 'button',
               className: 'dsh-files-image-zoom-btn',
@@ -3784,7 +3823,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           key: 'encoding-select',
           className: 'dsh-files-format-select',
           value: encoding,
-          title: `${t('panel.encoding')}: ${encodingDisplayName(encoding)}`,
+          title: typeof Tooltip === 'function' ? undefined : `${t('panel.encoding')}: ${encodingDisplayName(encoding)}`,
           'aria-label': t('panel.encoding'),
           onChange: event => setEncoding(event.target.value),
         }, encodingOptions.map(choice => h('option', {
@@ -3793,14 +3832,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         }, choice.label)))
         const desktopEncodingSelect = mobile
           ? encodingSelect
-          : h('span', {
-            key: 'encoding-icon',
-            className: 'dsh-files-icon-select-wrap',
-            title: `${t('panel.encoding')}: ${encodingDisplayName(encoding)}`,
-          }, [
-            h('span', { key: 'icon', className: 'dsh-files-icon-select-icon' }, h(IconEncoding, { size: 15 })),
-            encodingSelect,
-          ])
+          : withTooltip(
+            `${t('panel.encoding')}: ${encodingDisplayName(encoding)}`,
+            h('span', {
+              key: 'encoding-icon',
+              className: 'dsh-files-icon-select-wrap',
+              title: typeof Tooltip === 'function' ? undefined : `${t('panel.encoding')}: ${encodingDisplayName(encoding)}`,
+            }, [
+              h('span', { key: 'icon', className: 'dsh-files-icon-select-icon' }, h(IconEncoding, { size: 15 })),
+              encodingSelect,
+            ]),
+          )
         const lineEndingSelect = h('select', {
           key: 'line-ending-select',
           className: 'dsh-files-format-select',
@@ -3813,7 +3855,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           h('option', { key: 'crlf', value: '\r\n' }, 'CRLF'),
           h('option', { key: 'cr', value: '\r' }, 'CR'),
         ])
-        const reopenEncodingButton = h('button', {
+        const reopenEncodingButton = h(TooltipButton, {
           key: 'reopen-encoding',
           type: 'button',
           className: mobile ? 'dsh-files-btn-ghost' : 'dsh-files-icon-btn',
@@ -3832,7 +3874,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }, [absolutePath, version])
         const openInBrowserLink = browserFileUrl !== ''
-          ? h('a', {
+          ? h(TooltipLink, {
             key: 'open-in-browser',
             className: mobile ? 'dsh-files-btn-ghost' : 'dsh-files-icon-btn',
             href: browserFileUrl,
@@ -3900,7 +3942,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               },
             }, t('edit')),
           ]),
-          h('button', {
+          h(TooltipButton, {
             key: 'find',
             type: 'button',
             className: 'dsh-files-icon-btn',
@@ -4520,7 +4562,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             : (rows.length > 0 ? t('panel.chatReady') : t('panel.chatIdle'))
 
       const chatFab = minimized
-        ? h('button', {
+        ? h(TooltipButton, {
           key: 'chat-fab',
           type: 'button',
           className: 'dsh-files-chat-fab',
@@ -4559,7 +4601,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             ref: tickerRef,
             title: tickerText,
           }, tickerText),
-          h('button', {
+          h(TooltipButton, {
             key: 'expand',
             type: 'button',
             className: 'dsh-files-chat-expand',
@@ -4570,7 +4612,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             },
           }, h(IconOpenExternal, { size: 14 })),
           typeof onOpenSessionDetail === 'function'
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'session-detail',
               type: 'button',
               className: 'dsh-files-chat-expand',
@@ -4581,7 +4623,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               },
             }, h(IconSession, { size: 14 }))
             : null,
-          h('button', {
+          h(TooltipButton, {
             key: 'minimize',
             type: 'button',
             className: 'dsh-files-chat-minimize',
@@ -7216,7 +7258,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 h('span', { key: 'name', className: 'dsh-files-tree-name' }, rowLabel),
                 locked
                   ? null
-                  : h('button', {
+                  : h(TooltipButton, {
                     key: 'new-session',
                     type: 'button',
                     className: 'dsh-files-tree-action',
@@ -7292,7 +7334,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const sessionTargetDir = activePath !== '' ? parentDirOf(activePath) : chatDir
         const header = locked ? null : h('header', { key: 'header', className: 'dsh-files-panel-header' }, [
           mobile
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'mobile-sidebar',
               type: 'button',
               className: 'dsh-files-icon-btn',
@@ -7302,7 +7344,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, h(IconFolder, { size: 16 }))
             : null,
           onBack
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'back',
               type: 'button',
               className: 'dsh-files-icon-btn',
@@ -7317,7 +7359,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           ]),
           activeTab ? h('span', { key: 'spacer', className: 'dsh-files-spacer' }) : null,
           workspaceId !== ''
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'upload-files',
               type: 'button',
               className: 'dsh-files-icon-btn',
@@ -7328,7 +7370,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, h(IconUpload, { size: 15 }))
             : null,
           workspaceId !== ''
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'upload-folder',
               type: 'button',
               className: 'dsh-files-icon-btn',
@@ -7339,7 +7381,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, h(IconFolder, { size: 15 }))
             : null,
           activeTab
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'fullscreen',
               type: 'button',
               className: 'dsh-files-icon-btn',
@@ -7356,7 +7398,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           h('div', { key: 'head-top', className: 'dsh-files-left-head-top' }, [
             h('div', { key: 'label', className: 'dsh-files-field-label' }, locked ? t('panel.currentDirectory') : t('panel.workspace')),
             workspace
-              ? h('button', {
+              ? h(TooltipButton, {
                 key: 'collapse-sidebar',
                 type: 'button',
                 className: 'dsh-files-icon-btn',
@@ -7395,7 +7437,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   }, h(IconChevron, { size: 12 })),
                 ])
                 : h('div', { key: 'empty', className: 'dsh-files-select-empty' }, t('panel.noWorkspacePlaceholder')),
-              h('button', {
+              h(TooltipButton, {
                 key: 'add-workspace',
                 type: 'button',
                 className: 'dsh-files-icon-btn',
@@ -7414,7 +7456,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 className: 'dsh-files-left-path',
                 title: rootPath,
               }, rootPath),
-              h('button', {
+              h(TooltipButton, {
                 key: 'open-in-file-manager',
                 type: 'button',
                 className: 'dsh-files-icon-btn',
@@ -7425,7 +7467,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                   void openInFileManager(activePath !== '' ? parentDirOf(activePath) : chatDir)
                 },
               }, h(IconOpenExternal, { size: 15 })),
-              h('button', {
+              h(TooltipButton, {
                 key: 'quick-open',
                 type: 'button',
                 className: 'dsh-files-icon-btn',
@@ -7433,7 +7475,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 'aria-label': t('panel.quickOpen'),
                 onClick: openQuickOpen,
               }, h(IconFile, { size: 15 })),
-              h('button', {
+              h(TooltipButton, {
                 key: 'search-in-files',
                 type: 'button',
                 className: 'dsh-files-icon-btn',
@@ -7441,7 +7483,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 'aria-label': t('panel.searchInFiles'),
                 onClick: openProjectSearch,
               }, h(IconSearch, { size: 15 })),
-              h('button', {
+              h(TooltipButton, {
                 key: 'new-entry',
                 type: 'button',
                 className: 'dsh-files-icon-btn dsh-files-new-menu-btn',
@@ -7456,7 +7498,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               ]),
               locked
                 ? null
-                : h('button', {
+                : h(TooltipButton, {
                   key: 'new-session',
                   type: 'button',
                   className: 'dsh-files-icon-btn',
@@ -7479,7 +7521,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 onChange: event => updateTreeFilter(event.target.value),
               }),
               treeFilter !== ''
-                ? h('button', {
+                ? h(TooltipButton, {
                   key: 'clear',
                   type: 'button',
                   className: 'dsh-files-filter-clear',
@@ -7717,7 +7759,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           },
         }, [
           !mobile && sidebarCollapsed
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'expand-sidebar',
               type: 'button',
               className: 'dsh-files-sidebar-expand',
@@ -7858,7 +7900,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               isDirty
                 ? h('span', { key: 'dirty', className: 'dsh-files-tab-dirty', title: t('unsaved') })
                 : null,
-              h('button', {
+              h(TooltipButton, {
                 key: 'close',
                 type: 'button',
                 className: 'dsh-files-tab-close',
@@ -7889,7 +7931,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, [
               h('span', { key: 'icon', className: 'dsh-files-tab-icon' }, h(IconChat, { size: 14 })),
               h('span', { key: 'name', className: 'dsh-files-tab-name' }, t('panel.chatTitle')),
-              h('button', {
+              h(TooltipButton, {
                 key: 'close',
                 type: 'button',
                 className: 'dsh-files-tab-close',
@@ -8538,7 +8580,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             })
             : null,
           (immersive || locked) && mobile && !mobileSidebarOpen
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'mobile-sidebar-fab',
               type: 'button',
               className: 'dsh-files-mobile-sidebar-fab',
@@ -8548,7 +8590,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, h(IconFolder, { size: 16 }))
             : null,
           locked && !immersive && activeTab
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'locked-fullscreen',
               type: 'button',
               className: 'dsh-files-locked-fullscreen',
@@ -8560,7 +8602,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             }, h(IconFullscreen, { size: 15 }))
             : null,
           immersive
-            ? h('button', {
+            ? h(TooltipButton, {
               key: 'immersive-exit',
               type: 'button',
               className: 'dsh-files-immersive-exit',

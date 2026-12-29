@@ -852,13 +852,15 @@ body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--d
 .dsh-files-body { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-editor-area { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
 .dsh-files-preview-pane { position: absolute; inset: 0; z-index: 1; background: var(--dsw-alias-bg-base); }
-.dsh-files-minimap { position: relative; display: flex; flex-direction: column; flex: none; width: 72px; min-width: 56px; padding: 8px; box-sizing: border-box; overflow: hidden; border-left: .5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); cursor: pointer; user-select: none; touch-action: none; }
-.dsh-files-minimap:hover { background: var(--dsw-alias-bg-layer-2); }
+.dsh-files-minimap { position: relative; display: flex; flex-direction: column; flex: none; width: 64px; min-width: 52px; padding: 8px 6px; box-sizing: border-box; overflow: hidden; background: transparent; cursor: pointer; user-select: none; touch-action: none; transition: background .14s ease; }
+.dsh-files-minimap:hover, .dsh-files-minimap:focus-visible, .dsh-files-minimap[data-dragging="true"] { background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 72%, transparent); }
 .dsh-files-minimap:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
 .dsh-files-minimap-view { position: relative; flex: 1; width: 100%; min-height: 0; }
 .dsh-files-minimap-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.dsh-files-minimap-bar { fill: var(--dsw-alias-label-tertiary); opacity: .55; }
-.dsh-files-minimap-viewport { position: absolute; left: -4px; right: -4px; border-radius: 3px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent); pointer-events: none; }
+.dsh-files-minimap-bar { fill: var(--dsw-alias-label-tertiary); opacity: .48; transition: opacity .14s ease; }
+.dsh-files-minimap:hover .dsh-files-minimap-bar, .dsh-files-minimap:focus-visible .dsh-files-minimap-bar, .dsh-files-minimap[data-dragging="true"] .dsh-files-minimap-bar { opacity: .62; }
+.dsh-files-minimap-viewport { position: absolute; left: 0; right: 0; border-radius: 4px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent); opacity: 0; transition: opacity .14s ease; pointer-events: none; }
+.dsh-files-minimap:hover .dsh-files-minimap-viewport, .dsh-files-minimap:focus-visible .dsh-files-minimap-viewport, .dsh-files-minimap[data-dragging="true"] .dsh-files-minimap-viewport { opacity: 1; }
 .dsh-files-pane { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-root { --dsh-files-syntax-keyword: #a626a4; --dsh-files-syntax-string: #50a14f; --dsh-files-syntax-number: #986801; --dsh-files-syntax-comment: #a0a1a7; --dsh-files-syntax-function: #4078f2; --dsh-files-syntax-type: #c18401; --dsh-files-syntax-property: #e45649; --dsh-files-syntax-operator: #0184bc; --dsh-files-syntax-tag: #e45649; }
 body[data-ds-dark-theme] .dsh-files-root, body[data-ds-dark-theme] .dsh-files-panel { --dsh-files-selection-bg: #254375; }
@@ -2063,6 +2065,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const viewRef = useRef(null)
       const dragRef = useRef(null)
       const [viewport, setViewport] = useState({ top: 0, height: 100, overflow: false })
+      const [dragging, setDragging] = useState(false)
       const { chunks, lineCount } = useMemo(() => buildMinimapChunks(text), [text])
 
       useEffect(() => {
@@ -2114,6 +2117,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         if (event.button !== undefined && event.button !== 0) return
         event.preventDefault()
         dragRef.current = event.pointerId
+        setDragging(true)
         try {
           event.currentTarget.setPointerCapture(event.pointerId)
         } catch {
@@ -2128,6 +2132,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const onPointerEnd = (event) => {
         if (dragRef.current !== event.pointerId) return
         dragRef.current = null
+        setDragging(false)
         try {
           event.currentTarget.releasePointerCapture(event.pointerId)
         } catch {
@@ -2154,11 +2159,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         'aria-valuemin': 0,
         'aria-valuemax': 100,
         'aria-valuenow': Math.round(viewport.top),
+        'data-dragging': dragging ? 'true' : undefined,
         title: t('panel.minimapHint'),
         onPointerDown,
         onPointerMove,
         onPointerUp: onPointerEnd,
         onPointerCancel: onPointerEnd,
+        onLostPointerCapture: onPointerEnd,
         onWheel: (event) => {
           event.preventDefault()
           scrollElement.scrollTop += event.deltaY
@@ -2184,15 +2191,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           rx: 0.35,
           opacity: chunk.width === 0 ? 0 : 1,
         }))),
-        h('div', {
-          key: 'viewport',
-          className: 'dsh-files-minimap-viewport',
-          style: {
-            top: `${viewport.top}%`,
-            height: `${viewport.height}%`,
-          },
-          'aria-hidden': true,
-        }),
+        viewport.overflow
+          ? h('div', {
+            key: 'viewport',
+            className: 'dsh-files-minimap-viewport',
+            style: {
+              top: `${viewport.top}%`,
+              height: `${viewport.height}%`,
+            },
+            'aria-hidden': true,
+          })
+          : null,
       ]))
     }
 

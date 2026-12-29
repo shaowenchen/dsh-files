@@ -78,3 +78,15 @@ test('dark theme selects text with a readable blue-tinted highlight', () => {
     '.dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background-color: var(--dsh-files-selection-bg) !important; }',
   ))
 })
+
+test('panel header matches the native Plugins page header height', () => {
+  assert.ok(source.includes(
+    '.dsh-files-panel-header { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; min-height: 52px; height: 52px; padding: 0 16px;',
+  ))
+  assert.ok(source.includes(
+    '.dsh-files-panel-title { display: flex; align-items: center; margin: 0; height: 36px; font-size: 16px; font-weight: 500; line-height: 24px;',
+  ))
+  assert.ok(source.includes(
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: 52px;',
+  ))
+})

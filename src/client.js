@@ -2858,7 +2858,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             update()
             ensureAutoScroll()
           }
-          const onUp = () => {
+          const onUp = (upEvent) => {
+            if (!ended && lastHead !== initialHead && upEvent) {
+              pointerX = upEvent.clientX
+              pointerY = upEvent.clientY
+              update()
+            }
             cleanup()
           }
           const onBlur = () => {

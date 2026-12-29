@@ -19,6 +19,8 @@ test('editor drag selection follows the pointer in both directions with auto-scr
     "window.addEventListener('mousemove', onMove, true)",
     "window.addEventListener('mouseup', onUp, true)",
     "view.dom.addEventListener('mousedown', onTextMouseDown, true)",
+    'const onUp = (upEvent) => {',
+    'if (!ended && lastHead !== initialHead && upEvent) {',
   ]) {
     assert.ok(source.includes(snippet), `missing directional editor selection logic: ${snippet}`)
   }

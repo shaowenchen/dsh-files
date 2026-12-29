@@ -85,6 +85,8 @@ import { go } from '@codemirror/lang-go'
     const DELETE_ENDPOINT = '/api/dsh-files/delete'
     const CREATE_ENDPOINT = '/api/dsh-files/create'
     const PDF_ENDPOINT = '/api/dsh-files/pdf'
+    const PDF_META_ENDPOINT = '/api/dsh-files/pdf-meta'
+    const PDF_PAGE_ENDPOINT = '/api/dsh-files/pdf-page'
     const MKDIR_ENDPOINT = '/api/dsh-files/mkdir'
     const COPY_ENDPOINT = '/api/dsh-files/copy'
     const FILES_ENDPOINT = '/api/dsh-files/files'
@@ -135,6 +137,14 @@ import { go } from '@codemirror/lang-go'
 
     function isBrowserViewablePath(filePath) {
       return /\.(png|jpe?g|gif|webp|bmp|ico|svg|pdf|md|markdown|txt|text|log|json|jsonc|ya?ml|toml|ini|conf|cfg|env|js|mjs|cjs|jsx|ts|mts|cts|tsx|css|scss|less|html?|xml|py|rb|go|rs|java|c|h|cc|cpp|cxx|hpp|hh|cs|php|lua|sh|bash|zsh|fish|sql|vue|svelte|astro|gitignore|csv|tsv)$/i.test(filePath)
+    }
+
+    function isIosTouchDevice() {
+      if (typeof navigator === 'undefined') return false
+      const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : ''
+      if (/iPad|iPhone|iPod/i.test(ua)) return true
+      const touchPoints = typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0
+      return touchPoints > 1 && (/Macintosh/i.test(ua) || navigator.platform === 'MacIntel')
     }
 
     const TRANSLATIONS = {
@@ -671,6 +681,7 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-panel[data-mobile="true"] .dsh-files-tab-close { width: 30px; height: 30px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-tree-row { height: 40px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-minimap { display: none; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-pdf-pages { padding: 8px; gap: 8px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-toolbar { flex-wrap: nowrap; gap: 6px; min-height: 48px; padding: 6px 8px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-image-viewer .dsh-files-toolbar { flex-wrap: wrap; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-image-viewer .dsh-files-status { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
@@ -819,8 +830,11 @@ a.dsh-files-icon-btn { text-decoration: none; }
 .dsh-files-panel-empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; color: var(--dsw-alias-label-secondary); font-size: 13px; text-align: center; line-height: 1.6; }
 .dsh-files-empty-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: .5px solid var(--dsw-alias-border-l1); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); }
 .dsh-files-empty-hint { color: var(--dsw-alias-label-tertiary); font-size: 12px; }
-.dsh-files-pdf { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--dsw-alias-bg-layer-1); }
-.dsh-files-pdf-frame { flex: 1; width: 100%; min-height: 0; border: none; background: var(--dsw-alias-bg-base); }
+.dsh-files-pdf { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-pdf-body { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--dsw-alias-bg-base); }
+.dsh-files-pdf-frame { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: none; background: var(--dsw-alias-bg-base); -webkit-overflow-scrolling: touch; }
+.dsh-files-pdf-pages { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; box-sizing: border-box; background: var(--dsw-alias-bg-base); }
+.dsh-files-pdf-page { display: block; width: 100%; max-width: 100%; height: auto; background: #fff; box-shadow: var(--dsw-elevation-panel); }
 .dsh-files-image-viewer { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--dsw-alias-bg-layer-1); }
 .dsh-files-image-frame { display: flex; flex: 1; align-items: flex-start; justify-content: flex-start; min-width: 0; min-height: 0; overflow: auto; padding: 16px; box-sizing: border-box; }
 .dsh-files-image-stage { display: flex; flex: none; margin: auto; }
@@ -3072,17 +3086,99 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         reloadTokenRef.current = reloadToken
         setNonce(value => value + 1)
       }, [reloadToken])
-      const url = useMemo(() => {
+      const preferRaster = useMemo(() => isIosTouchDevice(), [])
+      const query = useMemo(() => {
         const params = new URLSearchParams({ path, v: String(nonce) })
         if (workspaceId !== '') params.set('workspaceId', workspaceId)
         else if (sessionId !== '') params.set('sessionId', sessionId)
-        const query = `${PDF_ENDPOINT}?${params.toString()}`
-        try {
-          return new URL(query, document.baseURI).href
-        } catch {
-          return query
-        }
+        return params.toString()
       }, [workspaceId, sessionId, path, nonce])
+      const resolveEndpoint = useCallback((endpoint) => {
+        const target = `${endpoint}?${query}`
+        try {
+          return new URL(target, document.baseURI).href
+        } catch {
+          return target
+        }
+      }, [query])
+      const url = useMemo(() => resolveEndpoint(PDF_ENDPOINT), [resolveEndpoint])
+      const metaUrl = useMemo(() => resolveEndpoint(PDF_META_ENDPOINT), [resolveEndpoint])
+      const pageBaseUrl = useMemo(() => resolveEndpoint(PDF_PAGE_ENDPOINT), [resolveEndpoint])
+      const [rasterState, setRasterState] = useState(() => (preferRaster ? 'pending' : 'fallback'))
+      const [rasterPages, setRasterPages] = useState(0)
+      const [visiblePages, setVisiblePages] = useState(0)
+
+      useEffect(() => {
+        if (!preferRaster) {
+          setRasterState('fallback')
+          setRasterPages(0)
+          setVisiblePages(0)
+          return undefined
+        }
+        const controller = new AbortController()
+        setRasterState('pending')
+        setRasterPages(0)
+        setVisiblePages(0)
+        fetch(metaUrl, { credentials: 'same-origin', signal: controller.signal })
+          .then(async (response) => {
+            if (!response.ok) throw new Error('pdf-meta-unavailable')
+            const data = await response.json().catch(() => null)
+            const pages = data && Number(data.pages)
+            if (!Number.isSafeInteger(pages) || pages < 1 || data.encrypted === true) {
+              throw new Error('pdf-meta-unavailable')
+            }
+            return pages
+          })
+          .then((pages) => {
+            if (controller.signal.aborted) return
+            setRasterPages(pages)
+            setVisiblePages(Math.min(3, pages))
+            setRasterState('ready')
+          })
+          .catch(() => {
+            if (!controller.signal.aborted) setRasterState('fallback')
+          })
+        return () => controller.abort()
+      }, [preferRaster, metaUrl])
+
+      const onPagesScroll = useCallback((event) => {
+        if (rasterState !== 'ready' || visiblePages >= rasterPages) return
+        const element = event.currentTarget
+        if (element.scrollTop + element.clientHeight < element.scrollHeight - 600) return
+        setVisiblePages(current => Math.min(rasterPages, current + 3))
+      }, [rasterPages, rasterState, visiblePages])
+
+      let body
+      if (preferRaster && rasterState === 'pending') {
+        body = h('div', { key: 'loading', className: 'dsh-files-status-panel', role: 'status' }, t('loading'))
+      } else if (preferRaster && rasterState === 'ready') {
+        const pages = []
+        for (let page = 1; page <= visiblePages; page += 1) {
+          pages.push(h('img', {
+            key: page,
+            className: 'dsh-files-pdf-page',
+            src: `${pageBaseUrl}&page=${page}`,
+            alt: `${path} (${page}/${rasterPages})`,
+            loading: page <= 3 ? 'eager' : 'lazy',
+            decoding: 'async',
+            draggable: false,
+          }))
+        }
+        body = h('div', {
+          key: 'pages',
+          className: 'dsh-files-pdf-pages',
+          'data-pdf-pages': rasterPages,
+          onScroll: onPagesScroll,
+        }, pages)
+      } else {
+        body = h('div', { key: 'frame-body', className: 'dsh-files-pdf-body' }, h('iframe', {
+          key: 'frame',
+          className: 'dsh-files-pdf-frame',
+          src: url,
+          title: path,
+          scrolling: 'yes',
+        }))
+      }
       return h('div', { className: 'dsh-files-pdf' }, [
         h('div', { key: 'toolbar', className: 'dsh-files-toolbar' }, [
           h('span', { key: 'name', className: 'dsh-files-status', title: path }, path),
@@ -3095,12 +3191,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             rel: 'noreferrer',
           }, t('panel.openInTab')),
         ]),
-        h('iframe', {
-          key: 'frame',
-          className: 'dsh-files-pdf-frame',
-          src: url,
-          title: path,
-        }),
+        body,
       ])
     }
 
@@ -3179,12 +3270,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }, t('retry')),
         ])
       } else {
-        body = h('iframe', {
+        body = h('div', { key: 'frame-body', className: 'dsh-files-pdf-body' }, h('iframe', {
           key: 'frame',
           className: 'dsh-files-pdf-frame',
           src: pdfUrl,
           title: path,
-        })
+          scrolling: 'yes',
+        }))
       }
 
       return h('div', { className: 'dsh-files-pdf' }, [

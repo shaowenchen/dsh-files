@@ -1,8 +1,8 @@
 /** Host half of the dsh-files bundle: bounded file reads and version-guarded writes for the editor view. */
 
-import { cp, lstat, mkdir, readdir, readFile, realpath, rename as nodeRename, rm, stat as nodeStat, writeFile } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { homedir } from 'node:os'
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename as nodeRename, rm, stat as nodeStat, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { homedir, tmpdir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { watch as fsWatch, createReadStream } from 'node:fs'
@@ -16,6 +16,7 @@ const execFileAsync = promisify(execFile)
 const ROUTE_PREFIX = '/api/dsh-files'
 const MAX_EDIT_BYTES = 4 * 1024 * 1024
 const MAX_PDF_BYTES = 64 * 1024 * 1024
+const MAX_PDF_PAGE_BYTES = 16 * 1024 * 1024
 const MAX_TRANSFER_BYTES = 64 * 1024 * 1024
 const MAX_OFFICE_BYTES = 50 * 1024 * 1024
 const MAX_PATH_LENGTH = 4096
@@ -82,6 +83,18 @@ export function apply(ctx) {
     requestBody: 'buffered',
     fetch: request => handlePdf(ctx, request),
   }), 'dsh-files: pdf route')
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: `${ROUTE_PREFIX}/pdf-meta`,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: request => handlePdfMeta(ctx, request),
+  }), 'dsh-files: pdf meta route')
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: `${ROUTE_PREFIX}/pdf-page`,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: request => handlePdfPage(ctx, request),
+  }), 'dsh-files: pdf page route')
   ctx.effect(() => ctx.connection.fetch.register({
     path: `${ROUTE_PREFIX}/mkdir`,
     methods: ['POST'],
@@ -2520,38 +2533,99 @@ async function handleDownload(ctx, request) {
   })
 }
 
-async function handlePdf(ctx, request) {
+function parsePdfRange(header, total) {
+  if (typeof header !== 'string' || header.trim() === '') return null
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim())
+  if (match === null) return { invalid: true }
+  const startText = match[1]
+  const endText = match[2]
+  if (startText === '' && endText === '') return { invalid: true }
+  let start
+  let end
+  if (startText === '') {
+    const suffix = Number(endText)
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return { invalid: true }
+    start = Math.max(0, total - suffix)
+    end = total - 1
+  } else {
+    start = Number(startText)
+    if (!Number.isSafeInteger(start)) return { invalid: true }
+    if (endText === '') {
+      end = total - 1
+    } else {
+      end = Number(endText)
+      if (!Number.isSafeInteger(end) || end < start) return { invalid: true }
+    }
+    if (start >= total) return { unsatisfiable: true }
+    end = Math.min(end, total - 1)
+  }
+  if (start < 0 || end < start || total <= 0) return { unsatisfiable: true }
+  return { start, end }
+}
+
+async function resolvePdfTarget(ctx, request) {
   const url = new URL(request.url)
   const sessionId = cleanString(url.searchParams.get('sessionId') ?? '', 512)
   const workspaceId = cleanString(url.searchParams.get('workspaceId') ?? '', 512)
   const filePath = cleanString(url.searchParams.get('path') ?? '', MAX_PATH_LENGTH)
   if ((sessionId === '' && workspaceId === '') || filePath === '') {
-    return failure(400, 'bad-request', 'sessionId or workspaceId, and path, are required.')
+    return { error: failure(400, 'bad-request', 'sessionId or workspaceId, and path, are required.') }
   }
   if (!filePath.toLowerCase().endsWith('.pdf')) {
-    return failure(415, 'not-pdf', 'Only PDF files can be read from this route.')
+    return { error: failure(415, 'not-pdf', 'Only PDF files can be read from this route.') }
   }
   const access = await resolveAccessContext(ctx, { sessionId, workspaceId }, request.signal, { write: false })
-  if (access.error !== undefined) return access.error
-
+  if (access.error !== undefined) return { error: access.error }
   const fs = ctx.fs
   const resolved = await resolveRootAndTarget(fs, access.rootPath, filePath, request.signal)
-  if (resolved.error !== undefined) return fsFailure(resolved.error)
+  if (resolved.error !== undefined) return { error: fsFailure(resolved.error) }
   if (!fs.contains(resolved.root, resolved.target)) {
-    return failure(403, 'outside-workspace', 'The PDF is outside the Workspace.')
+    return { error: failure(403, 'outside-workspace', 'The PDF is outside the Workspace.') }
   }
   const target = resolved.target
   const stat = await statTarget(fs, target, request.signal)
-  if (stat.error !== undefined) return fsFailure(stat.error)
-  if (stat.info === undefined) return failure(404, 'not-found', 'The file does not exist.')
-  if (stat.info.type !== 'file') return failure(400, 'not-regular-file', 'Only regular files can be previewed.')
-  if (stat.info.size !== undefined && stat.info.size > MAX_PDF_BYTES) {
-    return failure(413, 'too-large', `The PDF exceeds the ${MAX_PDF_BYTES} byte preview limit.`, { limit: MAX_PDF_BYTES })
+  if (stat.error !== undefined) return { error: fsFailure(stat.error) }
+  if (stat.info === undefined) return { error: failure(404, 'not-found', 'The file does not exist.') }
+  if (stat.info.type !== 'file') {
+    return { error: failure(400, 'not-regular-file', 'Only regular files can be previewed.') }
   }
+  if (stat.info.size !== undefined && stat.info.size > MAX_PDF_BYTES) {
+    return {
+      error: failure(413, 'too-large', `The PDF exceeds the ${MAX_PDF_BYTES} byte preview limit.`, { limit: MAX_PDF_BYTES }),
+    }
+  }
+  const localPath = typeof fs.processPath === 'function' ? fs.processPath(target) : target.displayPath
+  if (typeof localPath !== 'string' || localPath === '') {
+    return { error: failure(500, 'pdf-preview-unavailable', 'The PDF cannot be read by the host PDF tools.') }
+  }
+  return { target, localPath }
+}
+
+function pdfToolFailure(error) {
+  if (error?.code === 'ENOENT' && error?.syscall === 'spawn') {
+    return failure(503, 'pdf-preview-unavailable', 'PDF preview tools are unavailable on the Host.')
+  }
+  if (error?.killed === true) {
+    return failure(504, 'pdf-preview-timeout', 'PDF rendering timed out.')
+  }
+  if (error?.name === 'AbortError' || error?.code === 'ABORT_ERR') {
+    return failure(400, 'aborted', 'The request was aborted.')
+  }
+  const stderr = typeof error?.stderr === 'string' ? error.stderr.trim() : ''
+  if (/Wrong page range/i.test(stderr)) {
+    return failure(400, 'invalid-page', 'The requested PDF page does not exist.')
+  }
+  return failure(400, 'not-pdf', stderr.split('\n')[0] || 'The file is not a readable PDF document.')
+}
+
+async function handlePdf(ctx, request) {
+  const resolved = await resolvePdfTarget(ctx, request)
+  if (resolved.error !== undefined) return resolved.error
+  const target = resolved.target
 
   let data
   try {
-    data = await fs.readBytes(target, request.signal, MAX_PDF_BYTES)
+    data = await ctx.fs.readBytes(target, request.signal, MAX_PDF_BYTES)
   } catch (error) {
     return fsFailure(error)
   }
@@ -2564,10 +2638,118 @@ async function handlePdf(ctx, request) {
     'content-disposition': 'inline',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
+    'accept-ranges': 'bytes',
     'content-length': String(data.byteLength),
+  }
+  const range = parsePdfRange(request.headers.get('range'), data.byteLength)
+  if (range !== null && (range.invalid === true || range.unsatisfiable === true)) {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        ...headers,
+        'content-range': `bytes */${data.byteLength}`,
+        'content-length': '0',
+      },
+    })
+  }
+  if (range !== null) {
+    const body = data.subarray(range.start, range.end + 1)
+    const rangeHeaders = {
+      ...headers,
+      'content-range': `bytes ${range.start}-${range.end}/${data.byteLength}`,
+      'content-length': String(body.byteLength),
+    }
+    if (request.method === 'HEAD') return new Response(null, { status: 206, headers: rangeHeaders })
+    return new Response(body, { status: 206, headers: rangeHeaders })
   }
   if (request.method === 'HEAD') return new Response(null, { status: 200, headers })
   return new Response(data, { status: 200, headers })
+}
+
+async function handlePdfMeta(ctx, request) {
+  const resolved = await resolvePdfTarget(ctx, request)
+  if (resolved.error !== undefined) return resolved.error
+  let stdout
+  try {
+    ({ stdout } = await execFileAsync('pdfinfo', [resolved.localPath], {
+      encoding: 'utf8',
+      maxBuffer: 1024 * 1024,
+      timeout: 10000,
+      signal: request.signal,
+      env: { ...process.env, LC_ALL: 'C', LANG: 'C' },
+    }))
+  } catch (error) {
+    return pdfToolFailure(error)
+  }
+  const pagesMatch = /^Pages:\s+(\d+)/m.exec(stdout)
+  if (pagesMatch === null) return failure(400, 'not-pdf', 'The file is not a readable PDF document.')
+  const pages = Number(pagesMatch[1])
+  if (!Number.isSafeInteger(pages) || pages < 1) {
+    return failure(400, 'not-pdf', 'The PDF has no readable pages.')
+  }
+  const encrypted = /^Encrypted:\s+yes/im.test(stdout)
+  return json(200, { pages, encrypted })
+}
+
+async function handlePdfPage(ctx, request) {
+  const url = new URL(request.url)
+  const pageText = url.searchParams.get('page') ?? ''
+  if (!/^\d+$/.test(pageText)) return failure(400, 'bad-request', 'page must be a positive integer.')
+  const page = Number(pageText)
+  if (!Number.isSafeInteger(page) || page < 1 || page > 10000) {
+    return failure(400, 'bad-request', 'page must be a positive integer.')
+  }
+  const resolved = await resolvePdfTarget(ctx, request)
+  if (resolved.error !== undefined) return resolved.error
+  let directory
+  try {
+    directory = await mkdtemp(join(tmpdir(), 'dsh-files-pdf-'))
+    const output = join(directory, 'page')
+    await execFileAsync('pdftoppm', [
+      '-f', String(page),
+      '-l', String(page),
+      '-scale-to', '1600',
+      '-jpeg',
+      '-singlefile',
+      resolved.localPath,
+      output,
+    ], {
+      encoding: 'utf8',
+      maxBuffer: 1024 * 1024,
+      timeout: 20000,
+      signal: request.signal,
+      env: { ...process.env, LC_ALL: 'C', LANG: 'C' },
+    })
+    const image = await readFile(join(directory, 'page.jpg'))
+    if (image.byteLength === 0) {
+      return failure(500, 'pdf-render-failed', 'The PDF page could not be rendered.')
+    }
+    if (image.byteLength > MAX_PDF_PAGE_BYTES) {
+      return failure(413, 'too-large', 'The rendered PDF page is too large.')
+    }
+    return new Response(image, {
+      status: 200,
+      headers: {
+        'content-type': 'image/jpeg',
+        'content-length': String(image.byteLength),
+        'cache-control': 'private, max-age=300',
+        'x-content-type-options': 'nosniff',
+      },
+    })
+  } catch (error) {
+    if (error?.code === 'ENOENT' && error?.syscall !== 'spawn') {
+      return failure(500, 'pdf-render-failed', 'The PDF page could not be rendered.')
+    }
+    return pdfToolFailure(error)
+  } finally {
+    if (directory !== undefined) {
+      try {
+        await rm(directory, { recursive: true, force: true })
+      } catch {
+        // The temporary directory is cleaned up on the next OS pass if removal fails.
+      }
+    }
+  }
 }
 
 /**

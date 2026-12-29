@@ -120,6 +120,29 @@ test('mobile directory toggle has a visible text label', () => {
     "h('span', {\n                key: 'label',\n                className: 'dsh-files-mobile-sidebar-toggle-label',\n              }, t('panel.directory')),",
   ))
   assert.ok(source.includes(
-    '.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-sidebar-toggle { width: auto; min-width: 36px; padding: 0 10px; gap: 4px; }',
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-sidebar-toggle { width: auto; min-width: 40px; padding: 0 10px; gap: 4px; }',
   ))
+})
+
+test('mobile and tablet layouts cover 360-1024px without horizontal overflow', () => {
+  assert.ok(source.includes(
+    "window.matchMedia('(max-width: 1024px), (pointer: coarse), (max-height: 520px) and (orientation: landscape)').matches",
+  ))
+  assert.ok(source.includes(
+    "const query = window.matchMedia('(max-width: 1024px), (pointer: coarse), (max-height: 520px) and (orientation: landscape)')",
+  ))
+  for (const snippet of [
+    '.dsh-files-table-wrap { max-width: 100%; margin: .8em 0; overflow-x: auto;',
+    'className: \'dsh-files-table-wrap\'',
+    "h('td', { key: index, 'data-label': labels[index] || '' }, inlineMarkdown(cell, options))",
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-md .dsh-files-table-wrap table { display: block;',
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: auto; min-height: 52px; flex-wrap: wrap;',
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-toolbar { flex-wrap: wrap;',
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-icon-btn { width: 40px; height: 40px; }',
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-dialog-input { height: 44px;',
+    '@media (max-width: 640px) {',
+    'padding-bottom: env(safe-area-inset-bottom, 0px);',
+  ]) {
+    assert.ok(source.includes(snippet), `missing responsive rule: ${snippet}`)
+  }
 })

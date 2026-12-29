@@ -90,3 +90,15 @@ test('panel header matches the native Plugins page header height', () => {
     '.dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: 52px;',
   ))
 })
+
+test('header actions stay available without an open file', () => {
+  assert.equal(source.includes("activeTab ? h('span', { key: 'spacer', className: 'dsh-files-spacer' }) : null"), false)
+  assert.ok(source.includes("h('span', { key: 'spacer', className: 'dsh-files-spacer' }),"))
+  assert.ok(source.includes(
+    "          h(TooltipButton, {\n            key: 'fullscreen',\n            type: 'button',",
+  ))
+  assert.equal(source.includes(
+    "          activeTab\n            ? h(TooltipButton, {\n              key: 'fullscreen',",
+  ), false)
+  assert.ok(source.includes('          locked && !immersive\n            ? h(TooltipButton, {'))
+})

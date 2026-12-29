@@ -7916,7 +7916,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             h(IconEditor, { key: 'icon', size: 17 }),
             h('h2', { key: 'title', className: 'dsh-files-panel-title' }, t('panel.title')),
           ]),
-          activeTab ? h('span', { key: 'spacer', className: 'dsh-files-spacer' }) : null,
+          h('span', { key: 'spacer', className: 'dsh-files-spacer' }),
           workspaceId !== ''
             ? h(TooltipButton, {
               key: 'upload-files',
@@ -7939,18 +7939,16 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               onClick: () => openUploadPicker('folder', sessionTargetDir),
             }, h(IconFolder, { size: 15 }))
             : null,
-          activeTab
-            ? h(TooltipButton, {
-              key: 'fullscreen',
-              type: 'button',
-              className: 'dsh-files-icon-btn',
-              title: t('panel.fullscreen'),
-              'aria-label': t('panel.fullscreen'),
-              onClick: () => {
-                void toggleImmersive()
-              },
-            }, h(IconFullscreen, { size: 15 }))
-            : null,
+          h(TooltipButton, {
+            key: 'fullscreen',
+            type: 'button',
+            className: 'dsh-files-icon-btn',
+            title: t('panel.fullscreen'),
+            'aria-label': t('panel.fullscreen'),
+            onClick: () => {
+              void toggleImmersive()
+            },
+          }, h(IconFullscreen, { size: 15 })),
         ])
 
         const controls = h('div', { key: 'controls', className: 'dsh-files-left-head' }, [
@@ -9221,7 +9219,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               onClick: () => setMobileSidebarOpen(true),
             }, h(IconFolder, { size: 16 }))
             : null,
-          locked && !immersive && activeTab
+          locked && !immersive
             ? h(TooltipButton, {
               key: 'locked-fullscreen',
               type: 'button',

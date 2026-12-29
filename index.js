@@ -1394,7 +1394,11 @@ function buildSearchArgs(query, options, filesOnly) {
   if (options.includeIgnored) args.push('--no-ignore')
   args.push('--glob', '!**/.git/**')
   args.push(...searchGlobArgs(options.include, options.exclude))
-  if (!filesOnly) args.push('--max-count', '50')
+  if (!filesOnly) {
+    args.push('--max-count', '50')
+    args.push('--max-columns', '2000')
+    args.push('--max-columns-preview')
+  }
   args.push('--', query, '.')
   return args
 }
@@ -1408,6 +1412,100 @@ function searchOptionsFromBody(body) {
     exclude: typeof body.exclude === 'string' ? body.exclude : '',
     includeIgnored: body.includeIgnored === true,
   }
+}
+
+function runRipgrepSearch(cwd, args, options = {}) {
+  const {
+    signal,
+    timeoutMs = 15000,
+    maxLines = 501,
+    maxLineChars = 10000,
+    maxBytes = 8 * 1024 * 1024,
+  } = options
+  return new Promise((resolve, reject) => {
+    let child
+    try {
+      child = spawn('rg', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    } catch (error) {
+      reject(error)
+      return
+    }
+    let settled = false
+    let lines = []
+    let buffer = ''
+    let stderr = ''
+    let accumulatedBytes = 0
+    let clippedLines = false
+    let timeout
+    const abortError = () => Object.assign(new Error('The search was aborted.'), { name: 'AbortError' })
+    const cleanup = () => {
+      if (timeout) clearTimeout(timeout)
+      if (signal) signal.removeEventListener('abort', onAbort)
+    }
+    const finish = (result, error, stopChild = false) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      if (stopChild) {
+        try {
+          child.kill()
+        } catch {
+          // The search process may already have exited.
+        }
+      }
+      if (error) reject(error)
+      else resolve(result)
+    }
+    const appendLine = (rawLine) => {
+      let line = rawLine
+      if (line.length > maxLineChars) {
+        line = line.slice(0, maxLineChars)
+        clippedLines = true
+      }
+      lines.push(line)
+      accumulatedBytes += line.length + 1
+    }
+    const onAbort = () => finish(null, abortError(), true)
+    if (signal) {
+      if (signal.aborted) {
+        finish(null, abortError(), true)
+        return
+      }
+      signal.addEventListener('abort', onAbort, { once: true })
+    }
+    timeout = setTimeout(() => {
+      finish(null, Object.assign(new Error('The search timed out.'), { code: 'ETIMEDOUT' }), true)
+    }, timeoutMs)
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', chunk => {
+      if (stderr.length < 65536) stderr += chunk.slice(0, 65536 - stderr.length)
+    })
+    child.stdout.on('data', chunk => {
+      if (settled) return
+      buffer += chunk
+      let index
+      while ((index = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, index)
+        buffer = buffer.slice(index + 1)
+        if (line === '') continue
+        appendLine(line)
+        if (lines.length >= maxLines || accumulatedBytes >= maxBytes) {
+          finish({ stdout: lines.join('\n'), stderr, code: 0, truncated: true }, null, true)
+          return
+        }
+      }
+      if (!settled && accumulatedBytes + buffer.length > maxBytes) {
+        finish({ stdout: lines.join('\n'), stderr, code: 0, truncated: true }, null, true)
+      }
+    })
+    child.on('error', error => finish(null, error))
+    child.on('close', code => {
+      if (settled) return
+      if (buffer !== '') appendLine(buffer)
+      finish({ stdout: lines.join('\n'), stderr, code, truncated: clippedLines })
+    })
+  })
 }
 
 function normalizeEncodingName(name) {
@@ -1711,19 +1809,25 @@ async function handleSearch(ctx, request) {
   }
   try {
     const options = searchOptionsFromBody(body)
-    const { stdout } = await execFileAsync(
-      'rg',
+    const { stdout, stderr, code, truncated: outputTruncated = false } = await runRipgrepSearch(
+      root,
       buildSearchArgs(query, options, false),
       {
-        cwd: root,
-        encoding: 'utf8',
-        maxBuffer: 16 * 1024 * 1024,
-        timeout: 15000,
         signal: request.signal,
+        timeoutMs: 15000,
+        maxLines: 501,
       },
     )
+    if (code === 1) return json(200, { matches: [], truncated: false })
+    if (code === 2) {
+      const message = stderr.trim().split('\n')[0]
+      return failure(400, 'invalid-query', message || 'The search expression is invalid.')
+    }
+    if (code !== 0) {
+      return failure(500, 'search-failed', stderr.trim().split('\n')[0] || 'The search failed.')
+    }
     const matches = []
-    let truncated = false
+    let truncated = outputTruncated === true
     for (const line of stdout.split('\n')) {
       if (line === '') continue
       if (matches.length >= 500) {
@@ -1741,15 +1845,8 @@ async function handleSearch(ctx, request) {
     }
     return json(200, { matches, truncated })
   } catch (error) {
-    if (error?.code === 1) return json(200, { matches: [], truncated: false })
     if (error?.code === 'ENOENT') {
       return failure(503, 'search-unavailable', 'ripgrep (rg) is not available on the Host.')
-    }
-    if (error?.code === 2) {
-      const message = typeof error.stderr === 'string'
-        ? error.stderr.trim().split('\n')[0]
-        : ''
-      return failure(400, 'invalid-query', message || 'The search expression is invalid.')
     }
     return nodeFailure(error)
   }

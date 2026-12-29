@@ -846,6 +846,7 @@ body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--d
 .dsh-files-minimap-viewport { position: absolute; left: -4px; right: -4px; border-radius: 3px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent); pointer-events: none; }
 .dsh-files-pane { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-root { --dsh-files-syntax-keyword: #a626a4; --dsh-files-syntax-string: #50a14f; --dsh-files-syntax-number: #986801; --dsh-files-syntax-comment: #a0a1a7; --dsh-files-syntax-function: #4078f2; --dsh-files-syntax-type: #c18401; --dsh-files-syntax-property: #e45649; --dsh-files-syntax-operator: #0184bc; --dsh-files-syntax-tag: #e45649; }
+body[data-ds-dark-theme] .dsh-files-root, body[data-ds-dark-theme] .dsh-files-panel { --dsh-files-selection-bg: #3e4451; }
 body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; --dsh-files-syntax-string: #98c379; --dsh-files-syntax-number: #d19a66; --dsh-files-syntax-comment: #7f848e; --dsh-files-syntax-function: #61afef; --dsh-files-syntax-type: #e5c07b; --dsh-files-syntax-property: #e06c75; --dsh-files-syntax-operator: #56b6c2; --dsh-files-syntax-tag: #e06c75; }
 .dsh-files-cm { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .dsh-files-cm > .cm-editor { flex: 1; width: 100%; height: 100%; background: transparent; color: var(--dsw-alias-label-primary); }

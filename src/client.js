@@ -328,6 +328,7 @@ import { go } from '@codemirror/lang-go'
         'panel.selectionCopied': '已复制',
         'panel.copyFailed': '复制失败',
         'panel.askQuoteLabel': '选中文本',
+        'panel.selectionMenu': '文本选区操作',
         'panel.openInTab': '新标签页打开',
         'panel.openInBrowser': '浏览器打开',
         'panel.charCountTitle': '字符数',
@@ -533,6 +534,7 @@ import { go } from '@codemirror/lang-go'
         'panel.selectionCopied': 'Copied',
         'panel.copyFailed': 'Copy failed',
         'panel.askQuoteLabel': 'Selected text',
+        'panel.selectionMenu': 'Selection actions',
         'panel.openInTab': 'Open in new tab',
         'panel.openInBrowser': 'Open in browser',
         'panel.charCountTitle': 'Character count',
@@ -836,6 +838,7 @@ body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--d
 .dsh-files-menu-item:disabled { opacity: .42; cursor: default; }
 .dsh-files-menu-item:disabled:hover, .dsh-files-menu-item:disabled:focus-visible { background: transparent; }
 .dsh-files-menu-sep { height: .5px; margin: 4px 6px; background: var(--dsw-alias-border-l2); }
+.dsh-files-selection-notice { position: fixed; left: 50%; bottom: 24px; z-index: 1200; transform: translateX(-50%); padding: 6px 12px; box-sizing: border-box; border: .5px solid var(--dsw-alias-border-l2); border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 18px; box-shadow: var(--dsw-elevation-panel); pointer-events: none; }
 .dsh-files-dialog-layer { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dsw-alias-bg-mask-1, color-mix(in srgb, #000 38%, transparent)); backdrop-filter: var(--dsw-mask-blur, none); -webkit-backdrop-filter: var(--dsw-mask-blur, none); }
 .dsh-files-dialog { display: flex; flex-direction: column; gap: 12px; width: min(360px, calc(100vw - 32px)); padding: 16px; box-sizing: border-box; border: 0; border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, .25)); }
 .dsh-files-dialog-title { margin: 0; color: var(--dsw-alias-label-primary); font-size: 14px; font-weight: 600; line-height: 20px; }
@@ -858,7 +861,7 @@ body[data-ds-dark-theme] .dsh-files-menu { --dsw-elevation-stroke-color: var(--d
 .dsh-files-minimap-viewport { position: absolute; left: -4px; right: -4px; border-radius: 3px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent); pointer-events: none; }
 .dsh-files-pane { display: flex; flex: 1; min-height: 0; min-width: 0; }
 .dsh-files-root { --dsh-files-syntax-keyword: #a626a4; --dsh-files-syntax-string: #50a14f; --dsh-files-syntax-number: #986801; --dsh-files-syntax-comment: #a0a1a7; --dsh-files-syntax-function: #4078f2; --dsh-files-syntax-type: #c18401; --dsh-files-syntax-property: #e45649; --dsh-files-syntax-operator: #0184bc; --dsh-files-syntax-tag: #e45649; }
-body[data-ds-dark-theme] .dsh-files-root, body[data-ds-dark-theme] .dsh-files-panel { --dsh-files-selection-bg: #3e4451; }
+body[data-ds-dark-theme] .dsh-files-root, body[data-ds-dark-theme] .dsh-files-panel { --dsh-files-selection-bg: #254375; }
 body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; --dsh-files-syntax-string: #98c379; --dsh-files-syntax-number: #d19a66; --dsh-files-syntax-comment: #7f848e; --dsh-files-syntax-function: #61afef; --dsh-files-syntax-type: #e5c07b; --dsh-files-syntax-property: #e06c75; --dsh-files-syntax-operator: #56b6c2; --dsh-files-syntax-tag: #e06c75; }
 .dsh-files-cm { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .dsh-files-cm > .cm-editor { flex: 1; width: 100%; height: 100%; background: transparent; color: var(--dsw-alias-label-primary); }
@@ -3245,6 +3248,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           reloadToken = 0,
           deleted = false,
           onDeletedChange,
+          onAskSelection,
         } = props
         const isMarkdown = /\.(md|markdown)$/i.test(path)
         const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
@@ -3292,6 +3296,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
         const [editorScrollElement, setEditorScrollElement] = useState(null)
         const [previewScrollElement, setPreviewScrollElement] = useState(null)
+        const [selectionMenu, setSelectionMenu] = useState(null)
+        const [selectionNotice, setSelectionNotice] = useState('')
+        const selectionNoticeTimerRef = useRef(null)
         const versionRef = useRef(version)
         versionRef.current = version
         const savingRef = useRef(saving)
@@ -3333,6 +3340,26 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         useEffect(() => {
           saveStoredFileMode(workspaceId, sessionId, path, mode)
         }, [workspaceId, sessionId, path, mode])
+        useEffect(() => () => {
+          if (selectionNoticeTimerRef.current) {
+            clearTimeout(selectionNoticeTimerRef.current)
+            selectionNoticeTimerRef.current = null
+          }
+        }, [])
+        useEffect(() => {
+          if (selectionMenu === null) return undefined
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              setSelectionMenu(null)
+            }
+          }
+          window.addEventListener('keydown', onKeyDown)
+          return () => window.removeEventListener('keydown', onKeyDown)
+        }, [selectionMenu])
+        useEffect(() => {
+          setSelectionMenu(null)
+        }, [path, mode])
         useEffect(() => {
           const element = previewScrollElement
           if (!element || mode !== 'preview' || status !== 'ready' || scrollKey === '') return undefined
@@ -4093,6 +4120,93 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           ]))
         }
 
+        const showSelectionNotice = (message) => {
+          setSelectionNotice(message)
+          if (selectionNoticeTimerRef.current) clearTimeout(selectionNoticeTimerRef.current)
+          selectionNoticeTimerRef.current = setTimeout(() => {
+            selectionNoticeTimerRef.current = null
+            setSelectionNotice('')
+          }, 1800)
+        }
+
+        const openTextSelectionMenu = (event) => {
+          const target = event.target
+          const element = target && typeof target.closest === 'function' ? target : null
+          if (element === null) return
+          if (element.closest('.dsh-files-md, .dsh-files-pre, .dsh-files-cm') === null) return
+          if (element.closest('input, textarea, select, button') !== null) return
+          const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
+            ? window.getSelection()
+            : null
+          const text = selection && typeof selection.toString === 'function' ? selection.toString() : ''
+          if (text.trim() === '') return
+          event.preventDefault()
+          event.stopPropagation()
+          const width = 220
+          const height = typeof onAskSelection === 'function' ? 88 : 56
+          const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+          const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
+          setSelectionMenu({
+            x: Math.min(event.clientX, Math.max(8, viewWidth - width - 8)),
+            y: Math.min(event.clientY, Math.max(8, viewHeight - height - 8)),
+            text,
+          })
+        }
+
+        const copySelection = (text) => {
+          setSelectionMenu(null)
+          void copyTextToClipboard(text).then((ok) => {
+            showSelectionNotice(t(ok ? 'panel.selectionCopied' : 'panel.copyFailed'))
+          })
+        }
+
+        const askSelection = (text) => {
+          setSelectionMenu(null)
+          if (typeof onAskSelection !== 'function') return
+          onAskSelection({
+            text,
+            path,
+            absolutePath: absolutePath !== '' ? absolutePath : path,
+          })
+        }
+
+        const selectionMenuLayer = selectionMenu === null
+          ? null
+          : h('div', {
+            key: 'selection-menu-layer',
+            className: 'dsh-files-menu-layer',
+            onMouseDown: () => setSelectionMenu(null),
+            onContextMenu: (event) => {
+              event.preventDefault()
+              setSelectionMenu(null)
+            },
+          }, h('div', {
+            className: 'dsh-files-menu',
+            role: 'menu',
+            'aria-label': t('panel.selectionMenu'),
+            style: { left: selectionMenu.x, top: selectionMenu.y },
+            onMouseDown: event => event.stopPropagation(),
+          }, [
+            h('button', {
+              key: 'copy-selection',
+              type: 'button',
+              className: 'dsh-files-menu-item',
+              role: 'menuitem',
+              'data-action': 'copy-selection',
+              onClick: () => copySelection(selectionMenu.text),
+            }, t('panel.copy')),
+            typeof onAskSelection === 'function'
+              ? h('button', {
+                key: 'ask-selection',
+                type: 'button',
+                className: 'dsh-files-menu-item',
+                role: 'menuitem',
+                'data-action': 'ask-selection',
+                onClick: () => askSelection(selectionMenu.text),
+              }, t('panel.ask'))
+              : null,
+          ]))
+
         let body = null
         if (status === 'error' && version === null) {
           body = h('div', { className: 'dsh-files-status-panel', role: 'alert' }, [
@@ -4161,17 +4275,26 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           tabIndex: -1,
           'data-dsh-files': true,
           onKeyDown: onRootKeyDown,
+          onContextMenu: openTextSelectionMenu,
         }, [
           includeStyles ? h('style', { key: 'styles' }, STYLES) : null,
           toolbar,
           ...banners,
           h('div', { key: 'body', style: { display: 'flex', flex: 1, minHeight: 0 } }, body),
           confirmDialog,
+          selectionMenuLayer,
+          selectionNotice !== ''
+            ? h('div', {
+              key: 'selection-notice',
+              className: 'dsh-files-selection-notice',
+              role: 'status',
+            }, selectionNotice)
+            : null,
         ])
       }
     }
 
-    function createBody(FileEditor) {
+    function createBody(FileEditor, handlers = {}) {
       return function EditorBody(props) {
         const { resourceAddress, content, wrap, scrollportRef } = props
         const parsed = useMemo(() => parseSessionAddress(resourceAddress), [resourceAddress])
@@ -4181,6 +4304,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           wrap,
           scrollportRef,
           renderer: content,
+          onAskSelection: handlers.onAskSelection,
         })
       }
     }
@@ -4361,6 +4485,36 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           body: preview || value,
         },
       }
+    }
+
+    const pendingSelectionAsks = []
+    const selectionAskListeners = new Set()
+
+    function registerSelectionAskListener(listener) {
+      selectionAskListeners.add(listener)
+      return () => {
+        selectionAskListeners.delete(listener)
+      }
+    }
+
+    function dispatchSelectionAsk(request) {
+      if (!request || typeof request.text !== 'string' || request.text.trim() === '') return
+      if (selectionAskListeners.size > 0) {
+        for (const listener of Array.from(selectionAskListeners)) {
+          try {
+            listener(request)
+          } catch {
+            // A listener failure must not prevent the request from reaching another Panel.
+          }
+        }
+        return
+      }
+      pendingSelectionAsks.push(request)
+      if (pendingSelectionAsks.length > 8) pendingSelectionAsks.shift()
+    }
+
+    function takePendingSelectionAsks() {
+      return pendingSelectionAsks.splice(0)
     }
 
     function insertQuoteIntoSession({ sessionsService, uiConversationService, sessionId, quote }) {
@@ -5324,6 +5478,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           lockedRootPath = '',
           composerOverlay = false,
           pluginConfigForm,
+          askFromEditor,
         } = props
         const locked = lockedSessionId !== ''
         const dshMobile = useMobile()
@@ -5415,6 +5570,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [askTabActive, setAskTabActive] = useState(false)
         const [askSessionId, setAskSessionId] = useState('')
         const [askPendingQuote, setAskPendingQuote] = useState(null)
+        const [pendingExternalAsk, setPendingExternalAsk] = useState(null)
         const [tabsWorkspaceId, setTabsWorkspaceId] = useState('')
         const [dirtyMap, setDirtyMap] = useState({})
         const [fileClipboard, setFileClipboard] = useState(null)
@@ -6648,9 +6804,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }, [locked, workspaceId, ensureAskSession])
 
-        const askAboutSelection = useCallback((selectionText) => {
+        const askAboutSelection = useCallback((payload) => {
           if (locked || workspaceId === '') return
-          const sourcePath = tabsRef.current.find(tab => tab.key === activeTabKey)?.path || ''
+          const external = payload !== null && typeof payload === 'object'
+          const selectionText = typeof payload === 'string'
+            ? payload
+            : (external && typeof payload.text === 'string' ? payload.text : '')
+          const sourcePath = external
+            ? (typeof payload.path === 'string' && payload.path !== ''
+              ? payload.path
+              : (typeof payload.absolutePath === 'string' ? payload.absolutePath : ''))
+            : (tabsRef.current.find(tab => tab.key === activeTabKey)?.path || '')
           const quote = buildSelectionQuote(selectionText, sourcePath, t)
           if (quote === null) return
           setAskPendingQuote(quote)
@@ -6661,6 +6825,37 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const handleAskQuoteApplied = useCallback((key) => {
           setAskPendingQuote(previous => previous && previous.key === key ? null : previous)
         }, [])
+
+        useEffect(() => {
+          if (locked) return undefined
+          const accept = (request) => {
+            if (!request || typeof request !== 'object' || typeof request.text !== 'string') return
+            setPendingExternalAsk(request)
+          }
+          const dispose = registerSelectionAskListener(accept)
+          const queued = takePendingSelectionAsks()
+          if (queued.length > 0) accept(queued[queued.length - 1])
+          return dispose
+        }, [locked])
+
+        useEffect(() => {
+          if (pendingExternalAsk === null || locked) return
+          const request = pendingExternalAsk
+          const requestedWorkspaceId = typeof request.workspaceId === 'string' ? request.workspaceId : ''
+          const switchable = requestedWorkspaceId !== ''
+            && workspaces.some(workspace => workspace.workspaceId === requestedWorkspaceId)
+          if (switchable && workspaceId !== requestedWorkspaceId) {
+            setWorkspaceId(requestedWorkspaceId)
+            return
+          }
+          if (tabsWorkspaceId !== workspaceId) return
+          setPendingExternalAsk(null)
+          if (typeof request.path === 'string' && request.path !== '') {
+            setChatDir(parentDirOf(request.path))
+            setChatLabel(request.path)
+          }
+          askAboutSelection(request)
+        }, [pendingExternalAsk, locked, workspaceId, workspaces, tabsWorkspaceId, askAboutSelection])
 
         const openChatSessionDetail = useCallback(async () => {
           if (typeof openSession !== 'function') return
@@ -6875,33 +7070,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             y: Math.min(rect.bottom + 4, Math.max(8, viewHeight - height - 8)),
             path: '',
             kind: 'new',
-          })
-        }, [])
-
-        const openSelectionMenu = useCallback((event) => {
-          const target = event.target
-          const element = target && typeof target.closest === 'function' ? target : null
-          if (element === null) return
-          if (element.closest('.dsh-files-md, .dsh-files-pre, .dsh-files-cm') === null) return
-          if (element.closest('input, textarea, select, button') !== null) return
-          const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
-            ? window.getSelection()
-            : null
-          const text = selection && typeof selection.toString === 'function' ? selection.toString() : ''
-          if (text.trim() === '') return
-          event.preventDefault()
-          event.stopPropagation()
-          const width = 220
-          const height = 92
-          const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
-          const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
-          setTabMenu(null)
-          setMenu({
-            x: Math.min(event.clientX, Math.max(8, viewWidth - width - 8)),
-            y: Math.min(event.clientY, Math.max(8, viewHeight - height - 8)),
-            path: '',
-            kind: 'selection',
-            text,
           })
         }, [])
 
@@ -8393,6 +8561,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 reloadToken: tab.reloadToken || 0,
                 deleted: tab.deleted === true,
                 onDeletedChange: (value) => setTabDeleted(tab.key, value),
+                onAskSelection: locked ? askFromEditor : askAboutSelection,
                 active,
                 mobile,
               }))
@@ -8550,17 +8719,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const separator = (key) => items.push(h('div', { key, className: 'dsh-files-menu-sep' }))
           const clipboardMatches = fileClipboard !== null && fileClipboard.workspaceId === workspaceId
           const multiSelection = menu.path !== '' && treeSelection.has(menu.path) && treeSelection.size > 1
-          if (menu.kind === 'selection') {
-            addItem('copy-selection', t('panel.copy'), () => {
-              void copyTextToClipboard(menu.text).then((ok) => {
-                if (ok) showNotice(t('panel.selectionCopied'))
-                else setPanelError(t('panel.copyFailed'))
-              })
-            })
-            addItem('ask-selection', t('panel.ask'), () => {
-              askAboutSelection(menu.text)
-            })
-          } else if (menu.kind === 'new') {
+          if (menu.kind === 'new') {
             addItem('new-file', t('panel.newFile'), () => openNewFileDialog(''))
             addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(''))
           } else if (menu.kind === 'file') {
@@ -9011,7 +9170,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           'data-mobile-sidebar-open': mobile && mobileSidebarOpen ? 'true' : undefined,
           'data-conversation-composer-overlay': locked && composerOverlay ? '' : undefined,
           onKeyDown: handlePanelKeyDown,
-          onContextMenu: openSelectionMenu,
         }, [
           h('style', { key: 'styles' }, STYLES),
           header,
@@ -9102,12 +9260,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           wrap: true,
         }))
         const FileEditor = createEditor(t)
-        const EditorBody = createBody(FileEditor)
-        ctx.effect(() => ctx.slots.inject('sidebar.right.tab.document', () => ctx.slots.register({
-          name: 'sidebar.right.tab.document',
-          key: PLUGIN_ID,
-          locale: NS,
-        }, EditorBody)))
         ctx.effect(() => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
           name: 'plugins.bundle.config',
           key: PLUGIN_ID,
@@ -9169,6 +9321,58 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }
 
+        const askFromEditor = (payload) => {
+          if (!payload || typeof payload.text !== 'string' || payload.text.trim() === '') return
+          let absolutePath = typeof payload.absolutePath === 'string' ? payload.absolutePath : ''
+          if (absolutePath === '' && typeof payload.path === 'string') absolutePath = payload.path
+          const target = absolutePath.replace(/[/\\]+$/, '')
+          let workspaceId = ''
+          let relativePath = typeof payload.path === 'string' ? payload.path : ''
+          try {
+            const snapshot = workspaceService && workspaceService.list && typeof workspaceService.list.getSnapshot === 'function'
+              ? workspaceService.list.getSnapshot()
+              : null
+            const items = snapshot && Array.isArray(snapshot.items) ? snapshot.items : []
+            let best = null
+            for (const item of items) {
+              if (!item || typeof item.path !== 'string') continue
+              const root = item.path.replace(/[/\\]+$/, '')
+              if (root === '') continue
+              if (target === root || target.startsWith(root + '/') || target.startsWith(root + '\\')) {
+                if (best === null || root.length > best.root.length) {
+                  best = { workspaceId: item.workspaceId, root }
+                }
+              }
+            }
+            if (best !== null) {
+              workspaceId = typeof best.workspaceId === 'string' ? best.workspaceId : ''
+              if (target !== best.root) {
+                relativePath = target.slice(best.root.length).replace(/^[/\\]+/, '').split('\\').join('/')
+              }
+            }
+          } catch {
+            // Fall back to the editor's own path when the workspace catalog is unavailable.
+          }
+          dispatchSelectionAsk({
+            text: payload.text,
+            path: relativePath,
+            absolutePath,
+            workspaceId,
+          })
+          try {
+            if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(PLUGIN_ID)
+          } catch {
+            // The session file editor still works when main-panel navigation is unavailable.
+          }
+        }
+
+        const EditorBody = createBody(FileEditor, { onAskSelection: askFromEditor })
+        ctx.effect(() => ctx.slots.inject('sidebar.right.tab.document', () => ctx.slots.register({
+          name: 'sidebar.right.tab.document',
+          key: PLUGIN_ID,
+          locale: NS,
+        }, EditorBody)))
+
         ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: PLUGIN_ID,
@@ -9193,6 +9397,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           sessionsService,
           uiConversationService,
           pluginConfigForm,
+          askFromEditor,
         }))))
 
         const SESSION_TAB_ID = 'dsh-files'
@@ -9208,6 +9413,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             lockedRootPath: cwd || '',
             composerOverlay: props.composerOverlay === true,
             pluginConfigForm,
+            askFromEditor,
           })
         }
         function SessionConversationFilesTab(props) {

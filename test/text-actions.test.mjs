@@ -67,9 +67,9 @@ test('dense action areas share a clear hover highlight', () => {
   }
 })
 
-test('dark theme selects text with a readable one-dark slate highlight', () => {
+test('dark theme selects text with a readable blue-tinted highlight', () => {
   assert.ok(source.includes(
-    'body[data-ds-dark-theme] .dsh-files-root, body[data-ds-dark-theme] .dsh-files-panel { --dsh-files-selection-bg: #3e4451; }',
+    'body[data-ds-dark-theme] .dsh-files-root, body[data-ds-dark-theme] .dsh-files-panel { --dsh-files-selection-bg: #254375; }',
   ))
   assert.ok(source.includes(
     '.dsh-files-root ::selection, .dsh-files-panel ::selection { background: var(--dsh-files-selection-bg); color: inherit; }',

@@ -109,3 +109,17 @@ test('file panel has no back-to-conversation button', () => {
   assert.equal(source.includes('const handleBack = async'), false)
   assert.equal(source.includes('onBack: canGoBack'), false)
 })
+
+test('mobile directory toggle has a visible text label', () => {
+  assert.ok(source.includes("'panel.directory': '目录'"))
+  assert.ok(source.includes("'panel.directory': 'Directory'"))
+  assert.ok(source.includes(
+    "className: 'dsh-files-icon-btn dsh-files-mobile-sidebar-toggle'",
+  ))
+  assert.ok(source.includes(
+    "h('span', {\n                key: 'label',\n                className: 'dsh-files-mobile-sidebar-toggle-label',\n              }, t('panel.directory')),",
+  ))
+  assert.ok(source.includes(
+    '.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-sidebar-toggle { width: auto; min-width: 36px; padding: 0 10px; gap: 4px; }',
+  ))
+})

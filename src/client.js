@@ -177,6 +177,7 @@ import { go } from '@codemirror/lang-go'
         'error.unknown': '操作失败。',
         'error.fileManagerUnavailable': '无法打开系统文件管理器。',
         'panel.title': '文件',
+        'panel.directory': '目录',
         'panel.workspace': '工作区',
         'panel.selectFile': '从左侧目录选择文件',
         'panel.noWorkspace': '还没有工作区，请先在左侧添加工作区。',
@@ -382,6 +383,7 @@ import { go } from '@codemirror/lang-go'
         'error.unknown': 'The operation failed.',
         'error.fileManagerUnavailable': 'Unable to open the system file manager.',
         'panel.title': 'Files',
+        'panel.directory': 'Directory',
         'panel.workspace': 'Workspace',
         'panel.selectFile': 'Select a file from the tree on the left',
         'panel.noWorkspace': 'No workspaces yet. Add a workspace from the left sidebar first.',
@@ -658,6 +660,8 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-mobile-sidebar-fab:hover { background: var(--dsh-files-action-hover); color: var(--dsw-alias-label-primary); }
 .dsh-files-panel[data-mobile="true"] .dsh-files-panel-header { height: 52px; padding: 0 8px; gap: 4px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-icon-btn { width: 36px; height: 36px; }
+.dsh-files-panel[data-mobile="true"] .dsh-files-mobile-sidebar-toggle { width: auto; min-width: 36px; padding: 0 10px; gap: 4px; }
+.dsh-files-mobile-sidebar-toggle-label { font-size: 13px; line-height: 18px; white-space: nowrap; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-left-meta .dsh-files-icon-btn { width: 32px; height: 32px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-left-meta .dsh-files-new-menu-btn { width: 38px; }
 .dsh-files-panel[data-mobile="true"] .dsh-files-left-head-top .dsh-files-icon-btn { width: 32px; height: 32px; }
@@ -7995,11 +7999,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             ? h(TooltipButton, {
               key: 'mobile-sidebar',
               type: 'button',
-              className: 'dsh-files-icon-btn',
+              className: 'dsh-files-icon-btn dsh-files-mobile-sidebar-toggle',
               title: t(mobileSidebarOpen ? 'panel.collapseSidebar' : 'panel.expandSidebar'),
               'aria-label': t(mobileSidebarOpen ? 'panel.collapseSidebar' : 'panel.expandSidebar'),
               onClick: () => setMobileSidebarOpen(value => !value),
-            }, h(IconFolder, { size: 16 }))
+            }, [
+              h(IconFolder, { key: 'icon', size: 16 }),
+              h('span', {
+                key: 'label',
+                className: 'dsh-files-mobile-sidebar-toggle-label',
+              }, t('panel.directory')),
+            ])
             : null,
           h('div', { key: 'heading', className: 'dsh-files-panel-heading' }, [
             h(IconEditor, { key: 'icon', size: 17 }),

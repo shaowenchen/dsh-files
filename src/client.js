@@ -118,6 +118,8 @@ import { go } from '@codemirror/lang-go'
     const SIDEBAR_WIDTH_STORAGE_KEY = 'dsh.files.sidebarWidth'
     const SIDEBAR_WIDTH_MOBILE_STORAGE_KEY = 'dsh.files.sidebarWidth.mobile'
     const IMMERSIVE_STORAGE_KEY = 'dsh.files.immersive'
+    const ASK_SESSIONS_STORAGE_KEY = 'dsh.files.askSessions.v1'
+    const MAX_ASK_QUOTE_CHARS = 20000
     const SIDEBAR_MIN_WIDTH = 220
     const SIDEBAR_MAX_WIDTH = 560
 
@@ -205,10 +207,12 @@ import { go } from '@codemirror/lang-go'
         'panel.newFolder': '新建文件夹',
         'panel.newFileOrFolder': '新建文件或文件夹',
         'panel.copy': '复制',
+        'panel.ask': '询问',
         'panel.cut': '剪切',
         'panel.paste': '粘贴',
         'panel.closeTab': '关闭标签页',
         'panel.closeChatTab': '关闭对话标签页',
+        'panel.closeAskTab': '关闭询问标签页',
         'panel.reloadTab': '重新载入标签页',
         'panel.closeOthers': '关闭其他标签页',
         'panel.closeRight': '关闭右侧标签页',
@@ -253,6 +257,7 @@ import { go } from '@codemirror/lang-go'
         'panel.reopenWithEncoding': '按当前编码解析',
         'panel.moreTools': '更多',
         'panel.chatTitle': '对话',
+        'panel.askTab': '询问',
         'panel.chatMinimize': '收起为悬浮图标',
         'panel.chatRestore': '展开对话',
         'panel.chatWorkspaceRoot': '工作区根目录',
@@ -320,7 +325,9 @@ import { go } from '@codemirror/lang-go'
         'panel.copied': '已复制路径',
         'panel.copiedAs': '已复制为',
         'panel.movedAs': '已移动到',
+        'panel.selectionCopied': '已复制',
         'panel.copyFailed': '复制失败',
+        'panel.askQuoteLabel': '选中文本',
         'panel.openInTab': '新标签页打开',
         'panel.openInBrowser': '浏览器打开',
         'panel.charCountTitle': '字符数',
@@ -405,10 +412,12 @@ import { go } from '@codemirror/lang-go'
         'panel.newFolder': 'New folder',
         'panel.newFileOrFolder': 'New file or folder',
         'panel.copy': 'Copy',
+        'panel.ask': 'Ask',
         'panel.cut': 'Cut',
         'panel.paste': 'Paste',
         'panel.closeTab': 'Close tab',
         'panel.closeChatTab': 'Close chat tab',
+        'panel.closeAskTab': 'Close ask tab',
         'panel.reloadTab': 'Reload tab',
         'panel.closeOthers': 'Close other tabs',
         'panel.closeRight': 'Close tabs to the right',
@@ -453,6 +462,7 @@ import { go } from '@codemirror/lang-go'
         'panel.reopenWithEncoding': 'Decode with encoding',
         'panel.moreTools': 'More',
         'panel.chatTitle': 'Chat',
+        'panel.askTab': 'Ask',
         'panel.chatMinimize': 'Minimize to floating icon',
         'panel.chatRestore': 'Open chat',
         'panel.chatWorkspaceRoot': 'Workspace root',
@@ -520,7 +530,9 @@ import { go } from '@codemirror/lang-go'
         'panel.copied': 'Path copied',
         'panel.copiedAs': 'Copied as',
         'panel.movedAs': 'Moved to',
+        'panel.selectionCopied': 'Copied',
         'panel.copyFailed': 'Copy failed',
+        'panel.askQuoteLabel': 'Selected text',
         'panel.openInTab': 'Open in new tab',
         'panel.openInBrowser': 'Open in browser',
         'panel.charCountTitle': 'Character count',
@@ -1541,6 +1553,38 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           d: 'M8 9h8M8 12h5',
           stroke: 'currentColor',
           strokeWidth: 1.6,
+          strokeLinecap: 'round',
+        }),
+      ])
+    }
+
+    function IconAsk({ size = 15 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+      }, [
+        h('path', {
+          key: 'bubble',
+          d: 'M4 5.5h16v10.5H9l-5 3.5V5.5Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.7,
+          strokeLinejoin: 'round',
+        }),
+        h('path', {
+          key: 'question',
+          d: 'M9.8 9.3a2.3 2.3 0 1 1 3.5 2c-.8.6-1.3 1-1.3 1.9',
+          stroke: 'currentColor',
+          strokeWidth: 1.6,
+          strokeLinecap: 'round',
+        }),
+        h('path', {
+          key: 'dot',
+          d: 'M12 15.7h.01',
+          stroke: 'currentColor',
+          strokeWidth: 1.8,
           strokeLinecap: 'round',
         }),
       ])
@@ -4269,6 +4313,107 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         || /\bsession\b\s+(?:"[^"]*"\s+)?(?:is\s+)?(?:not\s+found|unavailable|removed)\b/i.test(message)
     }
 
+    async function copyTextToClipboard(text) {
+      const value = String(text ?? '')
+      if (value === '') return false
+      try {
+        const clipboard =
+          (typeof navigator !== 'undefined' && navigator.clipboard) ||
+          (typeof window !== 'undefined' && window.navigator && window.navigator.clipboard)
+        if (clipboard && typeof clipboard.writeText === 'function') {
+          await clipboard.writeText(value)
+          return true
+        }
+      } catch {
+        // Fall back to the hidden textarea copy below.
+      }
+      try {
+        if (typeof document === 'undefined') return false
+        const area = document.createElement('textarea')
+        area.value = value
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.opacity = '0'
+        document.body.appendChild(area)
+        area.select()
+        const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false
+        area.remove()
+        return Boolean(ok)
+      } catch {
+        return false
+      }
+    }
+
+    function buildSelectionQuote(text, sourcePath, t) {
+      let value = String(text ?? '').replace(/\r\n?/g, '\n').trim()
+      if (value === '') return null
+      if (value.length > MAX_ASK_QUOTE_CHARS) {
+        value = `${value.slice(0, MAX_ASK_QUOTE_CHARS)}\n…`
+      }
+      const preview = value.replace(/\s+/g, ' ').trim().slice(0, 500)
+      return {
+        key: `selection:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+        text: value,
+        fallback: value.split('\n').map(line => `> ${line}`).join('\n'),
+        summary: {
+          label: t('panel.askQuoteLabel'),
+          title: sourcePath !== '' ? sourcePath : t('panel.askQuoteLabel'),
+          body: preview || value,
+        },
+      }
+    }
+
+    function insertQuoteIntoSession({ sessionsService, uiConversationService, sessionId, quote }) {
+      try {
+        const actx = sessionsService && typeof sessionsService.scope === 'function'
+          ? sessionsService.scope(sessionId)
+          : undefined
+        const conversation = actx && typeof actx.get === 'function'
+          ? actx.get('conversation')
+          : undefined
+        const resolver = (conversation && conversation.input) || (uiConversationService && uiConversationService.input)
+        const input = actx && resolver && typeof resolver.for === 'function'
+          ? resolver.for(actx)
+          : undefined
+        if (input && typeof input.insertQuote === 'function' && input.insertQuote(quote.text, quote.summary)) {
+          if (typeof input.focus === 'function') {
+            try {
+              input.focus()
+            } catch {
+              // Focus is best effort.
+            }
+          }
+          return { applied: true, fallback: false }
+        }
+        const binding = sessionsService && typeof sessionsService.binding === 'function'
+          ? sessionsService.binding(sessionId)
+          : undefined
+        if (binding && resolver && typeof resolver.requestDraftInitialization === 'function') {
+          const result = resolver.requestDraftInitialization(binding, {
+            prompt: quote.fallback,
+            whenDraftExists: 'append',
+          })
+          if (result === 'applied') {
+            if (input && typeof input.focus === 'function') {
+              try {
+                input.focus()
+              } catch {
+                // Focus is best effort.
+              }
+            }
+            return { applied: true, fallback: true }
+          }
+        }
+        return { applied: false, fallback: false }
+      } catch (error) {
+        return {
+          applied: false,
+          fallback: false,
+          error: error instanceof Error ? error.message : String(error),
+        }
+      }
+    }
+
     function isMissingFileError(error) {
       return Boolean(error && (
         error.status === 404
@@ -4296,6 +4441,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       onExpand,
       onOpenSessionDetail,
       onSessionUnavailable,
+      pendingQuote,
+      onQuoteApplied,
+      sessionTitle,
     }) {
       const [sessionSnapshot, setSessionSnapshot] = useState(null)
       const [chatSnapshot, setChatSnapshot] = useState(null)
@@ -4304,6 +4452,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       const [chatReady, setChatReady] = useState(false)
       const tickerRef = useRef(null)
       const turnWasRunningRef = useRef(false)
+      const quoteAppliedRef = useRef('')
+      const renamedSessionRef = useRef('')
       const chatMinimizedKey = mobile === true
         ? `${CHAT_MINIMIZED_STORAGE_KEY}.mobile`
         : CHAT_MINIMIZED_STORAGE_KEY
@@ -4428,6 +4578,75 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (reference && typeof reference.release === 'function') reference.release()
         }
       }, [sessionId, sessionArchived, sessionsService, uiConversationService, onSessionUnavailable, t])
+
+      useEffect(() => {
+        if (typeof sessionTitle !== 'string' || sessionTitle === '') return undefined
+        if (!chatReference || chatReference.sessionId !== sessionId) return undefined
+        const key = `${sessionId}:${sessionTitle}`
+        if (renamedSessionRef.current === key) return undefined
+        let cancelled = false
+        const apply = async () => {
+          try {
+            const ready = chatReference.reference && chatReference.reference.ready
+            if (ready && typeof ready.then === 'function') await ready
+            if (cancelled) return
+            let session
+            try {
+              session = chatReference.reference && chatReference.reference.binding
+                ? chatReference.reference.binding.session
+                : undefined
+            } catch {
+              session = undefined
+            }
+            if (!session || typeof session.rename !== 'function') return
+            await session.rename(sessionTitle)
+            if (!cancelled) renamedSessionRef.current = key
+          } catch {
+            // Renaming is best effort; the Ask tab still works without the title.
+          }
+        }
+        void apply()
+        return () => {
+          cancelled = true
+        }
+      }, [sessionId, sessionTitle, chatReference])
+
+      useEffect(() => {
+        if (!pendingQuote || !chatReference || chatReference.sessionId !== sessionId || !chatReady) {
+          return undefined
+        }
+        if (quoteAppliedRef.current === pendingQuote.key) return undefined
+        let cancelled = false
+        const apply = async () => {
+          try {
+            const ready = chatReference.reference && chatReference.reference.ready
+            if (ready && typeof ready.then === 'function') await ready
+            if (cancelled) return
+            await new Promise(resolve => setTimeout(resolve, 0))
+            if (cancelled) return
+            const result = insertQuoteIntoSession({
+              sessionsService,
+              uiConversationService,
+              sessionId,
+              quote: pendingQuote,
+            })
+            if (cancelled) return
+            if (!result.applied) {
+              setRetainError(result.error || t('panel.chatUnavailable'))
+              return
+            }
+            setRetainError('')
+            quoteAppliedRef.current = pendingQuote.key
+            if (typeof onQuoteApplied === 'function') onQuoteApplied(pendingQuote.key)
+          } catch (caught) {
+            if (!cancelled) setRetainError(caught instanceof Error ? caught.message : String(caught))
+          }
+        }
+        void apply()
+        return () => {
+          cancelled = true
+        }
+      }, [pendingQuote, chatReference, chatReady, sessionId, sessionsService, uiConversationService, onQuoteApplied, t])
 
       const sessionUnavailable = Boolean(
         sessionSnapshot
@@ -4960,6 +5179,35 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       }
     }
 
+    function loadStoredAskSessions() {
+      const sessions = new Map()
+      try {
+        if (typeof window === 'undefined') return sessions
+        const raw = window.localStorage.getItem(ASK_SESSIONS_STORAGE_KEY)
+        if (!raw) return sessions
+        const parsed = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return sessions
+        for (const [key, value] of Object.entries(parsed).slice(-200)) {
+          if (typeof key === 'string' && key !== '' && typeof value === 'string' && value !== '') {
+            sessions.set(key, value)
+          }
+        }
+      } catch {
+        return new Map()
+      }
+      return sessions
+    }
+
+    function saveStoredAskSessions(sessions) {
+      try {
+        if (typeof window === 'undefined' || !(sessions instanceof Map)) return
+        const entries = Array.from(sessions.entries()).slice(-200)
+        window.localStorage.setItem(ASK_SESSIONS_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)))
+      } catch {
+        // Storage may be unavailable; the in-memory map still works for this mount.
+      }
+    }
+
     function fileScrollStorageKey(workspaceId, sessionId, path) {
       if (path === '') return ''
       const scope = workspaceId !== ''
@@ -5152,6 +5400,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         requestScopeRef.current = requestScope
         const draftScopeWorkspaceId = locked ? '' : workspaceId
         const draftScopeSessionId = locked ? lockedSessionId : ''
+        const askWorkspaceLabel = workspace && typeof workspace.title === 'string' && workspace.title.trim() !== ''
+          ? workspace.title.trim()
+          : (baseNameOf(rootPath) || rootPath)
+        const askSessionTitle = `${t('panel.askTab')}${askWorkspaceLabel !== '' ? ` · ${askWorkspaceLabel}` : ''}`
 
         const [tree, setTree] = useState({})
         const [expanded, setExpanded] = useState({})
@@ -5159,6 +5411,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const [activeTabKey, setActiveTabKey] = useState('')
         const [chatTabOpen, setChatTabOpen] = useState(false)
         const [chatTabActive, setChatTabActive] = useState(false)
+        const [askTabOpen, setAskTabOpen] = useState(false)
+        const [askTabActive, setAskTabActive] = useState(false)
+        const [askSessionId, setAskSessionId] = useState('')
+        const [askPendingQuote, setAskPendingQuote] = useState(null)
         const [tabsWorkspaceId, setTabsWorkspaceId] = useState('')
         const [dirtyMap, setDirtyMap] = useState({})
         const [fileClipboard, setFileClipboard] = useState(null)
@@ -5317,18 +5573,31 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const active = bar.querySelector('.dsh-files-tab-item[aria-selected="true"]')
           if (active) observer.observe(active)
           return () => observer.disconnect()
-        }, [sidebarCollapsed, mobile, tabs, activeTabKey, chatTabActive])
+        }, [sidebarCollapsed, mobile, tabs, activeTabKey, chatTabActive, askTabActive])
         const openChatTab = useCallback(() => {
           setChatTabOpen(true)
           setChatTabActive(true)
+          setAskTabActive(false)
         }, [])
         const closeChatTab = useCallback(() => {
           setChatTabOpen(false)
           setChatTabActive(false)
+          if (askTabOpen) setAskTabActive(true)
+        }, [askTabOpen])
+        const openAskTab = useCallback(() => {
+          setAskTabOpen(true)
+          setAskTabActive(true)
+          setChatTabActive(false)
         }, [])
+        const closeAskTab = useCallback(() => {
+          setAskTabOpen(false)
+          setAskTabActive(false)
+          setAskPendingQuote(null)
+          if (chatTabOpen) setChatTabActive(true)
+        }, [chatTabOpen])
         useEffect(() => {
-          if (chatTabOpen && tabs.length === 0) setChatTabActive(true)
-        }, [chatTabOpen, tabs.length])
+          if (chatTabOpen && !askTabOpen && tabs.length === 0) setChatTabActive(true)
+        }, [chatTabOpen, askTabOpen, tabs.length])
         const [dragTarget, setDragTarget] = useState(null)
         const tabsRef = useRef([])
         tabsRef.current = tabs
@@ -5352,6 +5621,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const chatTargetKeyRef = useRef('')
         const chatEnsureInFlightRef = useRef(null)
         const chatRecoveryInFlightRef = useRef(null)
+        const askSessionsRef = useRef(null)
+        if (askSessionsRef.current === null) askSessionsRef.current = loadStoredAskSessions()
+        const askWorkspaceRef = useRef('')
+        askWorkspaceRef.current = workspaceId
+        const askEnsureInFlightRef = useRef(null)
+        const askRecoveryInFlightRef = useRef(null)
         const headingTokenRef = useRef(0)
         const panelRef = useRef(null)
         const expandedRef = useRef(expanded)
@@ -5782,6 +6057,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const restoredChatTarget = workspaceId !== '' ? loadStoredChatTarget(workspaceId) : { dir: '', label: '' }
           setChatDir(restoredActive ? parentDirOf(restoredActive.path) : restoredChatTarget.dir)
           setChatLabel(restoredActive ? restoredActive.path : restoredChatTarget.label)
+          setAskSessionId(workspaceId !== '' ? (askSessionsRef.current.get(workspaceId) || '') : '')
+          setAskTabOpen(false)
+          setAskTabActive(false)
+          setAskPendingQuote(null)
+          askEnsureInFlightRef.current = null
+          askRecoveryInFlightRef.current = null
           const emptyTreeSelection = new Set()
           treeSelectionRef.current = emptyTreeSelection
           setTreeSelection(emptyTreeSelection)
@@ -5823,6 +6104,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const chatSessionArchived = chatSessionId !== ''
           && Array.isArray(workspaceSnapshot.archivedSessionIds)
           && workspaceSnapshot.archivedSessionIds.includes(chatSessionId)
+        const askSessionArchived = askSessionId !== ''
+          && Array.isArray(workspaceSnapshot.archivedSessionIds)
+          && workspaceSnapshot.archivedSessionIds.includes(askSessionId)
 
         useEffect(() => {
           if (workspaceId === '') {
@@ -6066,6 +6350,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           if (workspaceId === '') return
           if (mobile) setMobileSidebarOpen(false)
           setChatTabActive(false)
+          setAskTabActive(false)
           setChatDir(parentDirOf(filePath))
           setChatLabel(filePath)
           void revealPath(filePath)
@@ -6308,6 +6593,75 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }, [locked, workspaceId, chatDir, ensureChatSession])
 
+        const ensureAskSession = useCallback(async (fresh = false) => {
+          if (locked || workspaceId === '') throw new Error(t('panel.chatUnavailable'))
+          if (!fresh) {
+            const existing = askSessionsRef.current.get(workspaceId) || ''
+            if (existing !== '') return existing
+            if (askEnsureInFlightRef.current) return askEnsureInFlightRef.current
+          }
+          const pending = (async () => {
+            const data = await postJson(SESSION_ENDPOINT, {
+              workspaceId,
+              path: chatDir,
+              fresh: true,
+            })
+            askSessionsRef.current.set(workspaceId, data.sessionId)
+            saveStoredAskSessions(askSessionsRef.current)
+            if (sessionsService && typeof sessionsService.refresh === 'function') {
+              try {
+                await sessionsService.refresh()
+              } catch {
+                // The session still works even if the list refresh failed.
+              }
+            }
+            if (askWorkspaceRef.current === workspaceId) setAskSessionId(data.sessionId)
+            return data.sessionId
+          })()
+          askEnsureInFlightRef.current = pending
+          try {
+            return await pending
+          } finally {
+            if (askEnsureInFlightRef.current === pending) askEnsureInFlightRef.current = null
+          }
+        }, [locked, workspaceId, chatDir, t, sessionsService])
+
+        const recoverAskSession = useCallback(async (staleSessionId) => {
+          if (locked || workspaceId === '' || typeof staleSessionId !== 'string' || staleSessionId === '') return ''
+          const mapped = askSessionsRef.current.get(workspaceId) || ''
+          if (mapped !== '' && mapped !== staleSessionId) {
+            if (askWorkspaceRef.current === workspaceId) setAskSessionId(mapped)
+            return mapped
+          }
+          if (askRecoveryInFlightRef.current) return askRecoveryInFlightRef.current
+          const pending = (async () => {
+            askSessionsRef.current.delete(workspaceId)
+            saveStoredAskSessions(askSessionsRef.current)
+            if (askWorkspaceRef.current === workspaceId) setAskSessionId('')
+            return ensureAskSession(true)
+          })()
+          askRecoveryInFlightRef.current = pending
+          try {
+            return await pending
+          } finally {
+            if (askRecoveryInFlightRef.current === pending) askRecoveryInFlightRef.current = null
+          }
+        }, [locked, workspaceId, ensureAskSession])
+
+        const askAboutSelection = useCallback((selectionText) => {
+          if (locked || workspaceId === '') return
+          const sourcePath = tabsRef.current.find(tab => tab.key === activeTabKey)?.path || ''
+          const quote = buildSelectionQuote(selectionText, sourcePath, t)
+          if (quote === null) return
+          setAskPendingQuote(quote)
+          openAskTab()
+          setMenu(null)
+        }, [locked, workspaceId, activeTabKey, openAskTab, t])
+
+        const handleAskQuoteApplied = useCallback((key) => {
+          setAskPendingQuote(previous => previous && previous.key === key ? null : previous)
+        }, [])
+
         const openChatSessionDetail = useCallback(async () => {
           if (typeof openSession !== 'function') return
           if (typeof anyDirty === 'function' && anyDirty() && typeof confirmDiscard === 'function' && !(await confirmDiscard())) return
@@ -6521,6 +6875,33 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             y: Math.min(rect.bottom + 4, Math.max(8, viewHeight - height - 8)),
             path: '',
             kind: 'new',
+          })
+        }, [])
+
+        const openSelectionMenu = useCallback((event) => {
+          const target = event.target
+          const element = target && typeof target.closest === 'function' ? target : null
+          if (element === null) return
+          if (element.closest('.dsh-files-md, .dsh-files-pre, .dsh-files-cm') === null) return
+          if (element.closest('input, textarea, select, button') !== null) return
+          const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
+            ? window.getSelection()
+            : null
+          const text = selection && typeof selection.toString === 'function' ? selection.toString() : ''
+          if (text.trim() === '') return
+          event.preventDefault()
+          event.stopPropagation()
+          const width = 220
+          const height = 92
+          const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
+          const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
+          setTabMenu(null)
+          setMenu({
+            x: Math.min(event.clientX, Math.max(8, viewWidth - width - 8)),
+            y: Math.min(event.clientY, Math.max(8, viewHeight - height - 8)),
+            path: '',
+            kind: 'selection',
+            text,
           })
         }, [])
 
@@ -7851,7 +8232,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         let preview
         if (workspaces.length === 0) {
           preview = emptyState(t('panel.noWorkspace'))
-        } else if (tabs.length === 0 && !chatTabOpen) {
+        } else if (tabs.length === 0 && !chatTabOpen && !askTabOpen) {
           preview = emptyState(t('panel.selectFile'), t('panel.selectFileHint'))
         } else {
           const tabStrip = h('div', {
@@ -7860,7 +8241,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             role: 'tablist',
             ref: tabsBarRef,
           }, [...tabs.map(tab => {
-            const isActive = tab.key === activeTabKey && !chatTabActive
+            const isActive = tab.key === activeTabKey && !chatTabActive && !askTabActive
             const isDirty = dirtyMap[tab.key] === true
             const isDeleted = tab.deleted === true
             return h('div', {
@@ -7873,6 +8254,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               title: isDeleted ? `${tab.path} · ${t('panel.deleted')}` : tab.path,
               onClick: () => {
                 setChatTabActive(false)
+                setAskTabActive(false)
                 setActiveTabKey(tab.key)
               },
               onContextMenu: (event) => {
@@ -7924,6 +8306,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               title: chatLabel !== '' ? chatLabel : (chatDir === '' ? t('panel.chatWorkspaceRoot') : chatDir),
               onClick: () => {
                 setTabMenu(null)
+                setAskTabActive(false)
                 setChatTabActive(true)
               },
               onAuxClick: (event) => {
@@ -7944,9 +8327,41 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 },
               }, h(IconClose, { size: 12 })),
             ])
+            : null, askTabOpen
+            ? h('div', {
+              key: 'ask-tab',
+              role: 'tab',
+              className: 'dsh-files-tab-item dsh-files-ask-tab',
+              'data-kind': 'ask',
+              'aria-selected': askTabActive,
+              'data-active': askTabActive ? 'true' : 'false',
+              title: askSessionTitle,
+              onClick: () => {
+                setTabMenu(null)
+                setChatTabActive(false)
+                setAskTabActive(true)
+              },
+              onAuxClick: (event) => {
+                if (event.button === 1) closeAskTab()
+              },
+            }, [
+              h('span', { key: 'icon', className: 'dsh-files-tab-icon' }, h(IconAsk, { size: 14 })),
+              h('span', { key: 'name', className: 'dsh-files-tab-name' }, t('panel.askTab')),
+              h(TooltipButton, {
+                key: 'close',
+                type: 'button',
+                className: 'dsh-files-tab-close',
+                title: t('panel.closeAskTab'),
+                'aria-label': t('panel.closeAskTab'),
+                onClick: (event) => {
+                  event.stopPropagation()
+                  closeAskTab()
+                },
+              }, h(IconClose, { size: 12 })),
+            ])
             : null])
           const panes = tabs.map(tab => {
-            const active = tab.key === activeTabKey && !chatTabActive
+            const active = tab.key === activeTabKey && !chatTabActive && !askTabActive
             const isPdf = /\.pdf$/i.test(tab.path)
             const isImage = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i.test(tab.path)
             const isOffice = /\.(docx?|xlsx?|pptx?)$/i.test(tab.path)
@@ -8007,15 +8422,43 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               mobile,
             }))
             : null
+          const askPane = askTabOpen
+            ? h('div', {
+              key: 'ask-tab-pane',
+              className: 'dsh-files-tab-pane dsh-files-chat-tab-pane dsh-files-ask-tab-pane',
+              style: { display: askTabActive ? 'flex' : 'none' },
+            }, h(ChatPanel, {
+              key: `ask:${askSessionId}`,
+              mode: 'full',
+              t,
+              workspaceId,
+              workspaceRoot: rootPath,
+              chatDir,
+              chatLabel,
+              sessionId: askSessionId,
+              sessionArchived: askSessionArchived,
+              sessionsService,
+              uiConversationService,
+              ensureSession: ensureAskSession,
+              onSessionUnavailable: recoverAskSession,
+              onTurnComplete: refreshAfterChatTurn,
+              renderFactorySlot,
+              SessionProvider,
+              mobile,
+              pendingQuote: askPendingQuote,
+              onQuoteApplied: handleAskQuoteApplied,
+              sessionTitle: askSessionTitle,
+            }))
+            : null
           preview = h('div', { className: 'dsh-files-editor-stack' }, [
             tabStrip,
-            h('div', { key: 'panes', className: 'dsh-files-panes' }, [...panes, chatPane]),
+            h('div', { key: 'panes', className: 'dsh-files-panes' }, [...panes, chatPane, askPane]),
           ])
         }
         if (locked || workspaceId === '' || workspaces.length === 0) return preview
         return h('div', { className: 'dsh-files-preview-area' }, [
           h('div', { key: 'preview-content', className: 'dsh-files-preview-content' }, preview),
-          chatTabActive
+          chatTabActive || askTabActive
             ? null
             : h(ChatPanel, {
               key: 'chat',
@@ -8046,6 +8489,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           activeTabKey,
           chatTabOpen,
           chatTabActive,
+          askTabOpen,
+          askTabActive,
+          askSessionId,
+          askPendingQuote,
+          askSessionArchived,
+          askSessionTitle,
           dirtyMap,
           workspaceId,
           chatDir,
@@ -8055,6 +8504,9 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           uiConversationService,
           ensureChatSession,
           recoverChatSession,
+          ensureAskSession,
+          recoverAskSession,
+          handleAskQuoteApplied,
           openChatSessionDetail,
           refreshAfterChatTurn,
           renderFactorySlot,
@@ -8070,6 +8522,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           closeTab,
           openChatTab,
           closeChatTab,
+          closeAskTab,
           mobile,
         ])
 
@@ -8097,7 +8550,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           const separator = (key) => items.push(h('div', { key, className: 'dsh-files-menu-sep' }))
           const clipboardMatches = fileClipboard !== null && fileClipboard.workspaceId === workspaceId
           const multiSelection = menu.path !== '' && treeSelection.has(menu.path) && treeSelection.size > 1
-          if (menu.kind === 'new') {
+          if (menu.kind === 'selection') {
+            addItem('copy-selection', t('panel.copy'), () => {
+              void copyTextToClipboard(menu.text).then((ok) => {
+                if (ok) showNotice(t('panel.selectionCopied'))
+                else setPanelError(t('panel.copyFailed'))
+              })
+            })
+            addItem('ask-selection', t('panel.ask'), () => {
+              askAboutSelection(menu.text)
+            })
+          } else if (menu.kind === 'new') {
             addItem('new-file', t('panel.newFile'), () => openNewFileDialog(''))
             addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(''))
           } else if (menu.kind === 'file') {
@@ -8548,6 +9011,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           'data-mobile-sidebar-open': mobile && mobileSidebarOpen ? 'true' : undefined,
           'data-conversation-composer-overlay': locked && composerOverlay ? '' : undefined,
           onKeyDown: handlePanelKeyDown,
+          onContextMenu: openSelectionMenu,
         }, [
           h('style', { key: 'styles' }, STYLES),
           header,

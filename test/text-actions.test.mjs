@@ -102,3 +102,10 @@ test('header actions stay available without an open file', () => {
   ), false)
   assert.ok(source.includes('          locked && !immersive\n            ? h(TooltipButton, {'))
 })
+
+test('file panel has no back-to-conversation button', () => {
+  assert.equal(source.includes("'panel.back'"), false)
+  assert.equal(source.includes('function IconBack('), false)
+  assert.equal(source.includes('const handleBack = async'), false)
+  assert.equal(source.includes('onBack: canGoBack'), false)
+})

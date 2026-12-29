@@ -184,7 +184,6 @@ import { go } from '@codemirror/lang-go'
         'panel.loadingDir': '正在读取目录…',
         'panel.emptyDir': '没有可见条目',
         'panel.dirError': '目录读取失败',
-        'panel.back': '返回会话',
         'panel.refresh': '刷新',
         'panel.addWorkspace': '新增工作区',
         'panel.addingWorkspace': '选择目录…',
@@ -390,7 +389,6 @@ import { go } from '@codemirror/lang-go'
         'panel.loadingDir': 'Reading directory…',
         'panel.emptyDir': 'No visible entries',
         'panel.dirError': 'Could not read the directory',
-        'panel.back': 'Back to conversation',
         'panel.refresh': 'Refresh',
         'panel.addWorkspace': 'Add workspace',
         'panel.addingWorkspace': 'Choosing folder…',
@@ -1432,22 +1430,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           strokeLinejoin: 'round',
         }),
       ])
-    }
-
-    function IconBack({ size = 16 }) {
-      return h('svg', {
-        width: size,
-        height: size,
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        'aria-hidden': true,
-      }, h('path', {
-        d: 'M15 5 8 12l7 7',
-        stroke: 'currentColor',
-        strokeWidth: 1.8,
-        strokeLinecap: 'round',
-        strokeLinejoin: 'round',
-      }))
     }
 
     function IconPlus({ size = 16 }) {
@@ -5598,7 +5580,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return function EditorPanel(props) {
         const {
           useWorkspaces,
-          onBack,
           addWorkspace,
           openSession,
           sessionsService,
@@ -7001,11 +6982,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }
         }, [openSession, anyDirty, confirmDiscard, chatSessionId, ensureChatSession, t])
 
-        const handleBack = async () => {
-          if (anyDirty() && !(await confirmDiscard())) return
-          if (typeof onBack === 'function') onBack()
-        }
-
         const showNotice = (text) => {
           setPanelNotice(text)
           if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
@@ -8024,16 +8000,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               'aria-label': t(mobileSidebarOpen ? 'panel.collapseSidebar' : 'panel.expandSidebar'),
               onClick: () => setMobileSidebarOpen(value => !value),
             }, h(IconFolder, { size: 16 }))
-            : null,
-          onBack
-            ? h(TooltipButton, {
-              key: 'back',
-              type: 'button',
-              className: 'dsh-files-icon-btn',
-              title: t('panel.back'),
-              'aria-label': t('panel.back'),
-              onClick: handleBack,
-            }, h(IconBack, { size: 16 }))
             : null,
           h('div', { key: 'heading', className: 'dsh-files-panel-heading' }, [
             h(IconEditor, { key: 'icon', size: 17 }),
@@ -9403,16 +9369,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         } catch {
           layout = undefined
         }
-        const canGoBack = Boolean(layout && typeof layout.selectPanel === 'function')
-        const goBack = () => {
-          if (!canGoBack) return
-          try {
-            layout.selectPanel(null)
-          } catch {
-            /* Conversation is always registered. */
-          }
-        }
-
         let workspaceService
         let uiWorkspace
         let sessionsService
@@ -9521,7 +9477,6 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           },
         }, props => h(EditorPanel, {
           ...props,
-          onBack: canGoBack ? goBack : undefined,
           addWorkspace,
           openSession,
           sessionsService,

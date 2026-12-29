@@ -2734,83 +2734,200 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           }),
         })
         viewRef.current = view
+        let pointerDragCleanup = null
+        const isCoarsePointer = () => {
+          try {
+            return typeof window !== 'undefined'
+              && typeof window.matchMedia === 'function'
+              && window.matchMedia('(pointer: coarse)').matches
+          } catch {
+            return false
+          }
+        }
+        const startPointerSelectionDrag = ({
+          anchor,
+          initialHead,
+          mapPoint,
+          clientX,
+          clientY,
+          allowHorizontal = true,
+        }) => {
+          if (pointerDragCleanup) pointerDragCleanup()
+          let pointerX = clientX
+          let pointerY = clientY
+          let lastHead = initialHead
+          let raf = 0
+          let lastFrame = 0
+          let ended = false
+          const lineHeight = Math.max(12, view.defaultLineHeight || 22)
+          const cellWidth = Math.max(6, lineHeight / 3)
+          const update = () => {
+            if (ended) return
+            const head = mapPoint(pointerX, pointerY)
+            if (head === null || head === lastHead) return
+            lastHead = head
+            view.dispatch({ selection: { anchor, head }, userEvent: 'select.pointer' })
+          }
+          const scrollFrame = (time) => {
+            if (ended) {
+              raf = 0
+              return
+            }
+            const scroller = view.scrollDOM
+            const rect = scroller.getBoundingClientRect()
+            const canScrollY = scroller.scrollHeight > scroller.clientHeight + 1
+            const canScrollX = allowHorizontal && scroller.scrollWidth > scroller.clientWidth + 1
+            const outsideY = canScrollY
+              ? (pointerY < rect.top ? pointerY - rect.top : (pointerY > rect.bottom ? pointerY - rect.bottom : 0))
+              : 0
+            const outsideX = canScrollX
+              ? (pointerX < rect.left ? pointerX - rect.left : (pointerX > rect.right ? pointerX - rect.right : 0))
+              : 0
+            if (outsideX === 0 && outsideY === 0) {
+              raf = 0
+              lastFrame = 0
+              return
+            }
+            const now = typeof time === 'number' ? time : performance.now()
+            const elapsed = Math.min(100, lastFrame === 0 ? 16 : now - lastFrame)
+            lastFrame = now
+            let moved = false
+            if (outsideY !== 0) {
+              const speed = Math.min(120, 6 + 6 * Math.abs(outsideY) / lineHeight) * lineHeight
+              const before = scroller.scrollTop
+              const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+              scroller.scrollTop = outsideY < 0
+                ? Math.max(0, before - speed * elapsed / 1000)
+                : Math.min(max, before + speed * elapsed / 1000)
+              moved = moved || scroller.scrollTop !== before
+            }
+            if (outsideX !== 0) {
+              const speed = Math.min(120, 6 + 6 * Math.abs(outsideX) / cellWidth) * cellWidth
+              const before = scroller.scrollLeft
+              const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth)
+              scroller.scrollLeft = outsideX < 0
+                ? Math.max(0, before - speed * elapsed / 1000)
+                : Math.min(max, before + speed * elapsed / 1000)
+              moved = moved || scroller.scrollLeft !== before
+            }
+            if (moved) {
+              update()
+              raf = requestAnimationFrame(scrollFrame)
+            } else {
+              raf = 0
+              lastFrame = 0
+            }
+          }
+          const ensureAutoScroll = () => {
+            const scroller = view.scrollDOM
+            const rect = scroller.getBoundingClientRect()
+            const canScrollY = scroller.scrollHeight > scroller.clientHeight + 1
+            const canScrollX = allowHorizontal && scroller.scrollWidth > scroller.clientWidth + 1
+            const outside = (canScrollY && (pointerY < rect.top || pointerY > rect.bottom))
+              || (canScrollX && (pointerX < rect.left || pointerX > rect.right))
+            if (outside) {
+              if (!raf) {
+                lastFrame = 0
+                raf = requestAnimationFrame(scrollFrame)
+              }
+            } else if (raf) {
+              cancelAnimationFrame(raf)
+              raf = 0
+              lastFrame = 0
+            }
+          }
+          const cleanup = () => {
+            if (ended) return
+            ended = true
+            if (raf) cancelAnimationFrame(raf)
+            raf = 0
+            window.removeEventListener('mousemove', onMove, true)
+            window.removeEventListener('mouseup', onUp, true)
+            window.removeEventListener('blur', onBlur)
+            if (pointerDragCleanup === cleanup) pointerDragCleanup = null
+          }
+          const onMove = (moveEvent) => {
+            if (ended) return
+            if ((moveEvent.buttons & 1) === 0) {
+              cleanup()
+              return
+            }
+            moveEvent.preventDefault()
+            pointerX = moveEvent.clientX
+            pointerY = moveEvent.clientY
+            update()
+            ensureAutoScroll()
+          }
+          const onUp = () => {
+            cleanup()
+          }
+          const onBlur = () => {
+            cleanup()
+          }
+          pointerDragCleanup = cleanup
+          window.addEventListener('mousemove', onMove, true)
+          window.addEventListener('mouseup', onUp, true)
+          window.addEventListener('blur', onBlur)
+        }
         const onGutterMouseDown = (event) => {
           if (event.button !== 0) return
+          if (isCoarsePointer()) return
           const target = event.target
           if (!target || typeof target.closest !== 'function' || target.closest('.cm-lineNumbers') === null) return
-          const contentRect = view.contentDOM.getBoundingClientRect()
-          const scrollerRect = view.scrollDOM.getBoundingClientRect()
-          const posAt = (clientX, clientY) => {
+          const mapPoint = (clientX, clientY) => {
+            const contentRect = view.contentDOM.getBoundingClientRect()
+            const scrollerRect = view.scrollDOM.getBoundingClientRect()
             const y = Math.min(Math.max(clientY, scrollerRect.top + 1), scrollerRect.bottom - 1)
             const x = Math.max(contentRect.left + 2, clientX)
             return view.posAtCoords({ x, y })
           }
-          const startPos = posAt(event.clientX, event.clientY)
+          const startPos = mapPoint(event.clientX, event.clientY)
           if (startPos === null) return
           event.preventDefault()
           event.stopPropagation()
           view.focus()
           const anchor = event.shiftKey ? view.state.selection.main.anchor : startPos
-          const apply = (line) => {
-            if (line === null) return
-            view.dispatch({ selection: { anchor, head: line } })
-          }
-          apply(startPos)
-          const onMove = (moveEvent) => {
-            if ((moveEvent.buttons & 1) === 0) return
-            apply(posAt(moveEvent.clientX, moveEvent.clientY))
-          }
-          const onUp = () => {
-            window.removeEventListener('mousemove', onMove)
-            window.removeEventListener('mouseup', onUp)
-          }
-          window.addEventListener('mousemove', onMove)
-          window.addEventListener('mouseup', onUp)
+          view.dispatch({ selection: { anchor, head: startPos }, userEvent: 'select.pointer' })
+          startPointerSelectionDrag({
+            anchor,
+            initialHead: startPos,
+            mapPoint,
+            clientX: event.clientX,
+            clientY: event.clientY,
+            allowHorizontal: false,
+          })
         }
         const onTextMouseDown = (event) => {
           if (event.button !== 0 || event.shiftKey || event.detail > 1) return
+          if (event.altKey || event.ctrlKey || event.metaKey) return
+          if (isCoarsePointer()) return
           const target = event.target
           if (!target || typeof target.closest !== 'function') return
           if (target.closest('.cm-gutters, button, a, input, textarea, select')) return
           if (target.closest('.cm-content') === null) return
-          const startPos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+          const mapPoint = (clientX, clientY) => {
+            const scrollerRect = view.scrollDOM.getBoundingClientRect()
+            const x = Math.min(scrollerRect.right - 1, Math.max(scrollerRect.left + 1, clientX))
+            const y = Math.min(scrollerRect.bottom - 1, Math.max(scrollerRect.top + 1, clientY))
+            return view.posAtCoords({ x, y })
+          }
+          const startPos = mapPoint(event.clientX, event.clientY)
           if (startPos === null) return
-          const existing = view.state.selection.main
-          if (!existing.empty && startPos >= existing.from && startPos < existing.to) return
-          let manual = false
-          let done = false
-          const cleanup = () => {
-            window.removeEventListener('mousemove', onMove)
-            window.removeEventListener('mouseup', onUp)
-          }
-          const onMove = (moveEvent) => {
-            if (done) return
-            if ((moveEvent.buttons & 1) === 0) {
-              done = true
-              cleanup()
-              return
-            }
-            if (!manual) {
-              const moved = Math.abs(moveEvent.clientX - event.clientX) >= 3
-                || Math.abs(moveEvent.clientY - event.clientY) >= 3
-              if (!moved) return
-              if (!view.state.selection.main.empty) {
-                done = true
-                cleanup()
-                return
-              }
-              manual = true
-              view.focus()
-            }
-            const head = view.posAtCoords({ x: moveEvent.clientX, y: moveEvent.clientY })
-            if (head !== null) view.dispatch({ selection: { anchor: startPos, head } })
-          }
-          const onUp = () => {
-            done = true
-            cleanup()
-          }
-          window.addEventListener('mousemove', onMove)
-          window.addEventListener('mouseup', onUp)
+          const existing = view.state.selection.ranges.some(
+            range => !range.empty && startPos >= range.from && startPos < range.to,
+          )
+          if (existing) return
+          event.preventDefault()
+          event.stopPropagation()
+          view.focus()
+          view.dispatch({ selection: { anchor: startPos, head: startPos }, userEvent: 'select.pointer' })
+          startPointerSelectionDrag({
+            anchor: startPos,
+            initialHead: startPos,
+            mapPoint,
+            clientX: event.clientX,
+            clientY: event.clientY,
+          })
         }
         view.dom.addEventListener('mousedown', onGutterMouseDown, true)
         view.dom.addEventListener('mousedown', onTextMouseDown, true)
@@ -2818,6 +2935,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           onScrollElementRef.current(view.scrollDOM)
         }
         return () => {
+          if (pointerDragCleanup) pointerDragCleanup()
           if (typeof onScrollElementRef.current === 'function') {
             onScrollElementRef.current(null)
           }

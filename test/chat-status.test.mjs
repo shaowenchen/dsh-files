@@ -15,4 +15,5 @@ test('compact chat shows the native-style whale status icon above the composer',
     assert.ok(source.includes(snippet), `missing whale status icon: ${snippet}`)
   }
   assert.equal(source.includes('dsh-files-chat-status-dot'), false)
+  assert.equal(source.includes('dsh-files-chat-status-label'), false)
 })

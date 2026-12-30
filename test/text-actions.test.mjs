@@ -148,7 +148,7 @@ test('mobile and tablet layouts cover 360-1024px without horizontal overflow', (
     '.dsh-files-quickopen, .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen { width: 100%; height: 100%;',
     '.dsh-files-chat-compact .dsh-files-chat-status-row,',
     'width: min(calc(100% - 32px), 880px); height: auto; min-height: 30px; margin: 0 auto; padding: 4px 2px 2px;',
-    '.dsh-files-chat-compact[data-running="true"] .dsh-files-chat-ticker,',
+    '.dsh-files-chat-compact[data-running="true"] .dsh-files-chat-ticker { color: var(--dsw-alias-label-deep-diving, var(--dsw-alias-brand-primary)); }',
     '@media (max-width: 640px) {',
     'padding-bottom: env(safe-area-inset-bottom, 0px);',
   ]) {

@@ -218,7 +218,8 @@ restores the same editor state.
   replace-all with regex capture references.
 - **File management**: create files and folders, rename or delete files and
   folders, copy/cut/paste entries, and copy absolute or relative paths from the
-  right-click menu. Drag a file or folder onto another folder in
+  right-click menu. When the dsh-tasks plugin is available, selected files also
+  offer **Add to Tasks**, creating one to-do per selected entry. Drag a file or folder onto another folder in
   the tree to move it; moves use rename and fall back to copy-then-delete on
   filesystems that reject rename/hardlinks. Use the toolbar button or a context
   menu's **Open in file manager** action to open the active file's folder or the

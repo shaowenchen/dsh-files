@@ -211,6 +211,10 @@ import { go } from '@codemirror/lang-go'
         'panel.showSessionFiles': '在会话中显示文件',
         'panel.showSessionFilesHint': '控制 Session 标签栏中的“文件”标签页是否显示；不影响独立的文件面板和右侧栏文件编辑器。',
         'panel.settingSaveFailed': '保存设置失败。',
+        'panel.addTodo': '添加到待办',
+        'panel.addTodoAdded': '已添加到待办',
+        'panel.addTodoAddedMany': '已添加 {count} 个待办',
+        'panel.addTodoFailed': '添加待办失败：{message}',
         'panel.copyPath': '复制路径',
         'panel.copyRelativePath': '复制相对路径',
         'panel.newFile': '新建文件',
@@ -417,6 +421,10 @@ import { go } from '@codemirror/lang-go'
         'panel.showSessionFiles': 'Show Files in sessions',
         'panel.showSessionFilesHint': 'Show the Files tab in Session view tabs; the standalone Files panel and right-sidebar File editor stay available.',
         'panel.settingSaveFailed': 'Could not save the setting.',
+        'panel.addTodo': 'Add to Tasks',
+        'panel.addTodoAdded': 'Added to Tasks',
+        'panel.addTodoAddedMany': 'Added {count} tasks',
+        'panel.addTodoFailed': 'Could not add task: {message}',
         'panel.copyPath': 'Copy path',
         'panel.copyRelativePath': 'Copy relative path',
         'panel.newFile': 'New file',
@@ -5956,6 +5964,7 @@ ${body}
           composerOverlay = false,
           pluginConfigForm,
           askFromEditor,
+          getDshTasks,
         } = props
         const locked = lockedSessionId !== ''
         const dshMobile = useMobile()
@@ -7359,6 +7368,35 @@ ${body}
           }, 2000)
         }
 
+        const addSelectedToTasks = async (menuPath) => {
+          const tasksService = typeof getDshTasks === 'function' ? getDshTasks() : undefined
+          if (!tasksService || typeof tasksService.addTodo !== 'function') return
+          const selection = treeSelectionRef.current
+          const rawPaths = menuPath !== '' && selection.has(menuPath) && selection.size > 1
+            ? Array.from(selection)
+            : [menuPath]
+          const targets = selectionRoots(rawPaths).filter(path => path !== '')
+          if (targets.length === 0) return
+          let added = 0
+          try {
+            for (const target of targets) {
+              const absolutePath = joinWorkspacePath(rootPath, target)
+              const parent = parentDirOf(target)
+              await tasksService.addTodo({
+                title: target,
+                note: absolutePath,
+                cwd: parent === '' ? rootPath : joinWorkspacePath(rootPath, parent),
+                sessionId: lockedSessionId || undefined,
+                source: 'right-click',
+              })
+              added += 1
+            }
+            showNotice(added > 1 ? t('panel.addTodoAddedMany', { count: added }) : t('panel.addTodoAdded'))
+          } catch (caught) {
+            setPanelError(t('panel.addTodoFailed', { message: errorMessage(t, caught) }))
+          }
+        }
+
         const openUploadPicker = (kind, dir) => {
           if (uploading || workspaceId === '') return
           uploadTargetDirRef.current = dir
@@ -7534,7 +7572,7 @@ ${body}
             }
           }
           const width = 220
-          const height = kind === 'file' ? 340 : 470
+          const height = kind === 'file' ? 410 : 470
           const viewWidth = typeof window !== 'undefined' ? window.innerWidth : 0
           const viewHeight = typeof window !== 'undefined' ? window.innerHeight : 0
           setMenu({
@@ -9204,6 +9242,8 @@ ${body}
           const separator = (key) => items.push(h('div', { key, className: 'dsh-files-menu-sep' }))
           const clipboardMatches = fileClipboard !== null && fileClipboard.workspaceId === workspaceId
           const multiSelection = menu.path !== '' && treeSelection.has(menu.path) && treeSelection.size > 1
+          const tasksService = typeof getDshTasks === 'function' ? getDshTasks() : undefined
+          const canAddTodo = Boolean(tasksService && typeof tasksService.addTodo === 'function')
           if (menu.kind === 'new') {
             addItem('new-file', t('panel.newFile'), () => openNewFileDialog(''))
             addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(''))
@@ -9215,6 +9255,11 @@ ${body}
             addItem('download', t('panel.download'), () => downloadTarget(menu.path))
             if (isBrowserViewablePath(menu.path)) {
               addItem('open-browser', t('panel.openInBrowser'), () => openInBrowser(menu.path))
+            }
+            if (canAddTodo) {
+              addItem('add-todo', t('panel.addTodo'), () => {
+                void addSelectedToTasks(menu.path)
+              })
             }
             if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
             addItem('copy', t('panel.copy'), () => setClipboard('copy', menu.path))
@@ -9780,6 +9825,14 @@ ${body}
           sessionsService = undefined
           uiConversationService = undefined
         }
+        let dshTasksService
+        const getDshTasks = () => dshTasksService
+        ctx.inject(['dshTasks'], (scope) => {
+          dshTasksService = scope.dshTasks
+          scope.effect(() => () => {
+            if (dshTasksService === scope.dshTasks) dshTasksService = undefined
+          })
+        })
         const addWorkspace = async () => {
           if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
             throw new Error(t('panel.addWorkspaceFailed'))
@@ -9879,6 +9932,7 @@ ${body}
           uiConversationService,
           pluginConfigForm,
           askFromEditor,
+          getDshTasks,
         }))))
 
         const SESSION_TAB_ID = 'dsh-files'
@@ -9895,6 +9949,7 @@ ${body}
             composerOverlay: props.composerOverlay === true,
             pluginConfigForm,
             askFromEditor,
+            getDshTasks,
           })
         }
         function SessionConversationFilesTab(props) {

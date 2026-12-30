@@ -14,3 +14,11 @@ test('switching file tabs updates the chat directory used by @ file mentions', (
     assert.ok(source.includes(snippet), `missing active-tab chat directory sync: ${snippet}`)
   }
 })
+
+test('Chat sessions use Insights-style titles with the active directory', () => {
+  assert.ok(source.includes(
+    "const chatSessionTitle = `${t('panel.askTab')} · ${chatDir !== '' ? chatDir : (askWorkspaceLabel || t('panel.chatWorkspaceRoot'))}`",
+  ))
+  assert.equal((source.match(/sessionTitle: chatSessionTitle/g) || []).length, 2)
+  assert.ok(source.includes('          chatSessionTitle,\n          chatSessionId,'))
+})

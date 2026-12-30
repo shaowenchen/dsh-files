@@ -6092,6 +6092,7 @@ ${body}
         const [treeSelection, setTreeSelection] = useState(new Set())
         const [chatDir, setChatDir] = useState('')
         const [chatLabel, setChatLabel] = useState('')
+        const chatSessionTitle = `${t('panel.askTab')} · ${chatDir !== '' ? chatDir : (askWorkspaceLabel || t('panel.chatWorkspaceRoot'))}`
         const chatDirRef = useRef('')
         chatDirRef.current = chatDir
 
@@ -9113,6 +9114,7 @@ ${body}
               renderFactorySlot,
               SessionProvider,
               mobile,
+              sessionTitle: chatSessionTitle,
             }))
             : null
           const askPane = askTabOpen
@@ -9173,6 +9175,7 @@ ${body}
               renderFactorySlot,
               SessionProvider,
               mobile,
+              sessionTitle: chatSessionTitle,
             }),
         ])
         }, [
@@ -9192,6 +9195,7 @@ ${body}
           workspaceId,
           chatDir,
           chatLabel,
+          chatSessionTitle,
           chatSessionId,
           sessionsService,
           uiConversationService,

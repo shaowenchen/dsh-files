@@ -890,7 +890,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 .dsh-files-cm .cm-gutters { background: transparent; border: none; color: var(--dsw-alias-label-tertiary); -webkit-user-select: none; user-select: none; }
 .dsh-files-cm .cm-gutterElement { padding: 0 8px 0 12px; }
 .dsh-files-cm .cm-activeLineGutter { background: transparent; color: var(--dsw-alias-label-secondary); }
-.dsh-files-cm .cm-activeLine { background: var(--dsw-alias-bg-layer-1); }
+.dsh-files-cm .cm-activeLine { background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 55%, transparent); }
+.dsh-files-cm .cm-scroller:has(.cm-selectionBackground, .cm-selectionHandle) .cm-activeLine { background: transparent; }
 .dsh-files-cm .cm-selectionBackground, .dsh-files-cm .cm-focused .cm-selectionBackground { background-color: var(--dsh-files-selection-bg) !important; }
 .dsh-files-cm .cm-cursor, .dsh-files-cm .cm-dropCursor { border-left-color: var(--dsw-alias-label-primary); }
 .dsh-files-cm .cm-panels { background: transparent; color: var(--dsw-alias-label-primary); border: 0; }

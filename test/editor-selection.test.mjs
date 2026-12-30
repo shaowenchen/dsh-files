@@ -21,6 +21,8 @@ test('editor drag selection follows the pointer in both directions with auto-scr
     "view.dom.addEventListener('mousedown', onTextMouseDown, true)",
     'const onUp = (upEvent) => {',
     'if (!ended && lastHead !== initialHead && upEvent) {',
+    '.dsh-files-cm .cm-activeLine { background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 55%, transparent); }',
+    '.dsh-files-cm .cm-scroller:has(.cm-selectionBackground, .cm-selectionHandle) .cm-activeLine { background: transparent; }',
   ]) {
     assert.ok(source.includes(snippet), `missing directional editor selection logic: ${snippet}`)
   }

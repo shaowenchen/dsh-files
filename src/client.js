@@ -6914,6 +6914,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             const nextIndex = activeIndex === -1 ? 0 : activeIndex
             const next = remaining[Math.min(nextIndex, remaining.length - 1)]
             setActiveTabKey(next ? next.key : '')
+            if (next) {
+              setChatDir(parentDirOf(next.path))
+              setChatLabel(next.path)
+            }
           }
         }, [activeTabKey, confirmDiscard, draftScopeWorkspaceId, draftScopeSessionId])
         const closeTab = useCallback((key) => closeTabKeys([key]), [closeTabKeys])
@@ -8742,6 +8746,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
                 setChatTabActive(false)
                 setAskTabActive(false)
                 setActiveTabKey(tab.key)
+                setChatDir(parentDirOf(tab.path))
+                setChatLabel(tab.path)
               },
               onContextMenu: (event) => {
                 event.preventDefault()

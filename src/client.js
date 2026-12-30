@@ -1490,6 +1490,123 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return renderBlocks(lines, options, lines.map((_, index) => index + 1))
     }
 
+    function escapeHtmlText(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[character]))
+    }
+
+    function standaloneMarkdownHtml(preview, title) {
+      let style = null
+      try {
+        style = typeof window !== 'undefined' && preview ? window.getComputedStyle(preview) : null
+      } catch {
+        style = null
+      }
+      const variable = (name, fallback) => {
+        if (!style) return fallback
+        const value = style.getPropertyValue(name).trim()
+        return value || fallback
+      }
+      let bodyBackground = ''
+      try {
+        bodyBackground = typeof window !== 'undefined' ? window.getComputedStyle(document.body).backgroundColor : ''
+      } catch {
+        bodyBackground = ''
+      }
+      const background = variable(
+        '--dsw-alias-bg-base',
+        bodyBackground && bodyBackground !== 'rgba(0, 0, 0, 0)' ? bodyBackground : '#ffffff',
+      )
+      const foreground = style && style.color ? style.color : '#1f2328'
+      const border = variable('--dsw-alias-border-l2', '#d0d7de')
+      const secondary = variable('--dsw-alias-label-secondary', '#57606a')
+      const codeBackground = variable('--dsw-alias-bg-layer-1', '#f6f8fa')
+      const inlineCodeBackground = variable('--dsw-alias-bg-layer-2', '#eef1f4')
+      const link = variable('--dsw-alias-brand-primary', '#0969da')
+      const radius = variable('--dsw-radius-md', '8px')
+      const smallRadius = variable('--dsw-radius-sm', '5px')
+      const fontFamily = variable(
+        '--dsw-font-family',
+        '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+      )
+      const body = preview && typeof preview.innerHTML === 'string' ? preview.innerHTML : ''
+      return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtmlText(title)}</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: ${background}; color: ${foreground}; }
+body { font-family: ${fontFamily}; font-size: 15px; line-height: 1.7; }
+article { width: 100%; max-width: 860px; margin: 0 auto; padding: 28px 28px 48px; overflow-wrap: anywhere; }
+article > :first-child { margin-top: 0; }
+h1, h2, h3, h4, h5, h6 { margin: 1.1em 0 .5em; font-weight: 600; line-height: 1.35; }
+h1 { font-size: 1.6em; }
+h2 { font-size: 1.35em; }
+h3 { font-size: 1.18em; }
+h4 { font-size: 1.05em; }
+p { margin: .6em 0; }
+a { color: ${link}; text-decoration: underline; }
+code { padding: 1px 4px; border-radius: ${smallRadius}; background: ${inlineCodeBackground}; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+pre.dsh-files-codeblock { position: relative; margin: .8em 0; padding: 12px 14px; overflow: auto; white-space: pre; border: .5px solid ${border}; border-radius: ${radius}; background: ${codeBackground}; }
+pre.dsh-files-codeblock code { padding: 0; background: transparent; font-size: 12.5px; }
+.dsh-files-codelang { position: absolute; top: 6px; right: 10px; color: ${secondary}; font-size: 11px; }
+blockquote { margin: .8em 0; padding: 2px 0 2px 12px; border-left: 3px solid ${border}; color: ${secondary}; }
+ul, ol { margin: .6em 0; padding-left: 1.6em; }
+li { margin: .2em 0; }
+hr { margin: 1.2em 0; border: none; border-top: .5px solid ${border}; }
+.dsh-files-table-wrap { max-width: 100%; margin: .8em 0; overflow-x: auto; }
+.dsh-files-table-wrap table, table { margin: 0; border-collapse: collapse; font-size: .95em; }
+th, td { padding: 5px 9px; border: .5px solid ${border}; text-align: left; vertical-align: top; }
+th { background: ${codeBackground}; font-weight: 600; }
+img.dsh-files-img { max-width: 100%; height: auto; border-radius: ${smallRadius}; }
+@media (max-width: 640px) {
+  article { padding: 16px 16px 32px; }
+  table { font-size: .9em; }
+  th, td { padding: 5px 7px; }
+}
+</style>
+</head>
+<body>
+<article class="dsh-files-md">
+${body}
+</article>
+</body>
+</html>`
+    }
+
+    function openHtmlInBrowser(html) {
+      try {
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.target = '_blank'
+        anchor.rel = 'noopener noreferrer'
+        anchor.style.display = 'none'
+        document.body.appendChild(anchor)
+        anchor.click()
+        anchor.remove()
+        setTimeout(() => {
+          try {
+            URL.revokeObjectURL(url)
+          } catch {
+            // The opened tab already owns its copy once navigation starts.
+          }
+        }, 120000)
+        return true
+      } catch {
+        return false
+      }
+    }
+
     function markdownHeadingLabel(value) {
       return String(value)
         .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -3584,6 +3701,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const editorFocusRef = useRef(null)
         const pendingFindRef = useRef(null)
         const mobileToolsRef = useRef(null)
+        const markdownPreviewRef = useRef(null)
         const draftTimerRef = useRef(null)
         const onDirtyChangeRef = useRef(onDirtyChange)
         onDirtyChangeRef.current = onDirtyChange
@@ -4278,6 +4396,13 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             rel: 'noreferrer',
             title: t('panel.openInBrowser'),
             'aria-label': t('panel.openInBrowser'),
+            onClick: (event) => {
+              if (!isMarkdown || mode !== 'preview' || markdownPreviewRef.current === null) return
+              event.preventDefault()
+              if (!openHtmlInBrowser(standaloneMarkdownHtml(markdownPreviewRef.current, path))) {
+                window.open(browserFileUrl, '_blank', 'noopener,noreferrer')
+              }
+            },
           }, mobile ? t('panel.openInBrowser') : h(IconOpenExternal, { size: 15 }))
           : null
         const characterStats = useMemo(() => {
@@ -4571,8 +4696,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               ? h('div', { key: 'md-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('div', {
                   className: 'dsh-files-md',
+                  'data-file-path': path,
                   tabIndex: -1,
-                  ref: bindScroll,
+                  ref: (element) => {
+                    markdownPreviewRef.current = element
+                    bindScroll(element)
+                  },
                 }, markdown))
               : h('div', { key: 'pre-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('pre', {
@@ -7344,6 +7473,18 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
         const openInBrowser = (relativePath) => {
           if (relativePath === '' || rootPath === '') return
           try {
+            if (/\.(md|markdown)$/i.test(relativePath)) {
+              const preview = [...document.querySelectorAll('.dsh-files-md')].find(element => (
+                element.getAttribute('data-file-path') === relativePath
+                && element.getBoundingClientRect().width > 0
+              ))
+              if (preview) {
+                if (!openHtmlInBrowser(standaloneMarkdownHtml(preview, relativePath))) {
+                  throw new Error('Unable to open the rendered Markdown preview.')
+                }
+                return
+              }
+            }
             const absolutePath = joinWorkspacePath(rootPath, relativePath)
             const params = new URLSearchParams({ path: absolutePath, v: String(Date.now()) })
             const anchor = document.createElement('a')

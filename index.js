@@ -21,6 +21,21 @@ const MAX_PDF_PAGE_BYTES = 16 * 1024 * 1024
 const MAX_TRANSFER_BYTES = 64 * 1024 * 1024
 const MAX_OFFICE_BYTES = 50 * 1024 * 1024
 const MAX_PATH_LENGTH = 4096
+const PYTHON_FOLDER_ZIP_SCRIPT = `
+import os, sys, zipfile
+target = sys.argv[1]
+parent = os.path.dirname(os.path.abspath(target))
+with zipfile.ZipFile(sys.stdout.buffer, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as archive:
+    for current, dirs, files in os.walk(target):
+        dirs.sort()
+        files.sort()
+        for name in dirs:
+            full = os.path.join(current, name)
+            archive.write(full, os.path.relpath(full, parent))
+        for name in files:
+            full = os.path.join(current, name)
+            archive.write(full, os.path.relpath(full, parent))
+`
 
 function isAtomicTempName(name) {
   if (typeof name !== 'string') return false
@@ -2727,19 +2742,35 @@ async function handleDownload(ctx, request) {
     return failure(400, 'not-regular-file', 'Only files and folders can be downloaded.')
   }
 
-  try {
-    await execFileAsync('zip', ['-v'], { timeout: 5000 })
-  } catch {
-    return failure(501, 'zip-unavailable', 'ZIP downloads are unavailable on the Host.')
-  }
   const name = basename(targetReal)
   const parent = dirname(targetReal)
   let child
   try {
-    child = spawn('zip', ['-r', '-q', '-y', '-', name], {
-      cwd: parent,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    let spawned = false
+    for (const command of ['python3', 'python']) {
+      try {
+        await execFileAsync(command, ['-c', 'import zipfile'], { timeout: 5000 })
+      } catch {
+        continue
+      }
+      child = spawn(command, ['-c', PYTHON_FOLDER_ZIP_SCRIPT, targetReal], {
+        cwd: parent,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      spawned = true
+      break
+    }
+    if (!spawned) {
+      try {
+        await execFileAsync('zip', ['-v'], { timeout: 5000 })
+      } catch {
+        return failure(501, 'zip-unavailable', 'ZIP downloads are unavailable on the Host.')
+      }
+      child = spawn('zip', ['-r', '-q', '-y', '-', name], {
+        cwd: parent,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    }
   } catch (error) {
     return nodeFailure(error)
   }

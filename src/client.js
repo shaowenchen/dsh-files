@@ -1058,8 +1058,10 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 @media (max-width: 640px) {
   .dsh-files-dialog-layer, .dsh-files-panel[data-mobile="true"] .dsh-files-dialog-layer { align-items: flex-end; justify-content: stretch; padding: 0; }
   .dsh-files-dialog, .dsh-files-panel[data-mobile="true"] .dsh-files-dialog { width: 100%; max-height: calc(100dvh - env(safe-area-inset-top, 0px)); overflow-y: auto; border-radius: var(--dsw-radius-lg) var(--dsw-radius-lg) 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
-  .dsh-files-quickopen-layer, .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen-layer { align-items: flex-end; padding: 0; padding-top: env(safe-area-inset-top, 0px); }
-  .dsh-files-quickopen, .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen { width: 100%; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); border-radius: var(--dsw-radius-lg) var(--dsw-radius-lg) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; }
+  .dsh-files-dialog-layer-prompt, .dsh-files-panel[data-mobile="true"] .dsh-files-dialog-layer-prompt { align-items: stretch; justify-content: stretch; }
+  .dsh-files-dialog-prompt, .dsh-files-panel[data-mobile="true"] .dsh-files-dialog-prompt { width: 100%; height: 100%; max-height: 100%; border-radius: 0; padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .dsh-files-quickopen-layer, .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen-layer { align-items: stretch; padding: 0; }
+  .dsh-files-quickopen, .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen { width: 100%; height: 100%; max-height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; }
   .dsh-files-menu { max-width: calc(100vw - 16px); }
   .dsh-files-menu-item { white-space: normal; overflow-wrap: anywhere; }
 }
@@ -9181,13 +9183,20 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               : t('panel.newFilePrompt')
           dialogLayer = h('div', {
             key: 'dialog-layer',
-            className: 'dsh-files-dialog-layer',
+            className: 'dsh-files-dialog-layer dsh-files-dialog-layer-prompt',
             onMouseDown: () => setDialog(null),
-          }, h('div', {
-            className: 'dsh-files-dialog',
+          }, h('form', {
+            className: 'dsh-files-dialog dsh-files-dialog-prompt',
             role: 'dialog',
             'aria-modal': true,
+            'aria-label': title,
+            noValidate: true,
             onMouseDown: event => event.stopPropagation(),
+            onSubmit: (event) => {
+              event.preventDefault()
+              if (event.nativeEvent?.isComposing) return
+              void submitDialog()
+            },
           }, [
             h('div', { key: 'title', className: 'dsh-files-dialog-title' }, title),
             h('input', {
@@ -9195,14 +9204,17 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               className: 'dsh-files-dialog-input',
               value: dialog.value,
               autoFocus: true,
+              enterKeyHint: 'done',
+              autoCapitalize: 'off',
+              autoCorrect: 'off',
+              spellCheck: false,
               'aria-label': label,
               onChange: event => setDialog(previous => (
                 previous ? { ...previous, value: event.target.value, error: '' } : previous
               )),
               onKeyDown: (event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && (event.nativeEvent?.isComposing || event.keyCode === 229)) {
                   event.preventDefault()
-                  void submitDialog()
                 } else if (event.key === 'Escape') {
                   event.preventDefault()
                   setDialog(null)
@@ -9221,11 +9233,8 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
               }, t('cancel')),
               h('button', {
                 key: 'confirm',
-                type: 'button',
+                type: 'submit',
                 className: 'dsh-files-save',
-                onClick: () => {
-                  void submitDialog()
-                },
               }, t('confirm')),
             ]),
           ]))

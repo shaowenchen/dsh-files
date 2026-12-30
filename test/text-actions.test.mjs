@@ -140,6 +140,12 @@ test('mobile and tablet layouts cover 360-1024px without horizontal overflow', (
     '.dsh-files-panel[data-mobile="true"] .dsh-files-toolbar { flex-wrap: wrap;',
     '.dsh-files-panel[data-mobile="true"] .dsh-files-icon-btn { width: 40px; height: 40px; }',
     '.dsh-files-panel[data-mobile="true"] .dsh-files-dialog-input { height: 44px;',
+    "className: 'dsh-files-dialog-layer dsh-files-dialog-layer-prompt'",
+    "className: 'dsh-files-dialog dsh-files-dialog-prompt'",
+    "enterKeyHint: 'done'",
+    "event.nativeEvent?.isComposing",
+    '.dsh-files-dialog-layer-prompt, .dsh-files-panel[data-mobile="true"] .dsh-files-dialog-layer-prompt { align-items: stretch;',
+    '.dsh-files-quickopen, .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen { width: 100%; height: 100%;',
     '@media (max-width: 640px) {',
     'padding-bottom: env(safe-area-inset-bottom, 0px);',
   ]) {

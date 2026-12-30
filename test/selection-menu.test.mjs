@@ -44,8 +44,8 @@ test('ask opens a reusable in-panel tab and inserts the selection as a quote', (
     assert.ok(source.includes(snippet), `missing Ask integration: ${snippet}`)
   }
   assert.ok(source.includes("label: t('panel.askQuoteLabel')"))
-  assert.ok(source.includes("'panel.ask': '询问'"))
-  assert.ok(source.includes("'panel.ask': 'Ask'"))
+  assert.ok(source.includes("'panel.ask': '洞察'"))
+  assert.ok(source.includes("'panel.ask': 'Insights'"))
 })
 
 test('standalone editor selections use the same menu and route Ask to the files panel', () => {

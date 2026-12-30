@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { FileTypeIcon, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { basicSetup } from 'codemirror'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
@@ -156,6 +157,7 @@ import { go } from '@codemirror/lang-go'
         'panel.currentDirectory': '当前目录',
         preview: '预览',
         edit: '编辑',
+        wysiwyg: '所见即所得',
         save: '保存',
         saving: '正在保存…',
         saved: '已保存',
@@ -366,6 +368,7 @@ import { go } from '@codemirror/lang-go'
         'panel.currentDirectory': 'Current folder',
         preview: 'Preview',
         edit: 'Edit',
+        wysiwyg: 'WYSIWYG',
         save: 'Save',
         saving: 'Saving…',
         saved: 'Saved',
@@ -642,6 +645,9 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-pre { flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 16px 20px; white-space: pre; font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-primary); cursor: text; }
 .dsh-files-md { flex: 1; min-height: 0; width: 100%; max-width: 860px; margin: 0 auto; box-sizing: border-box; overflow: auto; padding: 20px 28px 40px; white-space: normal; font-size: 14px; line-height: 1.7; color: var(--dsw-alias-label-primary); cursor: text; }
 .dsh-files-pre:focus, .dsh-files-md:focus { outline: none; }
+.dsh-files-md-editable { caret-color: var(--dsw-alias-label-primary); }
+.dsh-files-md-editable:focus { outline: none; }
+.dsh-files-md-editable a { cursor: text; }
 .dsh-files-md > :first-child { margin-top: 0; }
 .dsh-files-md h1, .dsh-files-md h2, .dsh-files-md h3, .dsh-files-md h4, .dsh-files-md h5, .dsh-files-md h6 { margin: 1.1em 0 .5em; font-weight: 600; line-height: 1.35; }
 .dsh-files-md h1 { font-size: 1.6em; }
@@ -1251,7 +1257,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
           return h('span', { key }, alt || src)
         }
       }
-      return h('img', { key, src: url, alt: alt || '', className: 'dsh-files-img' })
+      return h('img', { key, src: url, alt: alt || '', className: 'dsh-files-img', 'data-src': src })
     }
 
     function inlineMarkdown(text, options) {
@@ -1269,17 +1275,24 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
 
       while (i < text.length) {
         const ch = text[i]
-        if (ch === '\\' && i + 1 < text.length && '\\`*_{}[]()#+-.!>~'.includes(text[i + 1])) {
+        if (ch === '\\' && i + 1 < text.length && '\\`*_{}[]()#+-.!>~|'.includes(text[i + 1])) {
           buffer += text[i + 1]
           i += 2
           continue
         }
         if (ch === '`') {
-          const end = text.indexOf('`', i + 1)
-          if (end > i + 1) {
+          let ticks = 1
+          while (text[i + ticks] === '`') ticks += 1
+          const fence = '`'.repeat(ticks)
+          const end = text.indexOf(fence, i + ticks)
+          if (end > i + ticks) {
+            let code = text.slice(i + ticks, end)
+            if (code.startsWith(' ') && code.endsWith(' ') && code.trim() !== '') {
+              code = code.slice(1, -1)
+            }
             flush()
-            out.push(h('code', { key: nextKey() }, text.slice(i + 1, end)))
-            i = end + 1
+            out.push(h('code', { key: nextKey() }, code))
+            i = end + ticks
             continue
           }
         }
@@ -1363,7 +1376,29 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       let value = line.trim()
       if (value.startsWith('|')) value = value.slice(1)
       if (value.endsWith('|')) value = value.slice(0, -1)
-      return value.split('|').map(cell => cell.trim())
+      const cells = []
+      let current = ''
+      let escaped = false
+      for (const character of value) {
+        if (escaped) {
+          current += character
+          escaped = false
+          continue
+        }
+        if (character === '\\') {
+          current += character
+          escaped = true
+          continue
+        }
+        if (character === '|') {
+          cells.push(current.trim())
+          current = ''
+          continue
+        }
+        current += character
+      }
+      cells.push(current.trim())
+      return cells
     }
 
     function isTableSeparator(line) {
@@ -1615,6 +1650,185 @@ ${body}
       } catch {
         return false
       }
+    }
+
+    function markdownEscapeText(value, tableCell = false) {
+      let text = String(value ?? '')
+      text = text.replace(/\\/g, '\\\\').replace(/([*_`\[\]])/g, '\\$1')
+      if (tableCell) text = text.replace(/\|/g, '\\|')
+      return text
+    }
+
+    function escapeMarkdownBlockStarts(value) {
+      return String(value ?? '').split('\n').map((line) => {
+        if (/^\s{0,3}#{1,6}\s/.test(line)) return line.replace(/^(\s*)(#)/, '$1\\$2')
+        if (/^\s{0,3}[-+]\s/.test(line)) return line.replace(/^(\s*)([-+])/, '$1\\$2')
+        if (/^\s{0,3}\d+[.)]\s/.test(line)) return line.replace(/^(\s*\d+)([.)])/, '$1\\$2')
+        if (/^\s{0,3}>/.test(line)) return line.replace(/^(\s*)(>)/, '$1\\$2')
+        if (/^\s{0,3}(`{3,}|~{3,})/.test(line)) return line.replace(/^(\s*)([`~])/, '$1\\$2')
+        return line
+      }).join('\n')
+    }
+
+    function isMarkdownBlockElement(node) {
+      return Boolean(node)
+        && node.nodeType === 1
+        && (/^(P|DIV|SECTION|H[1-6]|UL|OL|PRE|BLOCKQUOTE|TABLE|HR)$/.test(node.tagName)
+          || (node.classList && node.classList.contains('dsh-files-table-wrap')))
+    }
+
+    function markdownInlineFromNode(node, tableCell = false) {
+      if (node === null || node === undefined) return ''
+      if (node.nodeType === 3) return markdownEscapeText(node.nodeValue || '', tableCell)
+      if (node.nodeType !== 1) return ''
+      const tag = node.tagName.toLowerCase()
+      if (tag === 'br') return '\n'
+      const children = () => Array.from(node.childNodes)
+        .map(child => markdownInlineFromNode(child, tableCell))
+        .join('')
+      if (tag === 'strong' || tag === 'b') return `**${children()}**`
+      if (tag === 'em' || tag === 'i') return `*${children()}*`
+      if (tag === 'code') {
+        const raw = (node.textContent || '').replace(/\n/g, ' ')
+        let ticks = 1
+        for (const run of raw.match(/`+/g) || []) ticks = Math.max(ticks, run.length + 1)
+        const fence = '`'.repeat(ticks)
+        const pad = raw.startsWith('`') || raw.endsWith('`') ? ' ' : ''
+        return `${fence}${pad}${raw}${pad}${fence}`
+      }
+      if (tag === 'a') {
+        const href = node.getAttribute('href') || ''
+        const label = children()
+        return href ? `[${label}](${href})` : label
+      }
+      if (tag === 'img') {
+        const alt = markdownEscapeText(node.getAttribute('alt') || '')
+        const src = node.getAttribute('data-src') || node.getAttribute('src') || ''
+        return src ? `![${alt}](${src})` : alt
+      }
+      return children()
+    }
+
+    function markdownTableFromElement(table) {
+      const rows = Array.from(table.rows || [])
+      if (rows.length === 0) return ''
+      const headerRow = table.tHead && table.tHead.rows[0] ? table.tHead.rows[0] : rows[0]
+      const bodyRows = table.tHead
+        ? Array.from(table.tBodies).flatMap(body => Array.from(body.rows))
+        : rows.slice(1)
+      const cellText = row => Array.from(row.children)
+        .filter(cell => cell.tagName === 'TD' || cell.tagName === 'TH')
+        .map(cell => markdownInlineFromNode(cell, true).replace(/\n+/g, ' ').trim())
+      const headers = cellText(headerRow)
+      if (headers.length === 0) return ''
+      const lines = [
+        `| ${headers.join(' | ')} |`,
+        `| ${headers.map(() => '---').join(' | ')} |`,
+      ]
+      for (const row of bodyRows) {
+        const cells = cellText(row)
+        while (cells.length < headers.length) cells.push('')
+        lines.push(`| ${cells.slice(0, headers.length).join(' | ')} |`)
+      }
+      return lines.join('\n')
+    }
+
+    function markdownListFromElement(list, depth = 0) {
+      const ordered = list.tagName === 'OL'
+      const lines = []
+      let index = 0
+      for (const item of Array.from(list.children)) {
+        if (item.tagName !== 'LI') continue
+        index += 1
+        const nested = []
+        const parts = []
+        for (const child of Array.from(item.childNodes)) {
+          if (child.nodeType === 1 && (child.tagName === 'UL' || child.tagName === 'OL')) nested.push(child)
+          else parts.push(markdownInlineFromNode(child))
+        }
+        const content = parts.join('').replace(/\n+/g, ' ').trim()
+        lines.push(`${'  '.repeat(depth)}${ordered ? `${index}. ` : '- '}${content}`)
+        for (const sub of nested) lines.push(markdownListFromElement(sub, depth + 1))
+      }
+      return lines.join('\n')
+    }
+
+    function markdownBlockFromElement(element) {
+      const tag = element.tagName
+      if (/^H[1-6]$/.test(tag)) {
+        return `${'#'.repeat(Number(tag.slice(1)))} ${markdownInlineFromNode(element).trim()}`
+      }
+      if (tag === 'P') return escapeMarkdownBlockStarts(markdownInlineFromNode(element).trim())
+      if (tag === 'PRE') {
+        const codeElement = element.querySelector('code')
+        const languageElement = element.querySelector('.dsh-files-codelang')
+        const language = languageElement ? (languageElement.textContent || '').trim() : ''
+        const rawCode = codeElement ? (codeElement.textContent || '') : (element.textContent || '')
+        const code = rawCode.replace(/\n$/, '')
+        let fenceLength = 3
+        for (const run of code.match(/`+/g) || []) fenceLength = Math.max(fenceLength, run.length + 1)
+        const fence = '`'.repeat(fenceLength)
+        return `${fence}${language}\n${code}\n${fence}`
+      }
+      if (tag === 'BLOCKQUOTE') {
+        const inner = Array.from(element.childNodes).map((child) => {
+          if (child.nodeType === 3) return markdownEscapeText(child.nodeValue || '')
+          if (isMarkdownBlockElement(child)) return markdownBlockFromElement(child)
+          return markdownInlineFromNode(child)
+        }).filter(part => part.trim() !== '').join('\n\n')
+        return inner.split('\n').map(line => (line === '' ? '>' : `> ${line}`)).join('\n')
+      }
+      if (tag === 'UL' || tag === 'OL') return markdownListFromElement(element)
+      if (tag === 'HR') return '---'
+      if (tag === 'TABLE') return markdownTableFromElement(element)
+      if (element.classList && element.classList.contains('dsh-files-table-wrap')) {
+        const table = element.querySelector('table')
+        return table ? markdownTableFromElement(table) : markdownInlineFromNode(element).trim()
+      }
+      if (tag === 'DIV' || tag === 'SECTION') {
+        const blockChildren = Array.from(element.children).filter(isMarkdownBlockElement)
+        if (blockChildren.length > 0) {
+          const leading = Array.from(element.childNodes)
+            .filter(child => child.nodeType === 3 && (child.nodeValue || '').trim() !== '')
+            .map(child => markdownEscapeText(child.nodeValue || ''))
+            .join('')
+            .trim()
+          const blocks = blockChildren.map(markdownBlockFromElement).filter(block => block !== '')
+          if (leading !== '') blocks.unshift(escapeMarkdownBlockStarts(leading))
+          return blocks.join('\n\n')
+        }
+        const inline = markdownInlineFromNode(element).trim()
+        return inline === '' ? '' : escapeMarkdownBlockStarts(inline)
+      }
+      return markdownInlineFromNode(element).trim()
+    }
+
+    function markdownFromWysiwyg(root) {
+      if (!root) return ''
+      const blocks = []
+      let inline = ''
+      const flush = () => {
+        const value = inline.trim()
+        if (value !== '') blocks.push(escapeMarkdownBlockStarts(value))
+        inline = ''
+      }
+      for (const node of Array.from(root.childNodes)) {
+        if (node.nodeType === 8) continue
+        if (node.nodeType === 3) {
+          inline += markdownEscapeText(node.nodeValue || '')
+          continue
+        }
+        if (node.nodeType !== 1) continue
+        if (isMarkdownBlockElement(node)) {
+          flush()
+          const block = markdownBlockFromElement(node)
+          if (block !== '') blocks.push(block)
+        } else {
+          inline += markdownInlineFromNode(node)
+        }
+      }
+      flush()
+      return blocks.length === 0 ? '' : `${blocks.join('\n\n')}\n`
     }
 
     function markdownHeadingLabel(value) {
@@ -3726,6 +3940,7 @@ ${body}
         const pendingFindRef = useRef(null)
         const mobileToolsRef = useRef(null)
         const markdownPreviewRef = useRef(null)
+        const wysiwygSyncedRef = useRef('')
         const draftTimerRef = useRef(null)
         const onDirtyChangeRef = useRef(onDirtyChange)
         onDirtyChangeRef.current = onDirtyChange
@@ -3752,6 +3967,7 @@ ${body}
           const stored = loadStoredFileMode(workspaceId, sessionId, path)
           return stored !== '' ? stored : (isMarkdown ? 'preview' : 'edit')
         })
+        const [wysiwygHtml, setWysiwygHtml] = useState('')
         const [saving, setSaving] = useState(false)
         const [saveError, setSaveError] = useState('')
         const [stale, setStale] = useState(null)
@@ -3828,7 +4044,7 @@ ${body}
         }, [path, mode])
         useEffect(() => {
           const element = previewScrollElement
-          if (!element || mode !== 'preview' || status !== 'ready' || scrollKey === '') return undefined
+          if (!element || (mode !== 'preview' && mode !== 'wysiwyg') || status !== 'ready' || scrollKey === '') return undefined
           const stored = scrollStateRef.current
           if (stored && stored.preview > 0) element.scrollTop = stored.preview
           const onScroll = (event) => {
@@ -3866,7 +4082,7 @@ ${body}
           if (typeof onOutlineChangeRef.current === 'function') onOutlineChangeRef.current(outline)
         }, [outline])
         useEffect(() => {
-          if (!headingTarget || headingTarget.path !== path || mode !== 'preview' || !isMarkdown) return
+          if (!headingTarget || headingTarget.path !== path || (mode !== 'preview' && mode !== 'wysiwyg') || !isMarkdown) return
           const container = previewScrollElement
           if (!container) return
           const target = container.querySelector(`[data-md-heading-line="${headingTarget.line}"]`)
@@ -4268,6 +4484,29 @@ ${body}
           setUserEdited(true)
         }, [])
 
+        const handleWysiwygInput = useCallback(() => {
+          const element = markdownPreviewRef.current
+          if (!element) return
+          const next = markdownFromWysiwyg(element)
+          wysiwygSyncedRef.current = next
+          changeText(next)
+        }, [changeText])
+
+        useEffect(() => {
+          if (!isMarkdown || mode !== 'wysiwyg') {
+            wysiwygSyncedRef.current = ''
+            return
+          }
+          if (wysiwygSyncedRef.current === text) return
+          try {
+            const html = renderToStaticMarkup(h(React.Fragment, null, renderMarkdown(text, { documentPath: absolutePath })))
+            wysiwygSyncedRef.current = text
+            setWysiwygHtml(html)
+          } catch {
+            setWysiwygHtml('')
+          }
+        }, [isMarkdown, mode, text, absolutePath])
+
         useEffect(() => {
           if (
             !dirty
@@ -4421,7 +4660,7 @@ ${body}
             title: t('panel.openInBrowser'),
             'aria-label': t('panel.openInBrowser'),
             onClick: (event) => {
-              if (!isMarkdown || mode !== 'preview' || markdownPreviewRef.current === null) return
+              if (!isMarkdown || (mode !== 'preview' && mode !== 'wysiwyg') || markdownPreviewRef.current === null) return
               event.preventDefault()
               if (!openHtmlInBrowser(standaloneMarkdownHtml(markdownPreviewRef.current, path))) {
                 window.open(browserFileUrl, '_blank', 'noopener,noreferrer')
@@ -4486,6 +4725,19 @@ ${body}
                 editorFocusRef.current?.focus?.()
               },
             }, t('edit')),
+            isMarkdown
+              ? h('button', {
+                key: 'wysiwyg',
+                type: 'button',
+                className: 'dsh-files-tab',
+                'aria-pressed': mode === 'wysiwyg',
+                onClick: () => {
+                  setMobileToolsOpen(false)
+                  setMode('wysiwyg')
+                  editorFocusRef.current?.blur?.()
+                },
+              }, t('wysiwyg'))
+              : null,
           ]),
           h(TooltipButton, {
             key: 'find',
@@ -4716,17 +4968,36 @@ ${body}
           }))
           const previewPane = mode === 'edit'
             ? null
-            : markdown !== null
+            : (isMarkdown && mode === 'wysiwyg') || markdown !== null
               ? h('div', { key: 'md-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
-                h('div', {
-                  className: 'dsh-files-md',
-                  'data-file-path': path,
-                  tabIndex: -1,
-                  ref: (element) => {
-                    markdownPreviewRef.current = element
-                    bindScroll(element)
-                  },
-                }, markdown))
+                mode === 'wysiwyg'
+                  ? h('div', {
+                    key: 'wysiwyg',
+                    className: 'dsh-files-md dsh-files-md-editable',
+                    'data-file-path': path,
+                    contentEditable: writable,
+                    suppressContentEditableWarning: true,
+                    spellCheck: false,
+                    role: 'textbox',
+                    'aria-multiline': 'true',
+                    tabIndex: 0,
+                    dangerouslySetInnerHTML: { __html: wysiwygHtml },
+                    onInput: handleWysiwygInput,
+                    ref: (element) => {
+                      markdownPreviewRef.current = element
+                      bindScroll(element)
+                    },
+                  })
+                  : h('div', {
+                    key: 'preview',
+                    className: 'dsh-files-md',
+                    'data-file-path': path,
+                    tabIndex: -1,
+                    ref: (element) => {
+                      markdownPreviewRef.current = element
+                      bindScroll(element)
+                    },
+                  }, markdown))
               : h('div', { key: 'pre-pane', className: 'dsh-files-pane dsh-files-preview-pane' },
                 h('pre', {
                   className: 'dsh-files-pre',
@@ -5877,7 +6148,7 @@ ${body}
         const key = fileModeStorageKey(workspaceId, sessionId, path)
         if (key === '') return ''
         const value = window.localStorage.getItem(key)
-        return value === 'preview' || value === 'edit' ? value : ''
+        return value === 'preview' || value === 'edit' || value === 'wysiwyg' ? value : ''
       } catch {
         return ''
       }
@@ -5887,7 +6158,7 @@ ${body}
       try {
         if (typeof window === 'undefined') return
         const key = fileModeStorageKey(workspaceId, sessionId, path)
-        if (key === '' || (mode !== 'preview' && mode !== 'edit')) return
+        if (key === '' || (mode !== 'preview' && mode !== 'edit' && mode !== 'wysiwyg')) return
         window.localStorage.setItem(key, mode)
       } catch {
         // Storage may be unavailable; the mode still applies for this mount.

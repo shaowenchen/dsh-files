@@ -13,7 +13,7 @@ test('Markdown preview opens rendered HTML in a browser tab', () => {
     'const body = preview && typeof preview.innerHTML === \'string\' ? preview.innerHTML : \'\'',
     "'data-file-path': path,",
     'markdownPreviewRef.current = element',
-    'if (!isMarkdown || mode !== \'preview\' || markdownPreviewRef.current === null) return',
+    'if (!isMarkdown || (mode !== \'preview\' && mode !== \'wysiwyg\') || markdownPreviewRef.current === null) return',
     'if (!openHtmlInBrowser(standaloneMarkdownHtml(markdownPreviewRef.current, path))) {',
     'if (!openHtmlInBrowser(standaloneMarkdownHtml(preview, relativePath))) {',
   ]) {

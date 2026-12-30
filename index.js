@@ -22,6 +22,12 @@ const MAX_TRANSFER_BYTES = 64 * 1024 * 1024
 const MAX_OFFICE_BYTES = 50 * 1024 * 1024
 const MAX_PATH_LENGTH = 4096
 
+function isAtomicTempName(name) {
+  if (typeof name !== 'string') return false
+  return /^\..+\.[0-9a-f]{16}\.tmp$/i.test(name)
+    || /^\..+\.\d+\.[0-9a-f-]{36}\.tmpdir$/i.test(name)
+}
+
 export const inject = ['connection', 'fs', 'workspaceFiles', 'sandboxPolicy', 'workspaceRegistry', 'sessionController', 'officeKit']
 
 export const Config = Schema.object({
@@ -845,6 +851,7 @@ async function handleList(ctx, request) {
   } catch (error) {
     return fsFailure(error)
   }
+  entries = entries.filter(entry => !isAtomicTempName(entry.name))
   const detailedEntries = []
   for (let index = 0; index < entries.length; index += 64) {
     const batch = entries.slice(index, index + 64)
@@ -1552,12 +1559,12 @@ async function handleFiles(ctx, request) {
         signal: request.signal,
       },
     )
-    const lines = stdout.split('\n').filter(Boolean)
+    const lines = stdout.split('\n').filter(Boolean).filter(line => !isAtomicTempName(basename(line)))
     const files = lines.slice(0, 50000)
     return json(200, { files, truncated: lines.length > 50000 })
   } catch (error) {
     if (error?.code === 1 && error.stdout) {
-      const lines = String(error.stdout).split('\n').filter(Boolean)
+      const lines = String(error.stdout).split('\n').filter(Boolean).filter(line => !isAtomicTempName(basename(line)))
       const files = lines.slice(0, 50000)
       return json(200, { files, truncated: lines.length > 50000 })
     }

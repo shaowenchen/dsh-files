@@ -4642,6 +4642,12 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
       return index === -1 ? relativePath : relativePath.slice(index + 1)
     }
 
+    function isAtomicTempName(name) {
+      if (typeof name !== 'string') return false
+      return /^\..+\.[0-9a-f]{16}\.tmp$/i.test(name)
+        || /^\..+\.\d+\.[0-9a-f-]{36}\.tmpdir$/i.test(name)
+    }
+
     function selectSessionDirectory(state, sessionId) {
       if (!state || !sessionId) return ''
       const projected = state.projectionsBySession?.[sessionId]?.values
@@ -8060,6 +8066,7 @@ body[data-ds-dark-theme] .dsh-files-root { --dsh-files-syntax-keyword: #c678dd; 
             ]))
           }
           let entries = visibleEntries(node)
+          entries = entries.filter(entry => !isAtomicTempName(entry.name))
           if (dir === '' && !showRecycleBin) {
             entries = entries.filter(entry => entry.name !== '.recycle')
           }

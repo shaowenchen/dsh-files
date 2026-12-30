@@ -23,6 +23,7 @@ test('editor drag selection follows the pointer in both directions with auto-scr
     'if (!ended && lastHead !== initialHead && upEvent) {',
     '.dsh-files-cm .cm-activeLine { background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 55%, transparent); }',
     '.dsh-files-cm .cm-scroller:has(.cm-selectionBackground, .cm-selectionHandle) .cm-activeLine { background: transparent; }',
+    '.dsh-files-cm .cm-selectionMatch, .dsh-files-cm .cm-selectionMatch-main { background-color: transparent !important; }',
   ]) {
     assert.ok(source.includes(snippet), `missing directional editor selection logic: ${snippet}`)
   }

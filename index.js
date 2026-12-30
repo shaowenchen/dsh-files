@@ -1,9 +1,10 @@
 /** Host half of the dsh-files bundle: bounded file reads and version-guarded writes for the editor view. */
 
-import { cp, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename as nodeRename, rm, stat as nodeStat, writeFile } from 'node:fs/promises'
+import { cp, link as nodeLink, lstat, mkdir, mkdtemp, open as nodeOpen, readdir, readFile, realpath, rename as nodeRename, rm, stat as nodeStat, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { promisify } from 'node:util'
 import { watch as fsWatch, createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
@@ -458,6 +459,194 @@ async function handleRead(ctx, request) {
   })
 }
 
+const atomicWriteLocks = new Map()
+
+async function withAtomicWriteLock(path, operation) {
+  const prior = atomicWriteLocks.get(path) ?? Promise.resolve()
+  const run = prior.then(operation)
+  const tail = run.then(() => undefined, () => undefined)
+  atomicWriteLocks.set(path, tail)
+  try {
+    return await run
+  } finally {
+    if (atomicWriteLocks.get(path) === tail) atomicWriteLocks.delete(path)
+  }
+}
+
+function localWritePath(fs, target) {
+  if (!fs || typeof fs.processPath !== 'function') return null
+  try {
+    const path = fs.processPath(target)
+    return typeof path === 'string' && path !== '' && isAbsolute(path) ? path : null
+  } catch {
+    return null
+  }
+}
+
+function versionOfLocalStat(info) {
+  return `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`
+}
+
+async function statOptional(path) {
+  try {
+    return await nodeStat(path, { bigint: true })
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null
+    throw error
+  }
+}
+
+function trimTempBaseName(name) {
+  const bytes = Buffer.from(name, 'utf8')
+  const maxBytes = 255 - 22
+  if (bytes.byteLength <= maxBytes) return name
+  let end = maxBytes
+  while (end > 0 && (bytes[end] & 0xC0) === 0x80) end -= 1
+  return bytes.subarray(0, end).toString('utf8')
+}
+
+async function createAtomicTempFile(targetPath, mode) {
+  const directory = dirname(targetPath)
+  const name = trimTempBaseName(basename(targetPath) || 'file')
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const suffix = randomBytes(8).toString('hex')
+    const tempPath = join(directory, `.${name}.${suffix}.tmp`)
+    try {
+      const handle = await nodeOpen(tempPath, 'wx', mode)
+      return { tempPath, handle }
+    } catch (error) {
+      if (error?.code === 'EEXIST') continue
+      throw error
+    }
+  }
+  throw Object.assign(new Error('Unable to allocate a temporary file.'), { code: 'EEXIST' })
+}
+
+async function renameWithRetry(tempPath, targetPath) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await nodeRename(tempPath, targetPath)
+      return
+    } catch (error) {
+      if (
+        process.platform !== 'win32'
+        || attempt >= 20
+        || !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)
+      ) throw error
+      await new Promise(resolve => setTimeout(resolve, 5 * (attempt + 1)))
+    }
+  }
+}
+
+async function syncLocalDirectory(directory) {
+  if (process.platform === 'win32') return
+  let handle
+  try {
+    handle = await nodeOpen(directory, 'r')
+    await handle.sync()
+  } catch {
+    // Directory sync is best effort; the file itself is already durable.
+  } finally {
+    if (handle) {
+      try {
+        await handle.close()
+      } catch {
+        // The directory handle is closed on the next OS pass if close fails.
+      }
+    }
+  }
+}
+
+async function writeLocalAtomic(fs, target, bytes, options, signal) {
+  const localPath = localWritePath(fs, target)
+  if (localPath === null) return null
+  const createIfAbsent = options?.createIfAbsent === true
+  const expectedVersion = options?.expectedVersion ?? null
+  return withAtomicWriteLock(localPath, async () => {
+    signal?.throwIfAborted?.()
+    const existing = await statOptional(localPath)
+    if (existing !== null && !existing.isFile()) {
+      return failure(400, 'not-regular-file', 'Only regular files can be edited.')
+    }
+    if (createIfAbsent) {
+      if (existing !== null) {
+        return failure(409, 'already-exists', 'A file or folder with that name already exists.')
+      }
+    } else {
+      if (existing === null) return failure(409, 'stale', 'The file changed on disk.')
+      const currentVersion = versionOfLocalStat(existing)
+      if (currentVersion !== expectedVersion) {
+        return failure(409, 'stale', 'The file changed on disk.', { version: currentVersion })
+      }
+    }
+    const mode = existing === null ? 0o600 : Number(existing.mode & 0o777n)
+    const { tempPath, handle } = await createAtomicTempFile(localPath, mode)
+    let handleOpen = true
+    try {
+      await handle.writeFile(bytes, signal ? { signal } : undefined)
+      await handle.sync()
+      if (existing !== null) {
+        try {
+          await handle.chown(Number(existing.uid), Number(existing.gid))
+        } catch {
+          // Preserve ownership when permitted; the write still succeeds otherwise.
+        }
+        await handle.chmod(mode)
+      }
+      await handle.close()
+      handleOpen = false
+      signal?.throwIfAborted?.()
+      if (createIfAbsent) {
+        try {
+          await nodeLink(tempPath, localPath)
+          await rm(tempPath, { force: true })
+        } catch (error) {
+          if (error?.code === 'EEXIST') {
+            return failure(409, 'already-exists', 'A file or folder with that name already exists.')
+          }
+          if (!['EPERM', 'EACCES', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EXDEV'].includes(error?.code)) throw error
+          if (await statOptional(localPath) !== null) {
+            return failure(409, 'already-exists', 'A file or folder with that name already exists.')
+          }
+          await renameWithRetry(tempPath, localPath)
+        }
+      } else {
+        const latest = await statOptional(localPath)
+        if (latest === null) return failure(409, 'stale', 'The file changed on disk.')
+        const latestVersion = versionOfLocalStat(latest)
+        if (latestVersion !== expectedVersion) {
+          return failure(409, 'stale', 'The file changed on disk.', { version: latestVersion })
+        }
+        await renameWithRetry(tempPath, localPath)
+      }
+      await syncLocalDirectory(dirname(localPath))
+      const after = await statTarget(fs, target, signal)
+      if (after.error !== undefined) throw after.error
+      if (after.info === undefined) {
+        return failure(500, 'internal', 'The file was written but could not be verified.')
+      }
+      return {
+        version: after.info.version,
+        operation: existing === null ? 'create' : 'replace',
+        absolutePath: localPath,
+      }
+    } finally {
+      if (handleOpen) {
+        try {
+          await handle.close()
+        } catch {
+          // Closing the temporary handle is best effort after a failed write.
+        }
+      }
+      try {
+        await rm(tempPath, { force: true })
+      } catch {
+        // The temporary file is cleaned up on the next OS pass if removal fails.
+      }
+    }
+  })
+}
+
 async function handleWrite(ctx, request) {
   const body = await readBody(request)
   if (body === null) return failure(400, 'bad-request', 'The request body must be a JSON object.')
@@ -516,6 +705,19 @@ async function handleWrite(ctx, request) {
       return nodeFailure(error)
     }
     try {
+      const local = await writeLocalAtomic(fs, target, writtenBytes, { createIfAbsent: true }, request.signal)
+      if (local !== null) {
+        if (local instanceof Response) return local
+        return json(200, {
+          version: local.version,
+          operation: local.operation,
+          absolutePath: local.absolutePath,
+        })
+      }
+    } catch (error) {
+      return nodeFailure(error)
+    }
+    try {
       const outcome = await fs.writeBytes(
         target,
         writtenBytes,
@@ -550,6 +752,19 @@ async function handleWrite(ctx, request) {
     return failure(409, 'stale', 'The file changed on disk.', { version: info.version })
   }
 
+  try {
+    const local = await writeLocalAtomic(fs, target, writtenBytes, { expectedVersion: info.version }, request.signal)
+    if (local !== null) {
+      if (local instanceof Response) return local
+      return json(200, {
+        version: local.version,
+        operation: local.operation,
+        absolutePath: local.absolutePath,
+      })
+    }
+  } catch (error) {
+    return nodeFailure(error)
+  }
   try {
     const outcome = await fs.writeBytes(
       target,
@@ -1024,6 +1239,15 @@ async function handleCreate(ctx, request) {
     const targetPath = await nodeNewPath(root, filePath)
     if (!isNodeInside(root, targetPath)) throw workspacePathError()
     await mkdir(dirname(targetPath), { recursive: true })
+  } catch (error) {
+    return nodeFailure(error)
+  }
+  try {
+    const local = await writeLocalAtomic(fs, target, new TextEncoder().encode(content), { createIfAbsent: true }, request.signal)
+    if (local !== null) {
+      if (local instanceof Response) return local
+      return json(200, { path: filePath, version: local.version, operation: local.operation })
+    }
   } catch (error) {
     return nodeFailure(error)
   }

@@ -590,10 +590,15 @@ import { go } from '@codemirror/lang-go'
 .dsh-files-chat-full { flex: 1; width: 100%; height: 100%; max-height: none; padding: 0; gap: 0; border-top: 0; background: var(--dsw-alias-bg-base); }
 .dsh-files-chat-status-row { display: flex; align-items: center; gap: 8px; flex: none; height: 30px; margin-top: auto; padding: 0 10px; border-bottom: .5px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); box-sizing: border-box; }
 .dsh-files-chat-status-left { display: inline-flex; align-items: center; gap: 6px; flex: none; min-width: 0; }
-.dsh-files-chat-status-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-label-tertiary); }
-.dsh-files-chat-status-dot[data-running="true"] { background: var(--dsw-alias-brand-primary); animation: dsh-files-chat-pulse 1.6s ease-in-out infinite; }
-.dsh-files-chat-status-dot[data-loading="true"] { background: var(--dsw-alias-state-warn-primary); }
-.dsh-files-chat-status-dot[data-error="true"] { background: var(--dsw-alias-state-error-primary); }
+.dsh-files-chat-status-whale { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 14px; height: 14px; color: var(--dsw-alias-label-tertiary); }
+.dsh-files-chat-status-whale svg { display: block; }
+.dsh-files-chat-status-whale[data-running="true"] { color: var(--dsw-alias-label-deep-diving, var(--dsw-alias-brand-primary)); }
+.dsh-files-chat-status-whale[data-loading="true"] { color: var(--dsw-alias-state-warn-primary); }
+.dsh-files-chat-status-whale[data-error="true"] { color: var(--dsw-alias-state-error-primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .dsh-files-chat-status-whale[data-running="true"] { animation: dsh-files-whale-bob 1.6s ease-in-out infinite; }
+}
+@keyframes dsh-files-whale-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
 .dsh-files-chat-status-label { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; white-space: nowrap; }
 .dsh-files-chat-ticker { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: none; scroll-behavior: smooth; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 16px; }
 .dsh-files-chat-ticker::-webkit-scrollbar { display: none; }
@@ -1791,6 +1796,20 @@ ${body}
           strokeLinecap: 'round',
         }),
       ])
+    }
+
+    function IconWhaleTail({ size = 14 }) {
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742',
+        stroke: 'currentColor',
+        strokeWidth: 1,
+      }))
     }
 
     function IconAsk({ size = 15 }) {
@@ -5420,12 +5439,12 @@ ${body}
         h('div', { key: 'status-row', className: 'dsh-files-chat-status-row' }, [
           h('span', { key: 'status', className: 'dsh-files-chat-status-left', title: statusText }, [
             h('span', {
-              key: 'dot',
-              className: 'dsh-files-chat-status-dot',
+              key: 'whale',
+              className: 'dsh-files-chat-status-whale',
               'data-running': running ? 'true' : undefined,
               'data-loading': loadingConversation ? 'true' : undefined,
               'data-error': retainError !== '' ? 'true' : undefined,
-            }),
+            }, h(IconWhaleTail, { key: 'icon', size: 14 })),
             h('span', { key: 'label', className: 'dsh-files-chat-status-label' }, statusText),
           ]),
           h('div', {

@@ -146,6 +146,9 @@ test('mobile and tablet layouts cover 360-1024px without horizontal overflow', (
     "event.nativeEvent?.isComposing",
     '.dsh-files-dialog-layer-prompt, .dsh-files-panel[data-mobile="true"] .dsh-files-dialog-layer-prompt { align-items: stretch;',
     '.dsh-files-quickopen, .dsh-files-panel[data-mobile="true"] .dsh-files-quickopen { width: 100%; height: 100%;',
+    '.dsh-files-chat-compact .dsh-files-chat-status-row,',
+    'width: min(calc(100% - 32px), 880px); height: auto; min-height: 30px; margin: 0 auto; padding: 4px 2px 2px;',
+    '.dsh-files-chat-compact[data-running="true"] .dsh-files-chat-ticker,',
     '@media (max-width: 640px) {',
     'padding-bottom: env(safe-area-inset-bottom, 0px);',
   ]) {

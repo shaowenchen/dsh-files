@@ -22,3 +22,10 @@ test('Chat sessions use Insights-style titles with the active directory', () => 
   assert.equal((source.match(/sessionTitle: chatSessionTitle/g) || []).length, 2)
   assert.ok(source.includes('          chatSessionTitle,\n          chatSessionId,'))
 })
+
+test('Chat tab label uses Insights', () => {
+  assert.ok(source.includes("'panel.chatTitle': '洞察'"))
+  assert.ok(source.includes("'panel.chatTitle': 'Insights'"))
+  assert.ok(source.includes("'panel.closeChatTab': '关闭洞察标签页'"))
+  assert.ok(source.includes("'panel.closeChatTab': 'Close Insights tab'"))
+})

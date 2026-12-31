@@ -156,6 +156,11 @@ Error generating stack: `+a.message+`
 .dsh-files-chat-fab { position: absolute; right: 16px; bottom: 16px; z-index: 20; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: .5px solid var(--dsw-alias-border-l2); border-radius: 50%; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: var(--dsw-elevation-panel); cursor: pointer; }
 .dsh-files-chat-fab:hover { background: var(--dsh-files-action-hover); }
 .dsh-files-chat-fab-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
+/* Keep chat controls clear of the fixed bottom-right Tasks live FAB. */
+body:has(.dskt-live-fab, .dskt-live) .dsh-files-chat-composer-area { padding-bottom: 60px; }
+body:has(.dskt-live-fab, .dskt-live) .dsh-files-chat-full [data-composer-seat] { padding-bottom: 60px; }
+body:has(.dskt-live-fab, .dskt-live) .dsh-files-chat-fab { bottom: 72px; }
+body:has(.dskt-live-fab, .dskt-live) .dsh-files-panel[data-mobile="true"] .dsh-files-chat-fab { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 .dsh-files-chat-native { display: flex; flex: 1; width: 100%; min-width: 0; min-height: 0; }
 .dsh-files-chat-native > * { flex: 1; min-width: 0; min-height: 0; }
 .dsh-files-chat-placeholder { padding: 4px 2px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }

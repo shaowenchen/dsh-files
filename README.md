@@ -53,14 +53,24 @@ dsh plugin --profile web add github:shaowenchen/dsh-files#<commit>
 
 ### Switching from a local checkout
 
-If the profile already records a local `file:` install, remove the local
-dependency and add the GitHub source:
+Local `link:` and `file:` installs are deprecated and must not be used for this
+plugin. The profile must install `dsh-files` from GitHub. If the profile still
+records a local dependency, replace it once:
 
 ```sh
 dsh plugin --profile web remove dsh-files
 dsh plugin --profile web add github:shaowenchen/dsh-files
 ```
 
+Changing the local checkout alone does not update the profile. Commit and push
+the changes to GitHub first, then update the profile from the GitHub source:
+
+```sh
+git push origin master
+dsh plugin --profile web update dsh-files
+```
+
+You can also re-run `dsh plugin --profile web add github:shaowenchen/dsh-files`.
 Run these commands when no sessions are running, then restart `dsh web`.
 
 ### Upgrade
@@ -348,6 +358,10 @@ npm run build
 
 `client.js` at the repository root is the built artifact; `src/client.js` is the
 source.
+
+Local `link:` and `file:` installs are deprecated. After changing and testing
+this checkout, push the commit to GitHub and update the profile from the GitHub
+source with `dsh plugin --profile web update dsh-files`.
 
 There is no automated test script in this repository yet. After building, basic
 syntax checks are available:

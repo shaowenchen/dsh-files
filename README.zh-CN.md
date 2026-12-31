@@ -52,13 +52,22 @@ dsh plugin --profile web add github:shaowenchen/dsh-files#<commit>
 
 ### 从本地检出切换
 
-如果 profile 里已经记录了本地 `file:` 安装，先移除本地依赖，再添加 GitHub 源：
+本插件已废弃 `link:` / `file:` 本地安装方式，profile 必须从 GitHub 安装
+`dsh-files`。如果 profile 里仍记录本地依赖，先执行一次替换：
 
 ```sh
 dsh plugin --profile web remove dsh-files
 dsh plugin --profile web add github:shaowenchen/dsh-files
 ```
 
+只修改本地仓库不会更新 profile：必须先把改动提交并推送到 GitHub，再从 GitHub 源更新：
+
+```sh
+git push origin master
+dsh plugin --profile web update dsh-files
+```
+
+也可以重新执行 `dsh plugin --profile web add github:shaowenchen/dsh-files`。
 请在没有任何运行中的 Session 时执行这些命令，然后重启 `dsh web`。
 
 ### 升级
@@ -272,6 +281,9 @@ npm run build
 ```
 
 仓库根目录的 `client.js` 是构建产物；`src/client.js` 是源码。
+
+本插件已废弃 `link:` / `file:` 本地安装方式。修改并测试本地仓库后，请先提交并推送到
+GitHub，再通过 GitHub 源执行 `dsh plugin --profile web update dsh-files` 更新 profile。
 
 仓库目前没有自动化测试脚本。构建后可以执行基础语法检查：
 

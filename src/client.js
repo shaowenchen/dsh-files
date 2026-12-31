@@ -7833,6 +7833,7 @@ ${body}
         const openMenu = useCallback((event, targetPath, kind) => {
           event.preventDefault()
           event.stopPropagation()
+          let selectedTargets = []
           if (targetPath !== '') {
             const selection = treeSelectionRef.current
             if (!selection.has(targetPath)) {
@@ -7840,8 +7841,16 @@ ${body}
               treeSelectionRef.current = single
               setTreeSelection(single)
               treeAnchorRef.current = targetPath
+              selectedTargets = [targetPath]
             } else if (treeAnchorRef.current === null) {
               treeAnchorRef.current = targetPath
+              selectedTargets = selection.size > 1
+                ? selectionRoots(Array.from(selection))
+                : [targetPath]
+            } else {
+              selectedTargets = selection.size > 1
+                ? selectionRoots(Array.from(selection))
+                : [targetPath]
             }
           }
           const width = 220
@@ -7853,6 +7862,7 @@ ${body}
             y: Math.min(event.clientY, Math.max(8, viewHeight - height - 8)),
             path: targetPath,
             kind,
+            targets: selectedTargets,
           })
         }, [])
 
@@ -7939,12 +7949,14 @@ ${body}
           }
         }
 
-        const performDelete = async (targetPath) => {
+        const performDelete = async (targetPath, selectedTargets = null) => {
           if (workspaceId === '') return
           const selection = treeSelectionRef.current
-          const targets = targetPath !== '' && selection.has(targetPath) && selection.size > 1
-            ? selectionRoots(Array.from(selection))
-            : [targetPath]
+          const targets = Array.isArray(selectedTargets) && selectedTargets.length > 0
+            ? selectedTargets
+            : targetPath !== '' && selection.has(targetPath) && selection.size > 1
+              ? selectionRoots(Array.from(selection))
+              : [targetPath]
           if (targets.length === 0) return
           const prompt = targets.length > 1
             ? t('panel.deleteConfirmMany').replace('{count}', String(targets.length))
@@ -8202,6 +8214,7 @@ ${body}
         }, [canDropInto, uploadDroppedFiles])
 
         const handleTreeRowClick = useCallback((event, path, kind) => {
+          if (typeof event.button === 'number' && event.button !== 0) return
           if (event.ctrlKey || event.metaKey) {
             event.preventDefault()
             event.stopPropagation()
@@ -9548,7 +9561,7 @@ ${body}
             })
             separator('sep-delete')
             addItem('delete', t('panel.delete'), () => {
-              void performDelete(menu.path)
+              void performDelete(menu.path, menu.targets)
             }, true)
           } else {
             addItem('new-file', t('panel.newFile'), () => openNewFileDialog(menu.path))
@@ -9590,7 +9603,7 @@ ${body}
               addItem('cut', t('panel.cut'), () => setClipboard('cut', menu.path))
               separator('sep-delete')
               addItem('delete', t('panel.delete'), () => {
-                void performDelete(menu.path)
+                void performDelete(menu.path, menu.targets)
               }, true)
             }
             separator('sep-copy-path')

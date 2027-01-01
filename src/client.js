@@ -5204,6 +5204,36 @@ ${body}
       ])
     }
 
+    const GUIDE_ENTRY_STYLES = `
+.dsh-files-guide-entry { box-sizing: border-box; width: 380px; max-width: 100%; min-height: 56px; color: var(--dsw-alias-label-primary); font: inherit; text-align: left; background: var(--dsw-alias-bg-layer-1); border: .5px solid var(--dsw-alias-border-l3); border-radius: var(--dsl-guide-entry-radius, 10px); cursor: pointer; align-items: center; gap: 14px; padding: 14px 20px; display: flex; }
+@media (hover:hover) { .dsh-files-guide-entry:hover { background: var(--dsw-alias-interactive-bg-hover); } }
+.dsh-files-guide-entry:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
+.dsh-files-guide-entry-icon { width: 26px; height: 26px; color: var(--dsw-alias-label-secondary); flex: none; justify-content: center; align-items: center; display: flex; }
+.dsh-files-guide-entry-text { flex: 1; min-width: 0; font-size: 13px; line-height: 20px; }
+`
+
+    function SessionFilesGuideEntry({ title, useTabInfo, t }) {
+      const { tab } = useTabInfo()
+      return h(React.Fragment, null, [
+        h('style', { key: 'styles' }, GUIDE_ENTRY_STYLES),
+        h('button', {
+          key: 'button',
+          type: 'button',
+          className: 'dsh-files-guide-entry',
+          title: t('panel.sessionTabFullTitle'),
+          'aria-label': t('panel.sessionTabFullTitle'),
+          onClick: () => {
+            if (tab && tab.actions && typeof tab.actions.openTab === 'function') {
+              tab.actions.openTab(PLUGIN_ID, { replaceTab: true })
+            }
+          },
+        }, [
+          h('span', { key: 'icon', className: 'dsh-files-guide-entry-icon' }, h(IconEditor, { size: 26 })),
+          h('span', { key: 'text', className: 'dsh-files-guide-entry-text' }, title || t('panel.sessionTabTitle')),
+        ]),
+      ])
+    }
+
     function encodingDisplayName(encoding) {
       switch (encoding) {
         case 'utf8': return 'UTF-8'
@@ -10389,6 +10419,11 @@ ${body}
             name: 'sidebar.right.pane.tab.title',
             key: SESSION_TAB_ID,
           }, props => h(SessionFilesTabTitle, { ...props, t }))), 'dsh-files: session tab title')
+          scope.effect(() => scope.slots.inject('sidebar.right.tab.guide.entry', () => scope.slots.register({
+            name: 'sidebar.right.tab.guide.entry',
+            key: SESSION_TAB_ID,
+            locale: NS,
+          }, props => h(SessionFilesGuideEntry, { ...props, t }))), 'dsh-files: session tab guide')
         })
         const sessionFilesEnabled = () => {
           try {

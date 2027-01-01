@@ -151,13 +151,15 @@ import { go } from '@codemirror/lang-go'
     const TRANSLATIONS = {
       zh: {
         title: '编辑器',
-        'panel.sessionTabTitle': '文件编辑器',
+        'panel.sessionTabTitle': '编辑',
+        'panel.sessionTabFullTitle': '文件编辑器',
         'panel.sessionTabDescription': '浏览并预览当前会话目录中的文件',
         'panel.sessionViewTitle': '文件',
         'panel.currentDirectory': '当前目录',
         preview: '预览',
         edit: '编辑',
         wysiwyg: '所见即所得',
+        wysiwygShort: '直编',
         save: '保存',
         saving: '正在保存…',
         saved: '已保存',
@@ -168,9 +170,12 @@ import { go } from '@codemirror/lang-go'
         confirmDiscard: '有未保存的修改，继续操作会丢弃这些修改。继续吗？',
         unsavedChangesTitle: '未保存的修改',
         discardChanges: '放弃修改',
+        discardChangesShort: '放弃',
         reload: '重新载入',
         reloadFromDisk: '从磁盘重新载入',
+        reloadFromDiskShort: '重载',
         overwrite: '覆盖保存',
+        overwriteShort: '覆盖',
         staleExternal: '文件已在磁盘上变化。此时保存会发生冲突。',
         staleConflict: '文件已在磁盘上变化，本次保存未写入。',
         retry: '重试',
@@ -214,25 +219,34 @@ import { go } from '@codemirror/lang-go'
         'panel.showSessionFilesHint': '控制 Session 标签栏中的“文件”标签页是否显示；不影响独立的文件面板和右侧栏文件编辑器。',
         'panel.settingSaveFailed': '保存设置失败。',
         'panel.addTodo': '添加到待办',
+        'panel.addTodoShort': '待办',
         'panel.addTodoAdded': '已添加到待办',
         'panel.addTodoAddedMany': '已添加 {count} 个待办',
         'panel.addTodoFailed': '添加待办失败：{message}',
         'panel.copyPath': '复制路径',
+        'panel.copyPathShort': '路径',
         'panel.copyRelativePath': '复制相对路径',
+        'panel.copyRelativePathShort': '相对',
         'panel.newFile': '新建文件',
+        'panel.newFileShort': '文件',
         'panel.newFolder': '新建文件夹',
+        'panel.newFolderShort': '文件夹',
         'panel.newFileOrFolder': '新建文件或文件夹',
         'panel.copy': '复制',
         'panel.ask': '洞察',
         'panel.cut': '剪切',
         'panel.paste': '粘贴',
         'panel.closeTab': '关闭标签页',
+        'panel.closeTabShort': '关闭',
         'panel.closeChatTab': '关闭洞察标签页',
         'panel.closeAskTab': '关闭洞察标签页',
         'panel.reloadTab': '重新载入标签页',
         'panel.closeOthers': '关闭其他标签页',
+        'panel.closeOthersShort': '其他',
         'panel.closeRight': '关闭右侧标签页',
+        'panel.closeRightShort': '右侧',
         'panel.closeAll': '关闭全部标签页',
+        'panel.closeAllShort': '全部',
         'panel.newFolderPrompt': '文件夹名称',
         'panel.invalidPaste': '不能粘贴到自身或其子目录中',
         'panel.quickOpen': '快速打开文件',
@@ -254,23 +268,31 @@ import { go } from '@codemirror/lang-go'
         'panel.searchExclude': '排除文件',
         'panel.searchExcludePlaceholder': '排除：dist, *.min.js',
         'panel.searchIncludeIgnored': '包含被忽略的文件',
-        'panel.searchIgnoredShort': '忽略文件',
+        'panel.searchIgnoredShort': '忽略',
         'panel.searchReplace': '替换为…',
         'panel.replaceAll': '全部替换',
+        'panel.replaceAllShort': '全部',
         'panel.replaceAllConfirm': '确定替换所有匹配项吗？此操作会直接修改文件。',
         'panel.replacing': '正在替换…',
+        'panel.replacingShort': '替换中',
         'panel.replaced': '已替换',
         'panel.replaceSkipped': '跳过',
         'panel.filterTree': '筛选文件…',
         'panel.clearFilter': '清除筛选',
         'panel.noMatches': '没有匹配项',
         'panel.expandRecursive': '展开全部子目录',
+        'panel.expandRecursiveShort': '展开',
         'panel.collapseRecursive': '折叠全部子目录',
+        'panel.collapseRecursiveShort': '折叠',
         'panel.collapseEverything': '折叠全部',
+        'panel.collapseEverythingShort': '折叠',
         'panel.selectAll': '全选可见项',
+        'panel.selectAllShort': '全选',
         'panel.encoding': '编码',
         'panel.lineEnding': '换行符',
+        'panel.lineEndingShort': '换行',
         'panel.reopenWithEncoding': '按当前编码解析',
+        'panel.reopenEncodingShort': '解析',
         'panel.moreTools': '更多',
         'panel.chatTitle': '洞察',
         'panel.askTab': '洞察',
@@ -290,6 +312,7 @@ import { go } from '@codemirror/lang-go'
         'panel.findNext': '下一个匹配',
         'panel.findPrevious': '上一个匹配',
         'panel.replaceOne': '替换当前',
+        'panel.replaceOneShort': '替换',
         'panel.matchCase': '区分大小写',
         'panel.wholeWord': '全词匹配',
         'panel.useRegex': '正则表达式',
@@ -301,6 +324,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatUnavailable': '会话服务不可用',
         'panel.draftRecovered': '已恢复上次未保存的草稿',
         'panel.newSessionHere': '在此新建会话',
+        'panel.newSessionHereShort': '会话',
         'panel.outline': '标题',
         'panel.fullscreen': '全屏编辑',
         'panel.exitFullscreen': '退出全屏',
@@ -311,14 +335,19 @@ import { go } from '@codemirror/lang-go'
         'panel.collapseOutline': '折叠标题大纲',
         'panel.expandOutline': '展开标题大纲',
         'panel.openSession': '打开会话',
+        'panel.openSessionShort': '会话',
         'panel.uploadFiles': '上传文件',
+        'panel.uploadFilesShort': '上传',
         'panel.uploadFolder': '上传文件夹',
+        'panel.uploadFolderShort': '目录',
         'panel.uploading': '正在上传…',
         'panel.uploaded': '已上传',
         'panel.download': '下载',
         'panel.downloadFolder': '下载文件夹',
+        'panel.downloadFolderShort': '下载',
         'error.uploadTooLarge': '文件超过上传大小限制。',
         'panel.openInFileManager': '在文件管理器中打开',
+        'panel.openInFileManagerShort': '定位',
         'panel.sessionCreated': '已创建会话',
         'panel.sessionReused': '已复用已有会话',
         'panel.officeLoading': '正在转换 Office 文档…',
@@ -346,13 +375,16 @@ import { go } from '@codemirror/lang-go'
         'panel.askQuoteLabel': '选中文本',
         'panel.selectionMenu': '文本选区操作',
         'panel.openInTab': '新标签页打开',
+        'panel.openInTabShort': '标签页',
         'panel.openInBrowser': '浏览器打开',
+        'panel.openInBrowserShort': '浏览器',
         'panel.charCountTitle': '字符数',
         'panel.charCountCjk': '中文',
         'panel.charCountLatin': '英文',
         'panel.zoomIn': '放大',
         'panel.zoomOut': '缩小',
         'panel.zoomFit': '适应窗口',
+        'panel.zoomFitShort': '适应',
         'panel.zoomActual': '原始比例',
         'error.alreadyExists': '已存在同名文件或目录。',
         'error.unsupported': '暂不支持对目录或该类型文件执行此操作。',
@@ -362,13 +394,15 @@ import { go } from '@codemirror/lang-go'
       },
       en: {
         title: 'Editor',
-        'panel.sessionTabTitle': 'File editor',
+        'panel.sessionTabTitle': 'Editor',
+        'panel.sessionTabFullTitle': 'File editor',
         'panel.sessionTabDescription': 'Browse and preview files in the current session directory',
         'panel.sessionViewTitle': 'Files',
         'panel.currentDirectory': 'Current folder',
         preview: 'Preview',
         edit: 'Edit',
         wysiwyg: 'WYSIWYG',
+        wysiwygShort: 'WYSIWYG',
         save: 'Save',
         saving: 'Saving…',
         saved: 'Saved',
@@ -379,9 +413,12 @@ import { go } from '@codemirror/lang-go'
         confirmDiscard: 'You have unsaved changes. Continuing discards them. Continue?',
         unsavedChangesTitle: 'Unsaved changes',
         discardChanges: 'Discard changes',
+        discardChangesShort: 'Discard',
         reload: 'Reload',
         reloadFromDisk: 'Reload from disk',
+        reloadFromDiskShort: 'Reload',
         overwrite: 'Overwrite',
+        overwriteShort: 'Overwrite',
         staleExternal: 'The file changed on disk. Saving will conflict.',
         staleConflict: 'The file changed on disk. Your save was not applied.',
         retry: 'Retry',
@@ -425,25 +462,34 @@ import { go } from '@codemirror/lang-go'
         'panel.showSessionFilesHint': 'Show the Files tab in Session view tabs; the standalone Files panel and right-sidebar File editor stay available.',
         'panel.settingSaveFailed': 'Could not save the setting.',
         'panel.addTodo': 'Add to Tasks',
+        'panel.addTodoShort': 'Tasks',
         'panel.addTodoAdded': 'Added to Tasks',
         'panel.addTodoAddedMany': 'Added {count} tasks',
         'panel.addTodoFailed': 'Could not add task: {message}',
         'panel.copyPath': 'Copy path',
+        'panel.copyPathShort': 'Path',
         'panel.copyRelativePath': 'Copy relative path',
+        'panel.copyRelativePathShort': 'Relative',
         'panel.newFile': 'New file',
+        'panel.newFileShort': 'File',
         'panel.newFolder': 'New folder',
+        'panel.newFolderShort': 'Folder',
         'panel.newFileOrFolder': 'New file or folder',
         'panel.copy': 'Copy',
         'panel.ask': 'Insights',
         'panel.cut': 'Cut',
         'panel.paste': 'Paste',
         'panel.closeTab': 'Close tab',
+        'panel.closeTabShort': 'Close',
         'panel.closeChatTab': 'Close Insights tab',
         'panel.closeAskTab': 'Close Insights tab',
         'panel.reloadTab': 'Reload tab',
         'panel.closeOthers': 'Close other tabs',
+        'panel.closeOthersShort': 'Others',
         'panel.closeRight': 'Close tabs to the right',
+        'panel.closeRightShort': 'Right',
         'panel.closeAll': 'Close all tabs',
+        'panel.closeAllShort': 'All',
         'panel.newFolderPrompt': 'Folder name',
         'panel.invalidPaste': 'Cannot paste a folder into itself or a subfolder',
         'panel.quickOpen': 'Quick open',
@@ -468,20 +514,28 @@ import { go } from '@codemirror/lang-go'
         'panel.searchIgnoredShort': 'Ignored',
         'panel.searchReplace': 'Replace with…',
         'panel.replaceAll': 'Replace all',
+        'panel.replaceAllShort': 'All',
         'panel.replaceAllConfirm': 'Replace all matches? This modifies files directly.',
         'panel.replacing': 'Replacing…',
+        'panel.replacingShort': 'Replacing',
         'panel.replaced': 'Replaced',
         'panel.replaceSkipped': 'skipped',
         'panel.filterTree': 'Filter files…',
         'panel.clearFilter': 'Clear filter',
         'panel.noMatches': 'No matching items',
         'panel.expandRecursive': 'Expand all folders',
+        'panel.expandRecursiveShort': 'Expand',
         'panel.collapseRecursive': 'Collapse all folders',
+        'panel.collapseRecursiveShort': 'Collapse',
         'panel.collapseEverything': 'Collapse everything',
+        'panel.collapseEverythingShort': 'Collapse',
         'panel.selectAll': 'Select all visible items',
+        'panel.selectAllShort': 'Select',
         'panel.encoding': 'Encoding',
         'panel.lineEnding': 'Line ending',
+        'panel.lineEndingShort': 'Newline',
         'panel.reopenWithEncoding': 'Decode with encoding',
+        'panel.reopenEncodingShort': 'Decode',
         'panel.moreTools': 'More',
         'panel.chatTitle': 'Insights',
         'panel.askTab': 'Insights',
@@ -501,6 +555,7 @@ import { go } from '@codemirror/lang-go'
         'panel.findNext': 'Next match',
         'panel.findPrevious': 'Previous match',
         'panel.replaceOne': 'Replace',
+        'panel.replaceOneShort': 'Replace',
         'panel.matchCase': 'Match case',
         'panel.wholeWord': 'Whole word',
         'panel.useRegex': 'Regular expression',
@@ -512,6 +567,7 @@ import { go } from '@codemirror/lang-go'
         'panel.chatUnavailable': 'Session service unavailable',
         'panel.draftRecovered': 'Recovered the last unsaved draft',
         'panel.newSessionHere': 'New session here',
+        'panel.newSessionHereShort': 'Session',
         'panel.outline': 'Outline',
         'panel.fullscreen': 'Fullscreen editor',
         'panel.exitFullscreen': 'Exit fullscreen',
@@ -522,14 +578,19 @@ import { go } from '@codemirror/lang-go'
         'panel.collapseOutline': 'Collapse outline',
         'panel.expandOutline': 'Expand outline',
         'panel.openSession': 'Open session',
+        'panel.openSessionShort': 'Session',
         'panel.uploadFiles': 'Upload files',
+        'panel.uploadFilesShort': 'Upload',
         'panel.uploadFolder': 'Upload folder',
+        'panel.uploadFolderShort': 'Directory',
         'panel.uploading': 'Uploading…',
         'panel.uploaded': 'Uploaded',
         'panel.download': 'Download',
         'panel.downloadFolder': 'Download folder',
+        'panel.downloadFolderShort': 'Download',
         'error.uploadTooLarge': 'The file exceeds the upload size limit.',
         'panel.openInFileManager': 'Open in file manager',
+        'panel.openInFileManagerShort': 'Reveal',
         'panel.sessionCreated': 'Session created',
         'panel.sessionReused': 'Reused existing session',
         'panel.officeLoading': 'Converting Office document…',
@@ -557,13 +618,16 @@ import { go } from '@codemirror/lang-go'
         'panel.askQuoteLabel': 'Selected text',
         'panel.selectionMenu': 'Selection actions',
         'panel.openInTab': 'Open in new tab',
+        'panel.openInTabShort': 'Tab',
         'panel.openInBrowser': 'Open in browser',
+        'panel.openInBrowserShort': 'Browser',
         'panel.charCountTitle': 'Character count',
         'panel.charCountCjk': 'CJK',
         'panel.charCountLatin': 'EN',
         'panel.zoomIn': 'Zoom in',
         'panel.zoomOut': 'Zoom out',
         'panel.zoomFit': 'Fit to window',
+        'panel.zoomFitShort': 'Fit',
         'panel.zoomActual': 'Actual size',
         'error.alreadyExists': 'A file or folder with that name already exists.',
         'error.unsupported': 'This operation is not supported for that folder or file type yet.',
@@ -2300,7 +2364,7 @@ ${body}
       ])
     }
 
-    function ConfirmDialog({ title, message, confirmLabel, cancelLabel, danger, onConfirm, onCancel }) {
+    function ConfirmDialog({ title, message, confirmLabel, cancelLabel, confirmTitle, cancelTitle, danger, onConfirm, onCancel }) {
       return h('div', {
         className: 'dsh-files-dialog-layer',
         role: 'presentation',
@@ -2320,12 +2384,16 @@ ${body}
             type: 'button',
             className: 'dsh-files-btn-ghost',
             autoFocus: true,
+            title: cancelTitle || cancelLabel,
+            'aria-label': cancelTitle || cancelLabel,
             onClick: onCancel,
           }, cancelLabel),
           h('button', {
             key: 'confirm',
             type: 'button',
             className: danger ? 'dsh-files-save dsh-files-btn-danger' : 'dsh-files-save',
+            title: confirmTitle || confirmLabel,
+            'aria-label': confirmTitle || confirmLabel,
             onClick: onConfirm,
           }, confirmLabel),
         ]),
@@ -2400,6 +2468,7 @@ ${body}
           key: 'switch',
           checked: value,
           label: title,
+          title,
           disabled: disabled || busyField !== '',
           onChange: next => change(field, next, setValue),
         }),
@@ -2477,6 +2546,8 @@ ${body}
             message,
             confirmLabel: options.confirmLabel || t('confirm'),
             cancelLabel: options.cancelLabel || t('cancel'),
+            confirmTitle: options.confirmTitle || options.confirmLabel || t('confirm'),
+            cancelTitle: options.cancelTitle || options.cancelLabel || t('cancel'),
             danger: options.danger === true,
           })
         })
@@ -2850,7 +2921,7 @@ ${body}
           type: 'button',
           title: `${t('panel.replaceOne')} (Ctrl+Shift+1)`,
           attributes: { 'aria-label': t('panel.replaceOne') },
-          text: t('panel.replaceOne'),
+          text: t('panel.replaceOneShort'),
           on: { click: () => { replaceNext(this.view) } },
         })
         this.replaceAllButton = makeFindElement('button', {
@@ -2858,7 +2929,7 @@ ${body}
           type: 'button',
           title: `${t('panel.replaceAll')} (Ctrl+Alt+Enter)`,
           attributes: { 'aria-label': t('panel.replaceAll') },
-          text: t('panel.replaceAll'),
+          text: t('panel.replaceAllShort'),
           on: { click: () => { replaceAll(this.view) } },
         })
         this.replaceRow = makeFindElement('div', {
@@ -3663,7 +3734,9 @@ ${body}
             href: url,
             target: '_blank',
             rel: 'noreferrer',
-          }, t('panel.openInTab')),
+            title: t('panel.openInTab'),
+            'aria-label': t('panel.openInTab'),
+          }, t('panel.openInTabShort')),
         ]),
         body,
       ])
@@ -3764,7 +3837,9 @@ ${body}
               href: pdfUrl,
               target: '_blank',
               rel: 'noreferrer',
-            }, t('panel.openInTab'))
+              title: t('panel.openInTab'),
+              'aria-label': t('panel.openInTab'),
+            }, t('panel.openInTabShort'))
             : null,
         ]),
         body,
@@ -3863,7 +3938,7 @@ ${body}
               title: t('panel.zoomFit'),
               'aria-label': t('panel.zoomFit'),
               onClick: () => setZoom(1),
-            }, t('panel.zoomFit')),
+            }, t('panel.zoomFitShort')),
             h(TooltipButton, {
               key: 'actual',
               type: 'button',
@@ -3880,7 +3955,9 @@ ${body}
             href: url,
             target: '_blank',
             rel: 'noreferrer',
-          }, t('panel.openInTab')),
+            title: t('panel.openInTab'),
+            'aria-label': t('panel.openInTab'),
+          }, t('panel.openInTabShort')),
         ]),
         h('div', {
           key: 'frame',
@@ -4395,7 +4472,8 @@ ${body}
         const reloadFromDisk = useCallback(async () => {
           if (dirtyRef.current && !(await askConfirm(t('confirmDiscard'), {
             title: t('unsavedChangesTitle'),
-            confirmLabel: t('discardChanges'),
+            confirmLabel: t('discardChangesShort'),
+            confirmTitle: t('discardChanges'),
           }))) return
           if (rendererRef.current && typeof rendererRef.current.reload === 'function') {
             forceReloadRef.current = true
@@ -4408,7 +4486,8 @@ ${body}
         const reopenWithEncoding = useCallback(async (nextEncoding) => {
           if (dirtyRef.current && !(await askConfirm(t('confirmDiscard'), {
             title: t('unsavedChangesTitle'),
-            confirmLabel: t('discardChanges'),
+            confirmLabel: t('discardChangesShort'),
+            confirmTitle: t('discardChanges'),
           }))) return
           loadFromDisk(true, nextEncoding)
         }, [askConfirm, loadFromDisk, t])
@@ -4644,7 +4723,7 @@ ${body}
           title: t('panel.reopenWithEncoding'),
           'aria-label': t('panel.reopenWithEncoding'),
           onClick: () => reopenWithEncoding(encoding),
-        }, mobile ? t('panel.reopenWithEncoding') : h(IconDecode, { size: 15 }))
+        }, mobile ? t('panel.reopenEncodingShort') : h(IconDecode, { size: 15 }))
         const browserFileUrl = useMemo(() => {
           if (absolutePath === '') return ''
           try {
@@ -4671,7 +4750,7 @@ ${body}
                 window.open(browserFileUrl, '_blank', 'noopener,noreferrer')
               }
             },
-          }, mobile ? t('panel.openInBrowser') : h(IconOpenExternal, { size: 15 }))
+          }, mobile ? t('panel.openInBrowserShort') : h(IconOpenExternal, { size: 15 }))
           : null
         const characterStats = useMemo(() => {
           let cjk = 0
@@ -4699,7 +4778,7 @@ ${body}
               encodingSelect,
             ]),
             h('label', { key: 'line-ending', className: 'dsh-files-mobile-tool-field' }, [
-              h('span', { key: 'label', className: 'dsh-files-mobile-tool-label' }, t('panel.lineEnding')),
+              h('span', { key: 'label', className: 'dsh-files-mobile-tool-label', title: t('panel.lineEnding') }, t('panel.lineEndingShort')),
               lineEndingSelect,
             ]),
             reopenEncodingButton,
@@ -4736,12 +4815,14 @@ ${body}
                 type: 'button',
                 className: 'dsh-files-tab',
                 'aria-pressed': mode === 'wysiwyg',
+                title: t('wysiwyg'),
+                'aria-label': t('wysiwyg'),
                 onClick: () => {
                   setMobileToolsOpen(false)
                   setMode('wysiwyg')
                   editorFocusRef.current?.blur?.()
                 },
-              }, t('wysiwyg'))
+              }, t('wysiwygShort'))
               : null,
           ]),
           h(TooltipButton, {
@@ -4795,7 +4876,13 @@ ${body}
             role: 'status',
           }, [
             h('span', { key: 'text' }, t('panel.draftRecovered')),
-            h('button', { key: 'reload', type: 'button', onClick: reloadFromDisk }, t('reloadFromDisk')),
+            h('button', {
+              key: 'reload',
+              type: 'button',
+              title: t('reloadFromDisk'),
+              'aria-label': t('reloadFromDisk'),
+              onClick: reloadFromDisk,
+            }, t('reloadFromDiskShort')),
           ]))
         }
         if (stale !== null) {
@@ -4806,14 +4893,22 @@ ${body}
             role: 'status',
           }, [
             h('span', { key: 'text' }, stale.reason === 'conflict' ? t('staleConflict') : t('staleExternal')),
-            h('button', { key: 'reload', type: 'button', onClick: reloadFromDisk }, t('reloadFromDisk')),
+            h('button', {
+              key: 'reload',
+              type: 'button',
+              title: t('reloadFromDisk'),
+              'aria-label': t('reloadFromDisk'),
+              onClick: reloadFromDisk,
+            }, t('reloadFromDiskShort')),
             stale.version
               ? h('button', {
                 key: 'overwrite',
                 type: 'button',
                 disabled: saving,
+                title: t('overwrite'),
+                'aria-label': t('overwrite'),
                 onClick: () => save(stale.version),
-              }, t('overwrite'))
+              }, t('overwriteShort'))
               : null,
           ]))
         }
@@ -4825,7 +4920,13 @@ ${body}
             role: 'status',
           }, [
             h('span', { key: 'text' }, t('panel.fileDeleted')),
-            h('button', { key: 'reload', type: 'button', onClick: reloadFromDisk }, t('reloadFromDisk')),
+            h('button', {
+              key: 'reload',
+              type: 'button',
+              title: t('reloadFromDisk'),
+              'aria-label': t('reloadFromDisk'),
+              onClick: reloadFromDisk,
+            }, t('reloadFromDiskShort')),
           ]))
         }
         if (saveError !== '') {
@@ -5092,11 +5193,14 @@ ${body}
       return row && typeof row.cwd === 'string' ? row.cwd : ''
     }
 
-    function SessionFilesTabTitle({ useTabInfo }) {
-      const { tab } = useTabInfo()
+    function SessionFilesTabTitle({ t }) {
       return h(React.Fragment, null, [
         h('span', { key: 'icon', className: 'dsh-files-session-tab-title-icon' }, h(IconEditor, { size: 15 })),
-        h('span', { key: 'title' }, tab.title),
+        h('span', {
+          key: 'title',
+          title: t('panel.sessionTabDescription'),
+          'aria-label': t('panel.sessionTabFullTitle'),
+        }, t('panel.sessionTabTitle')),
       ])
     }
 
@@ -6248,7 +6352,8 @@ ${body}
         const { askConfirm, pending: confirmPending, dialog: confirmDialog } = useConfirmDialog(t)
         const confirmDiscard = useCallback(() => askConfirm(t('confirmDiscard'), {
           title: t('unsavedChangesTitle'),
-          confirmLabel: t('discardChanges'),
+          confirmLabel: t('discardChangesShort'),
+          confirmTitle: t('discardChanges'),
         }), [askConfirm, t])
         const [showRecycleBin, setShowRecycleBin] = useState(() => {
           try {
@@ -8386,7 +8491,8 @@ ${body}
           if (workspaceId === '' || searchQuery.trim() === '' || searchReplacing) return
           if (!(await askConfirm(t('panel.replaceAllConfirm'), {
             title: t('panel.replaceAll'),
-            confirmLabel: t('panel.replaceAll'),
+            confirmLabel: t('panel.replace'),
+            confirmTitle: t('panel.replaceAll'),
           }))) return
           setSearchReplacing(true)
           setSearchError('')
@@ -9520,12 +9626,14 @@ ${body}
         let menuLayer = null
         if (menu !== null) {
           const items = []
-          const addItem = (key, label, onSelect, danger = false) => {
+          const addItem = (key, label, onSelect, danger = false, fullLabel = label) => {
             items.push(h('button', {
               key,
               type: 'button',
               className: 'dsh-files-menu-item',
               role: 'menuitem',
+              title: fullLabel,
+              'aria-label': fullLabel,
               'data-danger': danger ? 'true' : undefined,
               onClick: () => {
                 setMenu(null)
@@ -9539,68 +9647,70 @@ ${body}
           const tasksService = typeof getDshTasks === 'function' ? getDshTasks() : undefined
           const canAddTodo = Boolean(tasksService && typeof tasksService.addTodo === 'function')
           if (menu.kind === 'new') {
-            addItem('new-file', t('panel.newFile'), () => openNewFileDialog(''))
-            addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(''))
+            addItem('new-file', t('panel.newFileShort'), () => openNewFileDialog(''), false, t('panel.newFile'))
+            addItem('new-folder', t('panel.newFolderShort'), () => openNewFolderDialog(''), false, t('panel.newFolder'))
           } else if (menu.kind === 'file') {
             addItem('open', t('panel.open'), () => openFile(menu.path))
-            addItem('reveal', t('panel.openInFileManager'), () => {
+            addItem('reveal', t('panel.openInFileManagerShort'), () => {
               void openInFileManager(parentDirOf(menu.path))
-            })
+            }, false, t('panel.openInFileManager'))
             addItem('download', t('panel.download'), () => downloadTarget(menu.path))
             if (isBrowserViewablePath(menu.path)) {
-              addItem('open-browser', t('panel.openInBrowser'), () => openInBrowser(menu.path))
+              addItem('open-browser', t('panel.openInBrowserShort'), () => openInBrowser(menu.path), false, t('panel.openInBrowser'))
             }
             if (canAddTodo) {
-              addItem('add-todo', t('panel.addTodo'), () => {
+              addItem('add-todo', t('panel.addTodoShort'), () => {
                 void addSelectedToTasks(menu.path)
-              })
+              }, false, t('panel.addTodo'))
             }
             if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
             addItem('copy', t('panel.copy'), () => setClipboard('copy', menu.path))
             addItem('cut', t('panel.cut'), () => setClipboard('cut', menu.path))
-            addItem('copy-path', t('panel.copyPath'), () => {
+            addItem('copy-path', t('panel.copyPathShort'), () => {
               void copyPath(menu.path, true)
-            })
-            addItem('copy-relative', t('panel.copyRelativePath'), () => {
+            }, false, t('panel.copyPath'))
+            addItem('copy-relative', t('panel.copyRelativePathShort'), () => {
               void copyPath(menu.path, false)
-            })
+            }, false, t('panel.copyRelativePath'))
             separator('sep-delete')
             addItem('delete', t('panel.delete'), () => {
               void performDelete(menu.path, menu.targets)
             }, true)
           } else {
-            addItem('new-file', t('panel.newFile'), () => openNewFileDialog(menu.path))
-            addItem('new-folder', t('panel.newFolder'), () => openNewFolderDialog(menu.path))
-            addItem('upload-files', t('panel.uploadFiles'), () => openUploadPicker('files', menu.path))
-            addItem('upload-folder', t('panel.uploadFolder'), () => openUploadPicker('folder', menu.path))
-            addItem('download-folder', t('panel.downloadFolder'), () => downloadTarget(menu.path))
+            addItem('new-file', t('panel.newFileShort'), () => openNewFileDialog(menu.path), false, t('panel.newFile'))
+            addItem('new-folder', t('panel.newFolderShort'), () => openNewFolderDialog(menu.path), false, t('panel.newFolder'))
+            addItem('upload-files', t('panel.uploadFilesShort'), () => openUploadPicker('files', menu.path), false, t('panel.uploadFiles'))
+            addItem('upload-folder', t('panel.uploadFolderShort'), () => openUploadPicker('folder', menu.path), false, t('panel.uploadFolder'))
+            addItem('download-folder', t('panel.downloadFolderShort'), () => downloadTarget(menu.path), false, t('panel.downloadFolder'))
             if (!locked) {
-              addItem('new-session', t('panel.newSessionHere'), () => {
+              addItem('new-session', t('panel.newSessionHereShort'), () => {
                 void createSessionInDir(menu.path)
-              })
+              }, false, t('panel.newSessionHere'))
             }
-            addItem('reveal', t('panel.openInFileManager'), () => {
+            addItem('reveal', t('panel.openInFileManagerShort'), () => {
               void openInFileManager(menu.path)
-            })
+            }, false, t('panel.openInFileManager'))
             if (clipboardMatches) {
               addItem('paste', t('panel.paste'), () => {
                 void performPaste(menu.path)
               })
             }
-            addItem('expand-recursive', t('panel.expandRecursive'), () => {
+            addItem('expand-recursive', t('panel.expandRecursiveShort'), () => {
               void expandRecursive(menu.path)
-            })
+            }, false, t('panel.expandRecursive'))
             addItem(
               'collapse-recursive',
-              menu.path === '' ? t('panel.collapseEverything') : t('panel.collapseRecursive'),
+              menu.path === '' ? t('panel.collapseEverythingShort') : t('panel.collapseRecursiveShort'),
               () => collapseRecursive(menu.path),
+              false,
+              menu.path === '' ? t('panel.collapseEverything') : t('panel.collapseRecursive'),
             )
-            addItem('select-all', t('panel.selectAll'), () => {
+            addItem('select-all', t('panel.selectAllShort'), () => {
               const next = new Set(visiblePathsRef.current)
               treeSelectionRef.current = next
               setTreeSelection(next)
               treeAnchorRef.current = visiblePathsRef.current[0] || null
-            })
+            }, false, t('panel.selectAll'))
             if (menu.path !== '') {
               separator('sep-edit')
               if (!multiSelection) addItem('rename', t('panel.rename'), () => openRenameDialog(menu.path))
@@ -9612,12 +9722,12 @@ ${body}
               }, true)
             }
             separator('sep-copy-path')
-            addItem('copy-path', t('panel.copyPath'), () => {
+            addItem('copy-path', t('panel.copyPathShort'), () => {
               void copyPath(menu.path, true)
-            })
-            addItem('copy-relative', t('panel.copyRelativePath'), () => {
+            }, false, t('panel.copyPath'))
+            addItem('copy-relative', t('panel.copyRelativePathShort'), () => {
               void copyPath(menu.path, false)
-            })
+            }, false, t('panel.copyRelativePath'))
           }
           menuLayer = h('div', {
             key: 'menu-layer',
@@ -9643,12 +9753,14 @@ ${body}
             const allKeys = tabs.map(item => item.key)
             const otherKeys = tabs.filter(item => item.key !== tab.key).map(item => item.key)
             const rightKeys = tabs.slice(index + 1).map(item => item.key)
-            const addTabItem = (key, label, onSelect, disabled = false) => h('button', {
+            const addTabItem = (key, label, onSelect, disabled = false, fullLabel = label) => h('button', {
               key,
               type: 'button',
               className: 'dsh-files-menu-item',
               role: 'menuitem',
               disabled,
+              title: fullLabel,
+              'aria-label': fullLabel,
               onClick: () => {
                 setTabMenu(null)
                 onSelect()
@@ -9668,26 +9780,26 @@ ${body}
               style: { left: tabMenu.x, top: tabMenu.y },
               onMouseDown: event => event.stopPropagation(),
             }, [
-              addTabItem('open-session', t('panel.openSession'), () => {
+              addTabItem('open-session', t('panel.openSessionShort'), () => {
                 void createSessionInDir(parentDirOf(tab.path))
-              }),
+              }, false, t('panel.openSession')),
               addTabItem('download', t('panel.download'), () => downloadTarget(tab.path)),
               isBrowserViewablePath(tab.path)
-                ? addTabItem('open-browser', t('panel.openInBrowser'), () => openInBrowser(tab.path))
+                ? addTabItem('open-browser', t('panel.openInBrowserShort'), () => openInBrowser(tab.path), false, t('panel.openInBrowser'))
                 : null,
               h('div', { key: 'sep-close', className: 'dsh-files-menu-sep' }),
-              addTabItem('close', t('panel.closeTab'), () => {
+              addTabItem('close', t('panel.closeTabShort'), () => {
                 void closeTab(tab.key)
-              }),
-              addTabItem('close-others', t('panel.closeOthers'), () => {
+              }, false, t('panel.closeTab')),
+              addTabItem('close-others', t('panel.closeOthersShort'), () => {
                 void closeTabKeys(otherKeys)
-              }, otherKeys.length === 0),
-              addTabItem('close-right', t('panel.closeRight'), () => {
+              }, otherKeys.length === 0, t('panel.closeOthers')),
+              addTabItem('close-right', t('panel.closeRightShort'), () => {
                 void closeTabKeys(rightKeys)
-              }, rightKeys.length === 0),
-              addTabItem('close-all', t('panel.closeAll'), () => {
+              }, rightKeys.length === 0, t('panel.closeRight')),
+              addTabItem('close-all', t('panel.closeAllShort'), () => {
                 void closeTabKeys(allKeys)
-              }),
+              }, false, t('panel.closeAll')),
             ]))
           }
         }
@@ -9836,6 +9948,7 @@ ${body}
                   className: 'dsh-files-search-toggle',
                   'aria-pressed': searchCaseSensitive ? 'true' : 'false',
                   title: t('panel.searchCase'),
+                  'aria-label': t('panel.searchCase'),
                   onClick: () => setSearchCaseSensitive(value => !value),
                 }, 'Aa'),
                 h('button', {
@@ -9844,6 +9957,7 @@ ${body}
                   className: 'dsh-files-search-toggle',
                   'aria-pressed': searchWholeWord ? 'true' : 'false',
                   title: t('panel.searchWholeWord'),
+                  'aria-label': t('panel.searchWholeWord'),
                   onClick: () => setSearchWholeWord(value => !value),
                 }, t('panel.searchWholeWordShort')),
                 h('button', {
@@ -9852,6 +9966,7 @@ ${body}
                   className: 'dsh-files-search-toggle',
                   'aria-pressed': searchRegex ? 'true' : 'false',
                   title: t('panel.searchRegex'),
+                  'aria-label': t('panel.searchRegex'),
                   onClick: () => setSearchRegex(value => !value),
                 }, '.*'),
                 h('button', {
@@ -9860,6 +9975,7 @@ ${body}
                   className: 'dsh-files-search-toggle',
                   'aria-pressed': searchIncludeIgnored ? 'true' : 'false',
                   title: t('panel.searchIncludeIgnored'),
+                  'aria-label': t('panel.searchIncludeIgnored'),
                   onClick: () => setSearchIncludeIgnored(value => !value),
                 }, t('panel.searchIgnoredShort')),
               ]),
@@ -9896,10 +10012,12 @@ ${body}
                 type: 'button',
                 className: 'dsh-files-btn-ghost',
                 disabled: searchReplacing || searchLoading || searchQuery.trim() === '',
+                title: searchReplacing ? t('panel.replacing') : t('panel.replaceAll'),
+                'aria-label': searchReplacing ? t('panel.replacing') : t('panel.replaceAll'),
                 onClick: () => {
                   void performProjectReplace()
                 },
-              }, searchReplacing ? t('panel.replacing') : t('panel.replaceAll')),
+              }, searchReplacing ? t('panel.replacingShort') : t('panel.replaceAllShort')),
             ]),
             list,
           ]))
@@ -10259,7 +10377,6 @@ ${body}
               id: 'file-editor',
               order: 20,
               title: () => t('panel.sessionTabTitle'),
-              description: () => t('panel.sessionTabDescription'),
               icon: IconEditor,
             }],
           }), 'dsh-files: session tab type')
@@ -10271,7 +10388,7 @@ ${body}
           scope.effect(() => scope.slots.inject('sidebar.right.pane.tab.title', () => scope.slots.register({
             name: 'sidebar.right.pane.tab.title',
             key: SESSION_TAB_ID,
-          }, SessionFilesTabTitle)), 'dsh-files: session tab title')
+          }, props => h(SessionFilesTabTitle, { ...props, t }))), 'dsh-files: session tab title')
         })
         const sessionFilesEnabled = () => {
           try {

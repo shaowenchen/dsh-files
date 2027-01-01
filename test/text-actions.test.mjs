@@ -13,15 +13,15 @@ test('operation controls use visible text instead of icon-only tooltip wrappers'
     "}, t('edit'))",
     "}, '−')",
     "}, '+')",
-    "}, t('panel.zoomFit'))",
+    "}, t('panel.zoomFitShort'))",
     "}, '1:1')",
-    "text: t('panel.replaceOne')",
-    "text: t('panel.replaceAll')",
+    "text: t('panel.replaceOneShort')",
+    "text: t('panel.replaceAllShort')",
     "}, 'Aa')",
     "}, t('panel.searchWholeWordShort'))",
     "}, '.*')",
     "}, t('panel.searchIgnoredShort'))",
-    "}, searchReplacing ? t('panel.replacing') : t('panel.replaceAll'))",
+    "}, searchReplacing ? t('panel.replacingShort') : t('panel.replaceAllShort'))",
   ]
   for (const snippet of restoredTextControls) {
     assert.ok(source.includes(snippet), `missing restored text control: ${snippet}`)
@@ -32,8 +32,8 @@ test('new-entry text menu and later features remain present', () => {
   for (const snippet of [
     'const openNewMenu',
     "menu.kind === 'new'",
-    "addItem('new-file', t('panel.newFile')",
-    "addItem('new-folder', t('panel.newFolder')",
+    "addItem('new-file', t('panel.newFileShort')",
+    "addItem('new-folder', t('panel.newFolderShort')",
     'showSessionFiles',
     'sessionArchived',
     'forceRefreshAll',

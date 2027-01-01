@@ -9,6 +9,7 @@ test('Markdown preview supports a WYSIWYG editing mode', () => {
     "import { renderToStaticMarkup } from 'react-dom/server'",
     "wysiwyg: '所见即所得'",
     "wysiwyg: 'WYSIWYG'",
+    "wysiwygShort: '直编'",
     "value === 'preview' || value === 'edit' || value === 'wysiwyg'",
     "const handleWysiwygInput = useCallback(() => {",
     'function markdownFromWysiwyg(root) {',
@@ -20,7 +21,8 @@ test('Markdown preview supports a WYSIWYG editing mode', () => {
     'dangerouslySetInnerHTML: { __html: wysiwygHtml }',
     'onInput: handleWysiwygInput',
     "key: 'wysiwyg'",
-    '}, t(\'wysiwyg\'))',
+    "title: t('wysiwyg')",
+    '}, t(\'wysiwygShort\'))',
     '.dsh-files-md-editable { caret-color: var(--dsw-alias-label-primary); }',
   ]) {
     assert.ok(source.includes(snippet), `missing WYSIWYG editor support: ${snippet}`)
